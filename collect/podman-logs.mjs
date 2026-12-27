@@ -5,7 +5,8 @@
 // La position atteinte est mémorisée dans collect/.state.json : pas de doublon après un redémarrage.
 import { execFile, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { request } from 'node:https';
+import { request as http } from 'node:http';
+import { request as https } from 'node:https';
 import { createInterface } from 'node:readline';
 import { promisify, stripVTControlCharacters } from 'node:util';
 
@@ -16,6 +17,9 @@ const env = process.env.SPLUNK_HEC_TOKEN ? process.env : Object.fromEntries(
 );
 const PODMAN = process.env.PODMAN ?? 'podman';
 const SPLUNK_HOST = process.env.SPLUNK_HOST ?? 'localhost';
+// Adresses complètes, pour un serveur qui n'est pas sur les ports de Splunk (urbex : un seul port, en http).
+const HEC_URL = process.env.SPLUNK_HEC_URL ?? `https://${SPLUNK_HOST}:8088`;
+const MGMT_URL = process.env.SPLUNK_URL ?? `https://${SPLUNK_HOST}:8089`;
 const KEEP_EMAILS = process.argv.includes('--keep-emails');
 const mask = (text) => (KEEP_EMAILS ? text : text.replace(/[\w.+-]+(@|%40)[\w-]+(\.[\w-]+)+/g, '<email>'));
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
@@ -27,10 +31,11 @@ const STATE = process.env.STATE_FILE ?? new URL('.state.json', import.meta.url);
 let state = {};
 try { state = JSON.parse(readFileSync(STATE, 'utf8')); } catch { /* premier lancement */ }
 
-function post(port, path, body, headers) {
+function post(base, path, body, headers) {
   return new Promise((resolve, reject) => {
-    const req = request({
-      host: SPLUNK_HOST, port, path, method: 'POST',
+    const url = new URL(path, base);
+    const req = (url.protocol === 'http:' ? http : https)(url, {
+      method: 'POST',
       rejectUnauthorized: false, // certificat auto-signé du container local
       headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },
     }, (res) => {
@@ -53,7 +58,7 @@ async function provision() {
     ['/services/data/indexes', 'name=podman'],
     ['/servicesNS/nobody/search/configs/conf-fields', 'name=severity&INDEXED=true'],
   ]) {
-    const { status, text } = await post(8089, path, body, headers);
+    const { status, text } = await post(MGMT_URL, path, body, headers);
     if (status >= 300 && status !== 409) throw new Error(`Splunk ${status} sur ${path} : ${text}`);
   }
 }
@@ -135,7 +140,7 @@ async function ship() {
       event: e.text.trimEnd(), fields: { severity: severity(e.text) },
     })).join('\n');
     try {
-      const { status, text } = await post(8088, '/services/collector/event', body, { Authorization: `Splunk ${env.SPLUNK_HEC_TOKEN}` });
+      const { status, text } = await post(HEC_URL, '/services/collector/event', body, { Authorization: `Splunk ${env.SPLUNK_HEC_TOKEN}` });
       if (status !== 200) throw new Error(`HEC ${status} : ${text}`);
     } catch (error) {
       console.error(`Envoi en échec, nouvel essai dans 5 s : ${error.message}`);

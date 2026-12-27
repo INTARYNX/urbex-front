@@ -2,9 +2,11 @@
 //   node demo/generate.mjs            -> 7 jours d'historique
 //   node demo/generate.mjs --live     -> puis un flux continu
 import { readFileSync } from 'node:fs';
-import { request } from 'node:https';
+import { request as http } from 'node:http';
+import { request as https } from 'node:https';
 
-const env = Object.fromEntries(
+// Le fichier .env, sauf si le jeton est donné par l'environnement.
+const env = process.env.SPLUNK_HEC_TOKEN ? process.env : Object.fromEntries(
   readFileSync(new URL('../.env', import.meta.url), 'utf8')
     .split(/\r?\n/).filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
 );
@@ -59,11 +61,14 @@ function auth(t) {
 
 const make = (t) => ({ time: t / 1000, index: 'demo', ...weighted([[web, 65], [app, 28], [auth, 7]])(t) });
 
+// Splunk local par défaut ; SPLUNK_HEC_URL vise un autre serveur (urbex : http://127.0.0.1:8089).
+const HEC = new URL('/services/collector/event', process.env.SPLUNK_HEC_URL ?? 'https://localhost:8088');
+
 function send(events) {
   const body = events.map((e) => JSON.stringify(e)).join('\n');
   return new Promise((resolve, reject) => {
-    const req = request({
-      host: 'localhost', port: 8088, path: '/services/collector/event', method: 'POST',
+    const req = (HEC.protocol === 'http:' ? http : https)(HEC, {
+      method: 'POST',
       rejectUnauthorized: false, // certificat auto-signé du container local
       headers: { Authorization: `Splunk ${env.SPLUNK_HEC_TOKEN}`, 'Content-Length': Buffer.byteLength(body) },
     }, (res) => {

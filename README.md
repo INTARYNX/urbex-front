@@ -71,6 +71,23 @@ La licence Free, après les 60 jours d'essai, désactive les alertes.
 
 La barre propose commandes, champs et valeurs : `Tab` accepte, les flèches puis `Entrée` choisissent, `Échap` ferme.
 
+## Utiliser avec urbex
+
+Le même front fonctionne avec [urbex](https://github.com/INTARYNX/urbex), un clone de Splunk en Rust, à partir de sa couche de compatibilité (branche `compat-front`). Urbex écoute sur un seul port, en HTTP.
+
+```powershell
+# dans le dépôt urbex
+cargo run --release -- serve --bind 127.0.0.1:8189
+
+# dans ce dépôt
+$env:SPLUNK_URL = 'http://127.0.0.1:8189'
+cd web; npm run dev                      # http://localhost:5180
+```
+
+Pour y charger des données, définir aussi `SPLUNK_HEC_URL` (même adresse), `SPLUNK_HEC_TOKEN` (le `[hec] token` de `server.conf`, ou une valeur quelconque sans jeton configuré) et, pour le collecteur, `SPLUNK_PASSWORD` (mot de passe `admin` d'urbex), puis lancer `node demo\generate.mjs` ou `node collect\podman-logs.mjs`. Utiliser un `STATE_FILE` distinct pour le collecteur, sinon il reprend la position atteinte avec Splunk.
+
+`start.ps1` et les containers restent réservés à Splunk.
+
 ## Ports (liés à 127.0.0.1)
 
 | Port | Rôle |
