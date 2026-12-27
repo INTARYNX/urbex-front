@@ -75,6 +75,10 @@ La liste des jetons dit où chacun est posé et utilisé, et signale ceux que ri
 L'éditeur modifie le XML en place : ce qu'il ne sait pas régler est gardé, et reste accessible par « XML » (un élément) ou « Source » (le tableau). Il peut seulement changer l'écriture des guillemets et des entités, et récrit les balises d'avant Splunk 6.2 comme le fait Splunk.
 Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selon les droits que donne Splunk.
 
+## Pages écrites en recherches (essai)
+
+Un fichier texte par page, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page ; le lien est en bas de « Tableaux de bord ». Voir [docs/uplpage.md](docs/uplpage.md).
+
 ## Alertes
 
 « Créer une alerte » planifie la dernière recherche dans Splunk : déclenchement au-delà d'un nombre de résultats sur une fenêtre donnée.

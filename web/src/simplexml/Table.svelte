@@ -4,7 +4,7 @@
   import { clickContext, inkOn, isNumber, numberText, on, painter } from './format.js';
   import Sparkline from './Sparkline.svelte';
 
-  let { data, options, formats, only = [], total, onselect } = $props();
+  let { data, options, formats, only = [], total, onselect, href } = $props();
 
   let page = $state(0);
   let sort = $state(null);
@@ -54,6 +54,9 @@
   }
   const shown = (c, v) => (c.name === '_time' && v ? (Number.isNaN(Date.parse(v)) ? v : fmtTime(v)) : c.number ? numberText(v, c.number) : v);
 
+  // `href` : adresse d'une ligne, portée par une seule cellule et étendue à la ligne par le style.
+  let linked = $derived(href && (columns.find((c) => c.name === href.field) ?? columns[0]));
+
   function pick(row, c) {
     onselect(clickContext(row, data.fields, fields[0], c.name, { iso: true }), [c.name]);
   }
@@ -76,7 +79,7 @@
       </thead>
       <tbody>
         {#each rows as row, i}
-          <tr>
+          <tr class:linked>
             {#if on(options.rowNumbers)}<td class="num muted">{current * size + i + 1}</td>{/if}
             {#each columns as c}
               {@const v = row[c.name]}
@@ -86,7 +89,8 @@
                   {:else if Array.isArray(v)}{#each v as one}<div>{one}</div>{/each}
                   {:else}{shown(c, v) ?? ''}{/if}
                 {/snippet}
-                {#if onselect}<button onclick={() => pick(row, c)}>{@render body()}</button>{:else}{@render body()}{/if}
+                {#if c === linked && href.of(row)}<a href={href.of(row)} {...href.outside ? { target: '_blank', rel: 'noopener noreferrer' } : {}}>{@render body()}</a>
+                {:else if onselect}<button onclick={() => pick(row, c)}>{@render body()}</button>{:else}{@render body()}{/if}
               </td>
             {/each}
           </tr>

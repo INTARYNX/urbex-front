@@ -117,5 +117,6 @@
     {:else}
       <p class="muted">{tr('No dashboards. Install an app in etc/apps, or import a Simple XML file.')}</p>
     {/each}
+    <p class="muted">{tr('Trial:')} <a href="#p=">{tr('Pages written as searches')}</a></p>
   {/if}
 {/if}

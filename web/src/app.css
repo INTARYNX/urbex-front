@@ -269,3 +269,16 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 .ed-layout .sx-title .link { display: none; }
 .sx-items > .ed-part:has(> div > .is-single) { flex: 1 1 150px; }
 @media (max-width: 800px) { .ed-part.panel { flex-basis: 100%; } }
+
+/* Pages UPL (essai) */
+.up-title { font-size: 18px; margin: 12px 0; overflow-wrap: anywhere; }
+.up-title:focus { outline: none; }
+.up-text > :first-child { margin-top: 0; }
+.up-text > :last-child { margin-bottom: 0; }
+.up-source { overflow: auto; font-size: 12.5px; }
+main a { color: var(--series-1); }
+.sx-table tr.linked { position: relative; }
+.sx-table td > a::after { content: ''; position: absolute; inset: 0; }
+.sx-table tr.linked:hover { background: var(--page); }
+.sx-table td > a:focus-visible { outline: none; }
+.sx-table td > a:focus-visible::after { outline: 2px solid var(--series-1); outline-offset: -2px; }

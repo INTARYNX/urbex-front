@@ -1,6 +1,6 @@
 // Jetons « $nom$ » des tableaux Simple XML. Règles relevées sur Splunk 10.9 :
 // « $$ » vaut « $ » ; un jeton absent ou un filtre inconnu reste écrit tel quel.
-const TOKEN = /\$\$|\$([\w@:.-][^$|"\r\n]*?)(?:\|(\w+))?\$/g;
+export const TOKEN = /\$\$|\$([\w@:.-][^$|"\r\n]*?)(?:\|(\w+))?\$/g;
 
 const html = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[c]);
 const FILTERS = {

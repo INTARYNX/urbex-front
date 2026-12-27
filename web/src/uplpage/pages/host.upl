@@ -1,0 +1,21 @@
+title="Host $name$" range=-7d
+
+--- text
+[All hosts](hosts)
+
+--- chart title="Events on $name$"
+index=demo host=$name$ | timechart span=6h count by sourcetype
+
+--- table title="Response codes" link="status?code=$row.status$"
+index=demo sourcetype=access_combined host=$name$ | stats count by status
+
+--- table title="Users" link="user?name=$row.user$"
+index=demo sourcetype=linux_secure host=$name$
+| rex "for (?<user>\S+) from"
+| stats count count(eval(searchmatch("Failed"))) as failed by user
+| sort - failed
+
+--- table title="Services"
+index=demo sourcetype=demo:app host=$name$
+| stats count avg(duration_ms) as average_ms by service, level
+| eval average_ms=round(average_ms)
