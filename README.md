@@ -73,7 +73,7 @@ La barre propose commandes, champs et valeurs : `Tab` accepte, les flèches puis
 
 ## Utiliser avec urbex
 
-Le même front fonctionne avec [urbex](https://github.com/INTARYNX/urbex), un clone de Splunk en Rust, à partir de sa couche de compatibilité (branche `compat-front`). Urbex écoute sur un seul port, en HTTP.
+Le même front fonctionne avec [urbex](https://github.com/INTARYNX/urbex), un clone de Splunk en Rust. Urbex écoute sur un seul port, en HTTP.
 
 ```powershell
 # dans le dépôt urbex
