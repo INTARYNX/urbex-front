@@ -84,7 +84,6 @@ mgmtHostPort = 127.0.0.1:8189
 [http]
 disabled = 0
 port = 8188
-enableSSL = 0
 [http://demo]
 token = <guid>
 index = demo
@@ -100,11 +99,11 @@ Créer aussi le compte `admin` par `user-seed.conf` (voir le README d'urbex), pu
 urbex start
 
 # dans ce dépôt
-$env:SPLUNK_URL = 'http://127.0.0.1:8189'
+$env:SPLUNK_URL = 'https://127.0.0.1:8189'
 cd web; npm run dev                      # http://localhost:5180
 ```
 
-Pour y charger des données, définir `SPLUNK_HEC_URL` (`http://127.0.0.1:8188`), `SPLUNK_HEC_TOKEN` (le jeton de `inputs.conf`) et, pour le collecteur, `SPLUNK_PASSWORD` (mot de passe `admin` d'urbex), puis lancer `node demo\generate.mjs` ou `node collect\podman-logs.mjs`. Le collecteur écrit dans l'index `podman`, à déclarer aussi. Lui donner un `STATE_FILE` distinct, sinon il reprend la position atteinte avec Splunk.
+Pour y charger des données, définir `SPLUNK_HEC_URL` (`https://127.0.0.1:8188`), `SPLUNK_HEC_TOKEN` (le jeton de `inputs.conf`) et, pour le collecteur, `SPLUNK_PASSWORD` (mot de passe `admin` d'urbex), puis lancer `node demo\generate.mjs` ou `node collect\podman-logs.mjs`. Le collecteur écrit dans l'index `podman`, à déclarer aussi. Lui donner un `STATE_FILE` distinct, sinon il reprend la position atteinte avec Splunk.
 
 `start.ps1` et les containers restent réservés à Splunk.
 

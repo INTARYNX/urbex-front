@@ -51,7 +51,7 @@
 <div class="search-input">
   <textarea
     bind:this={area} bind:value {onkeydown} oninput={suggest} onblur={() => (found = null)}
-    rows="1" spellcheck="false" autocomplete="off" aria-label="Recherche SPL"
+    rows="1" spellcheck="false" autocomplete="off" aria-label="Recherche"
   ></textarea>
   {#if found}
     <ul class="suggestions" role="listbox" aria-label="Propositions">

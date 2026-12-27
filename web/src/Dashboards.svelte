@@ -4,7 +4,7 @@
   import { RANGES, rangeLabel } from './ranges.js';
   import Panel from './Panel.svelte';
   import Filters from './Filters.svelte';
-  import { addTerms } from './spl.js';
+  import { addTerms } from './requete.js';
 
   let { current = $bindable(''), onexpired, onsearch } = $props();
 

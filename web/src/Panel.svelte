@@ -1,6 +1,6 @@
 <script>
   import * as splunk from './splunk.js';
-  import { addTerms } from './spl.js';
+  import { addTerms } from './requete.js';
   import { fmt } from './format.js';
   import StatsChart from './StatsChart.svelte';
   import ResultTable from './ResultTable.svelte';

@@ -1,7 +1,7 @@
 <script>
   import * as splunk from './splunk.js';
   import { choicesQuery } from './dashboards.js';
-  import { term } from './spl.js';
+  import { term } from './requete.js';
 
   let { dashboard, editing, saving, onchange, onedit, onexpired } = $props();
 

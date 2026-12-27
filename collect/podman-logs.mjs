@@ -17,7 +17,7 @@ const env = process.env.SPLUNK_HEC_TOKEN ? process.env : Object.fromEntries(
 );
 const PODMAN = process.env.PODMAN ?? 'podman';
 const SPLUNK_HOST = process.env.SPLUNK_HOST ?? 'localhost';
-// Adresses complètes, pour un serveur qui n'est pas sur les ports de Splunk (urbex : un seul port, en http).
+// Adresses complètes, pour un serveur qui n'est pas sur les ports de Splunk (urbex à côté de Splunk).
 const HEC_URL = process.env.SPLUNK_HEC_URL ?? `https://${SPLUNK_HOST}:8088`;
 const MGMT_URL = process.env.SPLUNK_URL ?? `https://${SPLUNK_HOST}:8089`;
 const KEEP_EMAILS = process.argv.includes('--keep-emails');

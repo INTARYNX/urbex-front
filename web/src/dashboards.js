@@ -1,7 +1,7 @@
 // Modèle : { name, title, filters: [champ], panels: [{ id, title, type, query, earliest, latest, half }] }
 // Stocké dans Splunk au format Simple XML, donc ouvrable aussi dans Splunk Web.
 import * as splunk from './splunk.js';
-import { addTerms, splitPipe } from './spl.js';
+import { addTerms, splitPipe } from './requete.js';
 
 const PREFIX = 'front_';
 const TAGS = { chart: 'chart', table: 'table', single: 'single', events: 'event' };

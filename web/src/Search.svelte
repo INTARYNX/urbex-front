@@ -3,7 +3,7 @@
   import { fmt } from './format.js';
   import * as splunk from './splunk.js';
   import { RANGES } from './ranges.js';
-  import { addTerms, term } from './spl.js';
+  import { addTerms, term } from './requete.js';
   import SearchInput from './SearchInput.svelte';
   import CreateAlert from './CreateAlert.svelte';
   import Timeline from './Timeline.svelte';

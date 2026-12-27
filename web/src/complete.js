@@ -1,4 +1,4 @@
-import { splitPipe, term } from './spl.js';
+import { splitPipe, term } from './requete.js';
 
 const COMMANDS = ['bin', 'chart', 'dedup', 'eval', 'eventstats', 'fields', 'head', 'rare', 'regex', 'rename', 'rex', 'search', 'sort', 'spath',
   'stats', 'streamstats', 'table', 'tail', 'timechart', 'top', 'transaction', 'where'];
