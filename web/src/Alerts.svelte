@@ -1,4 +1,5 @@
 <script>
+  import { tr, trn } from './i18n.js';
   import * as splunk from './splunk.js';
   import { fmt, fmtTime } from './format.js';
   import { FREQUENCIES, WINDOWS, windowSeconds } from './frequencies.js';
@@ -43,7 +44,7 @@
   });
 
   function remove(a) {
-    if (!confirm(`Supprimer l'alerte « ${a.name} » ?`)) return;
+    if (!confirm(tr('Delete the alert “{name}”?', { name: a.name }))) return;
     guard(async () => {
       await splunk.deleteAlert(a.name);
       await refresh();
@@ -57,42 +58,42 @@
   }
 </script>
 
-<div class="toolbar"><h2>Alertes</h2><span class="spacer"></span><button onclick={refresh}>Actualiser</button></div>
+<div class="toolbar"><h2>{tr('Alerts')}</h2><span class="spacer"></span><button onclick={refresh}>{tr('Refresh')}</button></div>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if !loaded}
-  <progress aria-label="Chargement"></progress>
+  <progress aria-label={tr('Loading')}></progress>
 {:else}
   <p class="muted">
-    Les déclenchements sont consignés ici, sans courriel.
-    {#if permission === 'granted'}Une notification s'affiche tant que ce front est ouvert dans un onglet.
-    {:else if permission === 'default'}<button onclick={allow}>Activer les notifications</button>
-    {:else if permission === 'denied'}Les notifications sont bloquées pour ce site dans le navigateur.
-    {:else}Ce navigateur ne prend pas en charge les notifications.{/if}
+    {tr('Triggers are recorded here, no email is sent.')}
+    {#if permission === 'granted'}{tr('A notification appears as long as this site is open in a tab.')}
+    {:else if permission === 'default'}<button onclick={allow}>{tr('Turn on notifications')}</button>
+    {:else if permission === 'denied'}{tr('Notifications are blocked for this site in the browser.')}
+    {:else}{tr('This browser does not support notifications.')}{/if}
   </p>
   {#each alerts as a (a.name)}
     <section class="card">
       <div class="panel-head">
         <h2>{a.name}</h2>
-        <span class="muted">{disabled(a) ? 'Suspendue' : 'Active'}</span>
+        <span class="muted">{disabled(a) ? tr('Paused') : tr('Active')}</span>
         <span class="spacer"></span>
-        <button onclick={() => toggle(a)}>{disabled(a) ? 'Activer' : 'Suspendre'}</button>
-        <button onclick={() => remove(a)}>Supprimer</button>
+        <button onclick={() => toggle(a)}>{disabled(a) ? tr('Resume') : tr('Pause')}</button>
+        <button onclick={() => remove(a)}>{tr('Delete')}</button>
       </div>
       <p><code>{a.search}</code></p>
-      <p class="muted">Plus de {fmt(Number(a.alert_threshold))} résultat(s) sur la dernière {label(WINDOWS, a['dispatch.earliest_time'])} · {label(FREQUENCIES, a.cron_schedule).toLowerCase()}</p>
+      <p class="muted">{tr('More than {n} results', { n: fmt(Number(a.alert_threshold)) })} · {label(WINDOWS, a['dispatch.earliest_time']).toLowerCase()} · {label(FREQUENCIES, a.cron_schedule).toLowerCase()}</p>
       {#if a.fired.length}
         <details>
-          <summary>Déclenchée {fmt(a.fired.length)} fois, la dernière le {fmtTime(a.fired[0] * 1000)}</summary>
+          <summary>{trn(a.fired.length, 'Triggered once, on {time}', 'Triggered {n} times, last on {time}', { n: fmt(a.fired.length), time: fmtTime(a.fired[0] * 1000) })}</summary>
           <ul>
             {#each a.fired.slice(0, 20) as time}<li><button class="link" onclick={() => inspect(a, time)}>{fmtTime(time * 1000)}</button></li>{/each}
           </ul>
         </details>
       {:else}
-        <p class="muted">Jamais déclenchée.</p>
+        <p class="muted">{tr('Never triggered.')}</p>
       {/if}
     </section>
   {:else}
-    <p class="muted">Aucune alerte. Lancez une recherche puis « Créer une alerte ».</p>
+    <p class="muted">{tr('No alerts. Run a search, then “Create an alert”.')}</p>
   {/each}
 {/if}

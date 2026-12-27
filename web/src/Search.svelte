@@ -1,4 +1,5 @@
 <script>
+  import { tr, trn } from './i18n.js';
   import { onDestroy, untrack } from 'svelte';
   import { fmt } from './format.js';
   import * as splunk from './splunk.js';
@@ -35,6 +36,7 @@
   let progress = $state(0);
   let error = $state('');
   let result = $state.raw(null); // { kind: 'events' | 'stats', query, earliest, latest, ... }
+  let took = $derived(result && { n: fmt(result.total), time: fmt(result.duration) });
   let view = $state('table');
   let controller;
 
@@ -141,32 +143,32 @@
 
 <form class="searchbar" onsubmit={search}>
   <SearchInput bind:value={query} summary={result?.summary} onsubmit={search} />
-  <select bind:value={range} aria-label="Période">
+  <select bind:value={range} aria-label={tr('Time range')}>
     {#each RANGES as [value, label]}<option {value}>{label}</option>{/each}
-    <option value="custom">Personnalisée…</option>
+    <option value="custom">{tr('Custom…')}</option>
   </select>
-  {#if running}<button type="button" onclick={cancel}>Annuler</button>{:else}<button class="primary">Rechercher</button>{/if}
+  {#if running}<button type="button" onclick={cancel}>{tr('Cancel')}</button>{:else}<button class="primary">{tr('Run')}</button>{/if}
   {#if range === 'custom'}
     <div class="custom">
-      <label>De <input type="datetime-local" step="1" bind:value={from} /></label>
-      <label>à <input type="datetime-local" step="1" bind:value={to} /></label>
+      <label>{tr('From')} <input type="datetime-local" step="1" bind:value={from} /></label>
+      <label>{tr('To')} <input type="datetime-local" step="1" bind:value={to} /></label>
     </div>
   {/if}
 </form>
 
 <div class="examples">
-  <span class="muted">Exemples :</span>
+  <span class="muted">{tr('Examples:')}</span>
   {#each EXAMPLES as example}
     <button class="chip" onclick={() => { query = example; search(); }}>{example}</button>
   {/each}
 </div>
 
-{#if running}<progress value={progress} max="1" aria-label="Avancement"></progress>{/if}
+{#if running}<progress value={progress} max="1" aria-label={tr('Progress')}></progress>{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if result}
   <div class="toolbar">
-    <span class="muted">{fmt(result.total)} {result.kind === 'events' ? 'événements' : 'lignes'} en {fmt(result.duration)} s</span>
+    <span class="muted">{result.kind === 'events' ? trn(result.total, '{n} event in {time} s', '{n} events in {time} s', took) : trn(result.total, '{n} row in {time} s', '{n} rows in {time} s', took)}</span>
     <span class="spacer"></span>
     {#key result}
       <CreateAlert search={result} />
@@ -178,7 +180,7 @@
     <section class="card"><Timeline buckets={result.buckets} onzoom={zoom} /></section>
     <div class="split">
       <aside class="card">
-        <h2>Champs</h2>
+        <h2>{tr('Fields')}</h2>
         {#each Object.entries(result.summary).filter(([name]) => !name.startsWith('date_') && !name.startsWith('_')) as [name, info] (name)}
           <details>
             <summary>{name} <span class="muted">{info.distinct_count}</span></summary>
@@ -193,14 +195,14 @@
       <section class="card events">
         <EventList events={result.events} />
         {#if result.events.length < result.total && result.events.length >= PAGE}
-          <button onclick={more}>Afficher la suite</button>
+          <button onclick={more}>{tr('Show more')}</button>
         {/if}
       </section>
     </div>
   {:else}
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected={view === 'chart'} onclick={() => (view = 'chart')}>Graphique</button>
-      <button role="tab" aria-selected={view === 'table'} onclick={() => (view = 'table')}>Tableau</button>
+      <button role="tab" aria-selected={view === 'chart'} onclick={() => (view = 'chart')}>{tr('Chart')}</button>
+      <button role="tab" aria-selected={view === 'table'} onclick={() => (view = 'table')}>{tr('Table')}</button>
     </div>
     <section class="card">
       {#if view === 'chart'}
@@ -209,6 +211,6 @@
         <ResultTable fields={result.fields} rows={result.rows} />
       {/if}
     </section>
-    {#if result.total > result.rows.length}<p class="muted">Seules les {fmt(result.rows.length)} premières lignes sont chargées.</p>{/if}
+    {#if result.total > result.rows.length}<p class="muted">{tr('Only the first {n} rows are loaded.', { n: fmt(result.rows.length) })}</p>{/if}
   {/if}
 {/if}

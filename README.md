@@ -26,6 +26,7 @@ Pour développer le front avec rechargement à chaud, sur http://localhost:5180 
 cd web
 npm install
 npm run dev
+npm test
 ```
 
 Après un redémarrage de Windows : `podman machine start`, puis `podman start splunk-local urbex-front urbex-collector`.
@@ -46,18 +47,33 @@ Les adresses e-mail sont remplacées par `<email>` avant l'envoi (`--keep-emails
 Les entrées arrivent dans l'index `podman` : `host` est le nom du container, `severity` vaut `error`, `warning` ou `info` (déduit du texte).
 Le collecteur reprend où il s'était arrêté. Ces logs peuvent contenir d'autres données personnelles (noms, identifiants), et la licence Free plafonne à 500 Mo/jour.
 
+## Langue
+
+L'interface existe en français et en anglais. Elle suit la langue du navigateur ; la liste en haut à droite permet d'en choisir une autre. Les dates et les nombres suivent aussi.
+Pour ajouter une langue : copier `web/src/lang/fr.js`, le traduire, et le déclarer dans `web/src/i18n.js`. Dans le code, tout texte affiché s'écrit en anglais dans `tr('…')` ; `npm test` signale les traductions manquantes.
+
 ## Tableaux de bord
 
-« Ajouter à un tableau de bord » enregistre la dernière recherche, avec sa période, comme panneau (graphique, tableau, valeur unique ou événements).
-La page « Tableaux de bord » permet de renommer, réordonner, élargir et retirer les panneaux, d'imposer une période et d'actualiser automatiquement.
+Les tableaux sont ceux de Splunk, au format classique (Simple XML) : on ouvre ceux des applications installées, on importe un fichier `.xml`, et ce qu'on crée ici s'ouvre aussi dans Splunk Web.
+« Ajouter à un tableau de bord » enregistre la dernière recherche, avec sa période, comme panneau d'un tableau neuf ou existant.
 
-Ils sont enregistrés dans Splunk (vues Simple XML `front_*` de l'utilisateur, app `search`) : ils s'ouvrent aussi dans Splunk Web.
-Le front ne garde que ce qu'il sait afficher : une modification faite dans Splunk Web (jetons, saisies, autres options) est perdue
-si le tableau est ensuite réenregistré depuis le front.
+### Ce qui s'affiche
 
-Les filtres (bouton « Modifier », puis « Ajouter un filtre ») appliquent `champ="valeur"` à tous les panneaux.
-Ils sont enregistrés comme listes déroulantes Simple XML et fonctionnent aussi dans Splunk Web. Un panneau dont les événements n'ont pas le champ devient vide.
-Ils sont sans effet sur une recherche qui commence par `|`.
+- Éléments : graphiques (colonnes, barres, courbes, aires, secteurs, nuages, bulles, jauges), tableaux et leurs formats, valeurs uniques, événements, cartes à points, HTML, petits graphiques (trellis).
+- Saisies : période, listes, choix multiples, cases, boutons radio, liens, texte, bouton d'envoi.
+- Jetons : `$nom$`, filtres `|s |h |u |n`, `<init>`, `<change>`, `<condition>`, `<eval>`, `depends`/`rejects`, `$job.…$`, `$result.…$`, `form.…` dans l'adresse.
+- Recherches de base et leurs suites, rapports enregistrés, actualisation.
+- Clics : `$click.…$`, `$row.…$`, `$trellis.…$`, `$earliest$`/`$latest$` ont les valeurs relevées sur Splunk 10.9. Sans `<drilldown>`, un clic ouvre la recherche des événements concernés, comme dans Splunk.
+
+Ne s'affichent pas : Dashboard Studio, le JavaScript et les images des applications, les visualisations ajoutées et les cartes choroplèthes (leurs données apparaissent en tableau).
+Un tableau dont les recherches écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) attend votre accord avant de les lancer.
+
+### Éditeur visuel
+
+« Modifier » ouvre l'éditeur : ajouter, glisser, dupliquer et retirer des panneaux, régler la recherche, la période, l'affichage, les saisies, les jetons et l'action au clic, défaire et refaire.
+La liste des jetons dit où chacun est posé et utilisé, et signale ceux que rien ne pose.
+L'éditeur modifie le XML en place : ce qu'il ne sait pas régler est gardé, et reste accessible par « XML » (un élément) ou « Source » (le tableau). Il peut seulement changer l'écriture des guillemets et des entités, et récrit les balises d'avant Splunk 6.2 comme le fait Splunk.
+Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selon les droits que donne Splunk.
 
 ## Alertes
 

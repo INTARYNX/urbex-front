@@ -1,0 +1,61 @@
+<script>
+  import { tr } from '../i18n.js';
+  // Affiche un tableau Simple XML déjà lu.
+  import { onMount, untrack } from 'svelte';
+  import * as splunk from '../splunk.js';
+  import { Board, createSearch } from './board.svelte.js';
+  import Input from './Input.svelte';
+  import Panel from './Panel.svelte';
+  import Part from './Part.svelte';
+
+  let { model, app, name, user, params, onparams, onnavigate, onsearch, onexpired, edit, finished } = $props();
+
+  const board = untrack(() => new Board({ model, app, name, user, params, onexpired, finished, navigate: go }));
+  untrack(() => model.searches.forEach((s) => createSearch(board, s, { rows: 0 })));
+
+  function go(to) {
+    if (to.name === 'search' && !to.blank) return onsearch({ query: to.params.get('q') ?? '', earliest: to.params.get('earliest') || '0', latest: to.params.get('latest') || 'now' });
+    onnavigate(to);
+  }
+
+  // Les saisies ont écrit leurs valeurs initiales pendant leur création.
+  onMount(() => {
+    // Une saisie qui relance d'elle-même et a déjà une valeur vaut un envoi.
+    const eager = model.inputs.some((i) => i.submits && (i.type === 'time' || board.get(i.token) !== undefined));
+    if (!model.submitButton || model.autoRun || eager) board.submit();
+  });
+
+  $effect(() => {
+    const out = new URLSearchParams();
+    for (const [k, v] of Object.entries(board.draft)) if (k.startsWith('form.')) out.append(k, v);
+    untrack(() => onparams(out));
+  });
+
+  $effect(() => {
+    if (!model.refresh) return;
+    const timer = setInterval(() => !document.hidden && board.tick++, model.refresh * 1000);
+    return () => clearInterval(timer);
+  });
+
+  export const refresh = () => board.tick++;
+</script>
+
+{#if model.description}<p class="muted sx-description">{board.text(model.description)}</p>{/if}
+{#if model.scripts.length}<p class="muted">{tr('This dashboard has its own JavaScript ({files}), which is not run: some parts may be missing.', { files: model.scripts.join(', ') })}</p>{/if}
+{#if board.risky.length && !board.allowed}
+  <p class="error" role="alert">{tr('Searches in this dashboard write data or take action ({commands}).', { commands: board.risky.join(', ') })} <button onclick={() => (board.allowed = true)}>{tr('Run them')}</button></p>
+{/if}
+{#if board.notice}<p class="error" role="alert">{board.notice} <button onclick={() => (board.notice = '')}>{tr('Close')}</button></p>{/if}
+
+{#if model.inputs.length && (!model.hideFilters || edit)}
+  <form class="sx-inputs" onsubmit={(e) => { e.preventDefault(); board.submit(); }}>
+    {#each model.inputs as input}{#if edit}<Part node={input.node} name={input.label || input.token || tr('Input')} {edit} live><Input {input} /></Part>{:else}<Input {input} />{/if}{/each}
+    {#if model.submitButton}<button class="primary">{tr('Submit')}</button>{/if}
+  </form>
+{/if}
+
+{#each model.rows as row}
+  <div class="sx-row" hidden={!edit && !board.shown(row)}>
+    {#each row.panels as panel}<Panel {panel} {onsearch} {edit} load={() => splunk.getPanel(app, panel.ref)} />{/each}
+  </div>
+{/each}

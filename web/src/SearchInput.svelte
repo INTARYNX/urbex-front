@@ -1,4 +1,5 @@
 <script>
+  import { tr } from './i18n.js';
   import { tick } from 'svelte';
   import * as splunk from './splunk.js';
   import { complete } from './complete.js';
@@ -51,10 +52,10 @@
 <div class="search-input">
   <textarea
     bind:this={area} bind:value {onkeydown} oninput={suggest} onblur={() => (found = null)}
-    rows="1" spellcheck="false" autocomplete="off" aria-label="Recherche"
+    rows="1" spellcheck="false" autocomplete="off" aria-label={tr('Search')}
   ></textarea>
   {#if found}
-    <ul class="suggestions" role="listbox" aria-label="Propositions">
+    <ul class="suggestions" role="listbox" aria-label={tr('Suggestions')}>
       {#each found.items as item, i}
         <li role="option" aria-selected={i === active}>
           <!-- mousedown : agir avant que la zone de saisie perde le curseur. -->

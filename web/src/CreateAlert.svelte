@@ -1,4 +1,5 @@
 <script>
+  import { tr } from './i18n.js';
   import * as splunk from './splunk.js';
   import { FREQUENCIES, WINDOWS } from './frequencies.js';
 
@@ -29,17 +30,17 @@
 </script>
 
 {#if !open}
-  <button onclick={() => { open = true; done = false; }}>Créer une alerte</button>
-  {#if done}<span role="status">Alerte créée</span>{/if}
+  <button onclick={() => { open = true; done = false; }}>{tr('Create an alert')}</button>
+  {#if done}<span role="status">{tr('Alert created')}</span>{/if}
 {:else}
   <form class="card inline-form" onsubmit={submit}>
-    <label class="grow">Nom de l'alerte <input bind:value={name} required /></label>
-    <label>Si plus de <input type="number" min="0" bind:value={threshold} required /></label>
-    <span class="hint">{search.kind === 'events' ? 'événements' : 'lignes de résultat'}</span>
-    <label>sur la dernière <select bind:value={earliest}>{#each WINDOWS as [v, l]}<option value={v}>{l}</option>{/each}</select></label>
-    <label>Vérifier <select bind:value={cron}>{#each FREQUENCIES as [v, l]}<option value={v}>{l}</option>{/each}</select></label>
-    <button class="primary" disabled={busy}>Créer</button>
-    <button type="button" onclick={() => (open = false)}>Fermer</button>
+    <label class="grow">{tr('Alert name')} <input bind:value={name} required /></label>
+    <label>{tr('If more than')} <input type="number" min="0" bind:value={threshold} required /></label>
+    <span class="hint">{search.kind === 'events' ? tr('events') : tr('result rows')}</span>
+    <label>{tr('Over')} <select bind:value={earliest}>{#each WINDOWS as [v, l]}<option value={v}>{l}</option>{/each}</select></label>
+    <label>{tr('Check')} <select bind:value={cron}>{#each FREQUENCIES as [v, l]}<option value={v}>{l}</option>{/each}</select></label>
+    <button class="primary" disabled={busy}>{tr('Create')}</button>
+    <button type="button" onclick={() => (open = false)}>{tr('Close')}</button>
   </form>
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}

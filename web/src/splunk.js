@@ -1,13 +1,19 @@
 // Client minimal de l'API REST Splunk (recherche v2).
+import { tr } from './i18n.js';
+
 const KEY = 'splunk.sessionKey';
 
 export class Unauthorized extends Error {}
 
 export const hasSession = () => !!sessionStorage.getItem(KEY);
-export const logout = () => sessionStorage.removeItem(KEY);
+export const logout = () => {
+  user = '';
+  sessionStorage.removeItem(KEY);
+};
 
 async function call(path, { method = 'GET', params = {}, signal } = {}) {
-  const data = new URLSearchParams({ output_mode: 'json', ...params });
+  const data = new URLSearchParams({ output_mode: 'json' });
+  for (const [k, v] of Object.entries(params)) for (const one of [v].flat()) data.append(k, one);
   const inUrl = method === 'GET' || method === 'DELETE';
   const headers = {};
   const key = sessionStorage.getItem(KEY);
@@ -18,9 +24,9 @@ async function call(path, { method = 'GET', params = {}, signal } = {}) {
   try { json = text ? JSON.parse(text) : {}; } catch { /* réponse non JSON */ }
   if (res.status === 401) {
     logout();
-    throw new Unauthorized('Identifiants refusés ou session expirée.');
+    throw new Unauthorized(tr('Wrong credentials or expired session.'));
   }
-  if (!res.ok) throw new Error(json.messages?.map((m) => m.text).join(' ') || `Erreur ${res.status} de Splunk`);
+  if (!res.ok) throw new Error(json.messages?.map((m) => m.text).join(' ') || tr('Splunk returned error {status}', { status: res.status }));
   return json;
 }
 
@@ -30,7 +36,17 @@ export async function login(username, password) {
   sessionStorage.setItem(KEY, sessionKey);
 }
 
-const JOBS = '/services/search/v2/jobs';
+const JOBS_PATH = '/services/search/v2/jobs';
+let user = '';
+
+/** Compte de la session, lu une fois. */
+export async function currentUser() {
+  user ||= (await call('/services/authentication/current-context')).entry[0].content.username;
+  return user;
+}
+
+// Les macros et objets d'une application ne se voient que dans son espace.
+const inApp = async (app, path) => (app ? `/servicesNS/${encodeURIComponent(await currentUser())}/${encodeURIComponent(app)}${path.slice(9)}` : path);
 
 export const normalize = (query) => {
   const q = query.trim();
@@ -38,8 +54,10 @@ export const normalize = (query) => {
 };
 
 /** Lance une recherche et attend sa fin. Retourne le sid et l'état du job. */
-export async function runSearch(search, { earliest, latest }, { signal, onProgress } = {}) {
-  const params = { search, earliest_time: earliest, latest_time: latest, status_buckets: 300, adhoc_search_level: 'smart' };
+export async function runSearch(search, { earliest, latest }, { signal, onProgress, app, sampleRatio = 1 } = {}) {
+  const JOBS = await inApp(app, JOBS_PATH);
+  const params = { search, earliest_time: earliest, latest_time: latest, status_buckets: app ? 0 : 300, adhoc_search_level: 'smart' };
+  if (sampleRatio > 1) params.sample_ratio = sampleRatio;
   // Sans signal : il faut le sid pour pouvoir annuler le job côté Splunk.
   const { sid } = await call(JOBS, { method: 'POST', params });
   try {
@@ -47,7 +65,7 @@ export async function runSearch(search, { earliest, latest }, { signal, onProgre
       signal?.throwIfAborted();
       const { entry } = await call(`${JOBS}/${sid}`, { signal });
       const job = entry?.[0]?.content;
-      if (job?.isFailed) throw new Error(job.messages?.map((m) => m.text).join(' ') || 'La recherche a échoué.');
+      if (job?.isFailed) throw new Error(job.messages?.map((m) => m.text).join(' ') || tr('The search failed.'));
       if (job?.isDone) return { sid, job };
       onProgress?.(job?.doneProgress ?? 0);
       await new Promise((r) => setTimeout(r, delay));
@@ -59,39 +77,45 @@ export async function runSearch(search, { earliest, latest }, { signal, onProgre
 }
 
 export const getEvents = (sid, offset, count, signal) =>
-  call(`${JOBS}/${sid}/events`, { params: { offset, count }, signal }).then((r) => r.results ?? []);
+  call(`${JOBS_PATH}/${sid}/events`, { params: { offset, count }, signal }).then((r) => r.results ?? []);
 
-export const getResults = (sid, count, signal) =>
-  call(`${JOBS}/${sid}/results`, { params: { count }, signal }).then((r) => ({
+/** `post` : suite de commandes appliquée aux résultats, sans relancer la recherche. */
+export const getResults = async (sid, count, signal, { app, post } = {}) =>
+  call(`${await inApp(app, JOBS_PATH)}/${sid}/results`, { method: post ? 'POST' : 'GET', params: post ? { count, search: post } : { count }, signal }).then((r) => ({
     fields: (r.fields ?? []).map((f) => f.name ?? f),
     rows: r.results ?? [],
   }));
 
 export const getFieldSummary = (sid, signal) =>
-  call(`${JOBS}/${sid}/summary`, { params: { top_count: 10, min_freq: 0.05 }, signal }).then((r) => r.fields ?? {});
+  call(`${JOBS_PATH}/${sid}/summary`, { params: { top_count: 10, min_freq: 0.05 }, signal }).then((r) => r.fields ?? {});
 
 // Tableaux de bord : vues Simple XML de l'utilisateur, dans l'app « search ».
 async function userPath(resource) {
-  const { entry } = await call('/services/authentication/current-context');
-  return `/servicesNS/${encodeURIComponent(entry[0].content.username)}/search/${resource}`;
+  return `/servicesNS/${encodeURIComponent(await currentUser())}/search/${resource}`;
 }
 const viewsPath = () => userPath('data/ui/views');
-
-export async function listViews(prefix) {
-  const { entry = [] } = await call(await viewsPath(), { params: { count: 0, search: `name=${prefix}*` } });
-  return entry.filter((e) => e.name.startsWith(prefix)).map((e) => ({ name: e.name, xml: e.content['eai:data'] }));
-}
 
 export async function createView(name, xml) {
   await call(await viewsPath(), { method: 'POST', params: { name, 'eai:data': xml } });
 }
 
-export async function updateView(name, xml) {
-  await call(`${await viewsPath()}/${encodeURIComponent(name)}`, { method: 'POST', params: { 'eai:data': xml } });
+/** Tableaux classiques de toutes les applications visibles. */
+export async function listAllViews() {
+  const params = { count: 0, search: 'isDashboard=1 isVisible=1', f: ['label', 'isDashboard', 'isVisible', 'rootNode', 'version'] };
+  const { entry = [] } = await call('/servicesNS/-/-/data/ui/views', { params });
+  return entry.map((e) => ({ name: e.name, app: e.acl?.app ?? 'search', owner: e.acl?.owner, mine: e.acl?.sharing === 'user', writable: !!e.acl?.can_write && e.content.version !== '2', title: e.content.label || e.name }));
 }
 
-export async function deleteView(name) {
-  await call(`${await viewsPath()}/${encodeURIComponent(name)}`, { method: 'DELETE' });
+const viewPath = async (app, name) => inApp(app, `/services/data/ui/views/${encodeURIComponent(name)}`);
+export const getView = async (app, name) => (await call(await viewPath(app, name))).entry[0].content['eai:data'];
+export const saveView = async (app, name, xml) => call(await viewPath(app, name), { method: 'POST', params: { 'eai:data': xml } });
+export const removeView = async (app, name) => call(await viewPath(app, name), { method: 'DELETE' });
+export const getPanel = async (app, name) => (await call(await inApp(app, `/services/data/ui/panels/${encodeURIComponent(name)}`))).entry[0].content['eai:data'];
+
+export async function savedSearch(app, name, signal) {
+  const { entry } = await call(await inApp(app, `/services/saved/searches/${encodeURIComponent(name)}`), { signal });
+  const c = entry[0].content;
+  return { query: c.search, earliest: c['dispatch.earliest_time'] ?? '', latest: c['dispatch.latest_time'] ?? '' };
 }
 
 // Alertes : recherches planifiées de Splunk, marquées par leur description.

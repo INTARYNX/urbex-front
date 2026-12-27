@@ -1,24 +1,27 @@
 <script>
+  import { tr } from './i18n.js';
   import * as splunk from './splunk.js';
-  import * as dashboards from './dashboards.js';
-  import { RANGES, rangeLabel } from './ranges.js';
-  import Panel from './Panel.svelte';
-  import Filters from './Filters.svelte';
-  import { addTerms } from './requete.js';
+  import Classic from './simplexml/Classic.svelte';
+  import { blank, slug } from './simplexml/edit.js';
+  import { parse } from './simplexml/parse.js';
 
-  let { current = $bindable(''), onexpired, onsearch } = $props();
+  // `current` : « application/nom » du tableau ouvert.
+  let { current = $bindable(''), params = $bindable(new URLSearchParams()), onexpired, onsearch } = $props();
 
-  let list = $state.raw([]);
+  let views = $state.raw([]);
   let loaded = $state(false);
   let error = $state('');
-  let saving = $state(false);
-  let editing = $state(false);
-  let override = $state('');
-  let every = $state(0);
-  let tick = $state(0);
-  let terms = $state('');
+  let wanted = $state('');
+  let visit = $state(0);
+  let start = $state(false);
 
-  let dashboard = $derived(list.find((d) => d.name === current));
+  let opened = $derived(current.includes('/') ? { app: current.slice(0, current.indexOf('/')), name: current.slice(current.indexOf('/') + 1) } : null);
+  let mine = $derived(views.filter((v) => v.mine));
+  let apps = $derived.by(() => {
+    const word = wanted.trim().toLowerCase();
+    const kept = views.filter((v) => !v.mine && `${v.app} ${v.name} ${v.title}`.toLowerCase().includes(word));
+    return Object.entries(Object.groupBy(kept, (v) => v.app)).sort(([a], [b]) => a.localeCompare(b));
+  });
 
   async function guard(action) {
     error = '';
@@ -30,136 +33,89 @@
     }
   }
 
-  guard(async () => {
-    list = await dashboards.list();
+  const reload = async () => {
+    views = await splunk.listAllViews();
     loaded = true;
-  });
+  };
+  guard(reload);
 
-  $effect(() => {
-    if (!every) return;
-    const timer = setInterval(() => !document.hidden && tick++, every * 1000);
-    return () => clearInterval(timer);
-  });
-
-  const replace = (next) => (list = list.map((d) => (d.name === next.name ? next : d)));
-
-  async function update(changes) {
-    const previous = dashboard;
-    const next = { ...previous, ...changes };
-    replace(next);
-    saving = true;
+  /** Crée une vue par fichier .xml choisi, dans l'application « search » de l'utilisateur. */
+  async function importFiles(event) {
+    const input = event.currentTarget;
+    const files = [...input.files];
     await guard(async () => {
-      try {
-        await dashboards.save(next);
-      } catch (e) {
-        replace(previous);
-        throw e;
+      let name;
+      for (const file of files) {
+        const xml = await file.text();
+        try { parse(xml); } catch (e) { throw new Error(tr('{name}: {value}', { name: file.name, value: e.message })); }
+        name = file.name.replace(/\.xml$/i, '').normalize('NFD').replace(/[^\w-]+/g, '_');
+        await splunk.createView(name, xml);
       }
+      if (files.length === 1) open('search', name);
     });
-    saving = false;
+    input.value = '';
+    if (!error) await guard(reload);
   }
 
-  const patch = (id, changes) => update({ panels: dashboard.panels.map((p) => (p.id === id ? { ...p, ...changes } : p)) });
-
-  function move(index, step) {
-    const panels = [...dashboard.panels];
-    [panels[index], panels[index + step]] = [panels[index + step], panels[index]];
-    update({ panels });
+  function open(app, name, next = new URLSearchParams(), edit = false) {
+    start = edit;
+    params = next;
+    current = `${app}/${name}`;
+    visit++;
   }
 
-  function removePanel(panel) {
-    if (confirm(`Retirer le panneau « ${panel.title} » ?`)) update({ panels: dashboard.panels.filter((p) => p.id !== panel.id) });
+  function navigate({ app, name, params: next, blank: aside }) {
+    if (!aside) return open(app, name, next);
+    const hash = new URLSearchParams(next);
+    if (name !== 'search') hash.set('d', `${app}/${name}`);
+    window.open(`${location.pathname}#${hash}`, '_blank');
   }
 
   function createNew() {
-    const title = prompt('Nom du tableau de bord')?.trim();
+    const title = prompt(tr('Dashboard name'))?.trim();
     if (!title) return;
     guard(async () => {
-      const created = await dashboards.create(title);
-      list = [...list, created];
-      current = created.name;
-    });
-  }
-
-  function removeDashboard() {
-    if (!confirm(`Supprimer définitivement « ${dashboard.title} » ?`)) return;
-    guard(async () => {
-      const { name } = dashboard;
-      await dashboards.remove(name);
-      list = list.filter((d) => d.name !== name);
-      current = '';
-      editing = false;
+      const name = slug(title);
+      await splunk.createView(name, blank(title));
+      open('search', name, undefined, true);
     });
   }
 </script>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-{#if !dashboard}
-  <div class="toolbar"><h2>Tableaux de bord</h2><button class="primary" onclick={createNew}>Nouveau</button></div>
-  {#if !loaded}
-    <progress aria-label="Chargement"></progress>
-  {:else}
-    <ul class="dash-list">
-      {#each list as d (d.name)}
-        <li><button class="card" onclick={() => (current = d.name)}><strong>{d.title}</strong><span class="muted">{d.panels.length} panneau{d.panels.length > 1 ? 'x' : ''}</span></button></li>
-      {:else}
-        <li class="muted">Aucun tableau de bord. Créez-en un, ou ajoutez-y un résultat depuis la recherche.</li>
-      {/each}
-    </ul>
-  {/if}
+{#if opened}
+  {#key `${current} ${visit}`}
+    <Classic {...opened} {params} {start} {onexpired} {onsearch} onparams={(p) => (params = p)} onnavigate={navigate} onback={() => { current = ''; params = new URLSearchParams(); guard(reload); }} />
+  {/key}
 {:else}
   <div class="toolbar">
-    <button onclick={() => { current = ''; editing = false; terms = ''; }}>← Liste</button>
-    {#if editing}
-      <input value={dashboard.title} aria-label="Nom du tableau de bord" onchange={(e) => e.currentTarget.value.trim() && update({ title: e.currentTarget.value.trim() })} />
-    {:else}
-      <h2>{dashboard.title}</h2>
-    {/if}
-    <span class="muted" role="status">{saving ? 'Enregistrement…' : ''}</span>
-    <span class="spacer"></span>
-    <select bind:value={override} aria-label="Période">
-      <option value="">Période de chaque panneau</option>
-      {#each RANGES as [value, label]}<option {value}>{label}</option>{/each}
-    </select>
-    <select bind:value={every} aria-label="Actualisation automatique">
-      <option value={0}>Sans actualisation</option>
-      <option value={30}>Toutes les 30 s</option>
-      <option value={60}>Toutes les minutes</option>
-    </select>
-    <button onclick={() => tick++}>Actualiser</button>
-    <button aria-pressed={editing} onclick={() => (editing = !editing)}>{editing ? 'Terminer' : 'Modifier'}</button>
-    {#if editing}<button onclick={removeDashboard}>Supprimer le tableau</button>{/if}
+    <h2>{tr('Dashboards')}</h2><button class="primary" onclick={createNew}>{tr('New')}</button>
+    <label class="button">{tr('Import an XML file')}<input type="file" accept=".xml" multiple onchange={importFiles} /></label>
   </div>
-
-  {#key dashboard.name}
-    <Filters {dashboard} {editing} {saving} onchange={(t) => (terms = t)} onedit={(filters) => update({ filters })} {onexpired} />
-  {/key}
-
-  <div class="grid-panels">
-    {#each dashboard.panels as panel, i (panel.id)}
-      <section class={['card', { wide: !panel.half }]}>
-        <div class="panel-head">
-          {#if editing}
-            <input value={panel.title} aria-label="Titre du panneau" onchange={(e) => patch(panel.id, { title: e.currentTarget.value })} />
-          {:else}
-            <h2>{panel.title}</h2>
-          {/if}
-          <span class="muted">{override ? rangeLabel(override, 'now') : rangeLabel(panel.earliest, panel.latest)}</span>
-          <button class="link" onclick={() => onsearch({ query: addTerms(panel.query, terms), earliest: override || panel.earliest, latest: override ? 'now' : panel.latest })}>Ouvrir dans la recherche</button>
-        </div>
-        {#if editing}
-          <div class="panel-tools">
-            <button disabled={i === 0 || saving} onclick={() => move(i, -1)} aria-label="Monter">↑</button>
-            <button disabled={i === dashboard.panels.length - 1 || saving} onclick={() => move(i, 1)} aria-label="Descendre">↓</button>
-            <button disabled={saving} onclick={() => patch(panel.id, { half: !panel.half })}>{panel.half ? 'Élargir' : 'Réduire'}</button>
-            <button disabled={saving} onclick={() => removePanel(panel)}>Retirer</button>
-          </div>
-        {/if}
-        <Panel {panel} {terms} earliest={override} latest="now" {tick} {onexpired} />
-      </section>
+  {#if !loaded}
+    {#if !error}<progress aria-label={tr('Loading')}></progress>{/if}
+  {:else}
+    <ul class="dash-list">
+      {#each mine as v (`${v.app}/${v.name}`)}
+        <li><button class="card" onclick={() => open(v.app, v.name)}><strong>{v.title}</strong><span class="muted">{v.app}</span></button></li>
+      {:else}
+        <li class="muted">{tr('No dashboards of yours. Create one, or add a result to one from the search page.')}</li>
+      {/each}
+    </ul>
+    <div class="toolbar">
+      <h2>{tr('App dashboards')}</h2><span class="muted">{views.length - mine.length}</span>
+      <input type="search" placeholder={tr('Find')} aria-label={tr('Find a dashboard')} bind:value={wanted} />
+    </div>
+    {#each apps as [app, items] (app)}
+      <details class="card" open={!!wanted || apps.length < 4}>
+        <summary><strong>{app}</strong> <span class="muted">{items.length}</span></summary>
+        <ul class="view-list">
+          {#each items as v (`${v.owner}/${v.name}`)}<li><button class="link" title={v.name} onclick={() => open(app, v.name)}>{v.title}</button></li>{/each}
+        </ul>
+      </details>
     {:else}
-      <p class="muted wide">Tableau vide. Lancez une recherche puis « Ajouter à un tableau de bord ».</p>
+      <p class="muted">{tr('No dashboards. Install an app in etc/apps, or import a Simple XML file.')}</p>
     {/each}
-  </div>
+  {/if}
 {/if}

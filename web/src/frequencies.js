@@ -1,6 +1,8 @@
+import { tr } from './i18n.js';
+
 export const FREQUENCIES = [
-  ['* * * * *', 'Chaque minute'], ['*/5 * * * *', 'Toutes les 5 minutes'],
-  ['*/15 * * * *', 'Toutes les 15 minutes'], ['0 * * * *', 'Chaque heure'],
+  ['* * * * *', tr('Every minute')], ['*/5 * * * *', tr('Every 5 minutes')],
+  ['*/15 * * * *', tr('Every 15 minutes')], ['0 * * * *', tr('Every hour')],
 ];
-export const WINDOWS = [['-5m', '5 minutes'], ['-15m', '15 minutes'], ['-60m', 'heure'], ['-24h', '24 heures']];
+export const WINDOWS = [['-5m', tr('Last 5 minutes')], ['-15m', tr('Last 15 minutes')], ['-60m', tr('Last hour')], ['-24h', tr('Last 24 hours')]];
 export const windowSeconds = { '-5m': 300, '-15m': 900, '-60m': 3600, '-24h': 86400 };

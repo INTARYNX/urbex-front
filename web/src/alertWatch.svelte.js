@@ -1,4 +1,5 @@
 // Surveille les déclenchements tant qu'un onglet du front est ouvert.
+import { tr } from './i18n.js';
 import * as splunk from './splunk.js';
 
 const SEEN = 'alerts.seen';
@@ -29,7 +30,7 @@ async function check(onopen) {
   if (globalThis.Notification?.permission !== 'granted') return;
   for (const a of fresh) {
     try {
-      const notification = new Notification(`Alerte : ${a.name}`, { body: 'Déclenchée dans Splunk.', tag: a.name });
+      const notification = new Notification(tr('Alert: {name}', { name: a.name }), { body: tr('Triggered in Splunk.'), tag: a.name });
       notification.onclick = () => {
         window.focus();
         onopen();

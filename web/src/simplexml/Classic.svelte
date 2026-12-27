@@ -1,0 +1,187 @@
+<script>
+  // Ouvre un tableau classique du serveur : lecture, édition visuelle, source.
+  import { tr } from '../i18n.js';
+  import * as splunk from '../splunk.js';
+  import { addInput, addRow, insert, moveTo, newVisual, nodeAt, pathOf, write } from './edit.js';
+  import Inspector from './Inspector.svelte';
+  import { INPUT_TYPES, TYPES } from './options.js';
+  import { parse } from './parse.js';
+  import View from './View.svelte';
+
+  let { app, name, params, start = false, onparams, onback, onnavigate, onsearch, onexpired } = $props();
+
+  let xml = $state(null);
+  let user = $state('');
+  let error = $state('');
+  let view = $state();
+
+  // Édition : `draft` est le texte en cours, `path` la place de l'élément choisi.
+  let draft = $state(null);
+  let path = $state.raw(null);
+  let past = $state.raw([]);
+  let future = $state.raw([]);
+  let sourced = $state(false);
+  let saving = $state(false);
+  let dragged = $state.raw(null);
+  let area = $state();
+  let held = $state(0);
+  const finished = new Map();
+
+  let editing = $derived(draft !== null);
+  let dirty = $derived(editing && draft !== xml);
+  let opened = $derived.by(() => {
+    if (xml === null) return {};
+    try { return { model: parse(draft ?? xml, { edit: editing }) }; } catch (e) { return { failure: e.message }; }
+  });
+  let selected = $derived(editing && opened.model ? nodeAt(opened.model.doc, path) ?? null : null);
+
+  async function guard(action) {
+    error = '';
+    try { await action(); } catch (e) {
+      if (e instanceof splunk.Unauthorized) onexpired(e.message);
+      else error = e.message;
+    }
+  }
+
+  guard(async () => {
+    [xml, user] = await Promise.all([splunk.getView(app, name), splunk.currentUser()]);
+    if (start) begin();
+  });
+
+  function begin() {
+    draft = xml;
+    past = future = [];
+    path = null;
+    sourced = !opened.model;
+  }
+  function leave() {
+    if (dirty && !confirm(tr('Leave without saving your changes?'))) return;
+    draft = null;
+    sourced = false;
+  }
+
+  /** Applique une modification au document. Ce que `f` rend devient l'élément choisi ; `false` : rien n'a changé. */
+  function change(f) {
+    const { doc } = opened.model;
+    const before = draft;
+    const result = f();
+    if (result === false) return;
+    const target = result === null ? null : result?.matches?.('panel, input, panel > *') ? result : selected;
+    const next = write(doc, before);
+    // La hauteur se garde le temps que les panneaux se redessinent, pour ne pas perdre sa place.
+    held = area?.offsetHeight ?? 0;
+    setTimeout(() => (held = 0), 1200);
+    path = target && doc.contains(target) ? pathOf(target) : null;
+    if (next === before) return;
+    // Une saisie modifiée repart de sa valeur par défaut, pas de celle déjà choisie.
+    if (target?.tagName === 'input') {
+      const token = `form.${target.getAttribute('token')}`;
+      onparams(new URLSearchParams([...params].filter(([k]) => k !== token && !k.startsWith(`${token}.`))));
+    }
+    past = [...past.slice(-99), before];
+    future = [];
+    draft = next;
+  }
+  function travel(from, to) {
+    const next = from.at(-1);
+    if (next === undefined) return [from, to];
+    const now = draft;
+    draft = next;
+    path = null;
+    return [from.slice(0, -1), [...to, now]];
+  }
+  const undo = () => ([past, future] = travel(past, future));
+  const redo = () => ([future, past] = travel(future, past));
+
+  function add(what, type) {
+    const { doc } = opened.model;
+    change(() => {
+      if (what === 'input') return addInput(doc, type, INPUT_TYPES[type]);
+      const node = newVisual(doc, type, { query: type === 'html' ? '' : 'index=* | timechart count' });
+      return what === 'panel' ? (addRow(doc, node), node) : insert(selected, node);
+    });
+  }
+  const edit = {
+    get selected() { return selected; },
+    get dragged() { return dragged; },
+    select: (node) => (path = node ? pathOf(node) : null),
+    drag: (node) => (dragged = node),
+    drop: (node, side) => dragged && change(() => moveTo(dragged, node.parentElement, side === 'before' ? node : node.nextElementSibling)),
+  };
+
+  const save = () => guard(async () => {
+    parse(draft);
+    saving = true;
+    try { await splunk.saveView(app, name, draft); } finally { saving = false; }
+    xml = draft;
+    draft = null;
+    sourced = false;
+  });
+  const remove = () => confirm(tr('Permanently delete “{name}”?', { name: opened.model?.title || name })) && guard(async () => {
+    await splunk.removeView(app, name);
+    onback();
+  });
+
+  function refresh() {
+    finished.clear();
+    view.refresh();
+  }
+  function onkeydown(event) {
+    if (!editing || sourced || !(event.ctrlKey || event.metaKey) || event.target.matches('input, textarea')) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z' || key === 'y') {
+      event.preventDefault();
+      (key === 'y' || event.shiftKey ? redo : undo)();
+    }
+  }
+</script>
+
+<svelte:window {onkeydown} onbeforeunload={(e) => dirty && e.preventDefault()} />
+
+<div class={['toolbar', { 'ed-bar': editing }]}>
+  <button onclick={() => (!dirty || confirm(tr('Leave without saving your changes?'))) && onback()}>← {tr('List')}</button>
+  {#if !opened.model?.hideTitle || editing}<h2>{opened.model?.title || name}</h2>{/if}
+  <span class="muted">{app}</span>
+  <span class="spacer"></span>
+  {#if editing}
+    {#if !sourced}
+      <button onclick={undo} disabled={!past.length}>{tr('Undo')}</button>
+      <button onclick={redo} disabled={!future.length}>{tr('Redo')}</button>
+    {/if}
+    <button aria-pressed={sourced} disabled={sourced && !opened.model} onclick={() => { sourced = !sourced; path = null; }}>{sourced ? tr('Visual editor') : tr('Source')}</button>
+    <button onclick={remove}>{tr('Delete')}</button>
+    <button onclick={leave}>{tr('Cancel')}</button>
+    <button class="primary" onclick={save} disabled={saving || !dirty}>{saving ? tr('Saving…') : tr('Save')}</button>
+  {:else}
+    {#if opened.model}<button onclick={refresh}>{tr('Refresh')}</button>{/if}
+    <button disabled={xml === null} onclick={begin}>{tr('Edit')}</button>
+  {/if}
+</div>
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+{#snippet board()}
+  {#key opened.model}
+    <View bind:this={view} model={opened.model} {app} {name} {user} {params} {finished} edit={editing ? edit : undefined} {onparams} {onnavigate} {onsearch} {onexpired} />
+  {/key}
+{/snippet}
+
+{#if sourced}
+  {#if opened.failure}<p class="error" role="alert">{opened.failure}</p>{/if}
+  <textarea class="sx-source" value={draft} onchange={(e) => { past = [...past, draft]; future = []; draft = e.currentTarget.value; }} spellcheck="false" aria-label={tr('Simple XML source')}></textarea>
+{:else if opened.failure}
+  <p class="error" role="alert">{opened.failure}</p>
+{:else if opened.model && editing}
+  <div class="ed-layout">
+    <div bind:this={area} style:min-height={held ? `${held}px` : undefined}>
+      {@render board()}
+      <div class="ed-buttons ed-add">{#each Object.entries(TYPES) as [t, label]}<button onclick={() => add('panel', t)}>+ {label}</button>{/each}</div>
+    </div>
+    <aside class="card ed-side" aria-label={tr('Settings')}>
+      <Inspector doc={opened.model.doc} node={selected} {change} {add} select={edit.select} />
+    </aside>
+  </div>
+{:else if opened.model}
+  {@render board()}
+{:else if !error}
+  <progress aria-label={tr('Loading')}></progress>
+{/if}

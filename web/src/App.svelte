@@ -1,4 +1,5 @@
 <script>
+  import { LANGUAGES, lang, setLanguage, tr, trn } from './i18n.js';
   import * as splunk from './splunk.js';
   import Search from './Search.svelte';
   import Dashboards from './Dashboards.svelte';
@@ -15,13 +16,14 @@
 
   let page = $state(initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : 'search');
   let dashboard = $state(initial.get('d') ?? '');
+  let params = $state.raw(new URLSearchParams([...initial].filter(([k]) => k !== 'd')));
   let searchHash = $state(initial.has('q') ? location.hash.slice(1) : '');
   let request = $state.raw(null);
   // La recherche reste montée une fois visitée, pour garder ses résultats.
   let searched = $state(!initial.has('d') && !initial.has('alerts'));
 
   $effect(() => {
-    const hash = { search: searchHash, dashboards: String(new URLSearchParams({ d: dashboard })), alerts: 'alerts' }[page];
+    const hash = { search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts' }[page];
     history.replaceState(null, '', hash ? `#${hash}` : location.pathname);
   });
 
@@ -69,26 +71,33 @@
   }
 </script>
 
+{#snippet languages()}
+  <select aria-label={tr('Language')} value={lang} onchange={(e) => setLanguage(e.currentTarget.value)}>
+    {#each Object.entries(LANGUAGES) as [code, name]}<option value={code} lang={code}>{name}</option>{/each}
+  </select>
+{/snippet}
+
 {#if !logged}
   <main class="login">
     <form onsubmit={signIn}>
-      <h1>Exploration des journaux</h1>
-      <p class="muted">Connexion avec un compte Splunk</p>
-      <label>Utilisateur <input bind:value={username} autocomplete="username" required /></label>
-      <label>Mot de passe <input type="password" bind:value={password} autocomplete="current-password" required /></label>
+      <h1>{tr('Log explorer')}</h1>
+      <p class="muted">{tr('Sign in with a Splunk account')}</p>
+      <label>{tr('User')} <input bind:value={username} autocomplete="username" required /></label>
+      <label>{tr('Password')} <input type="password" bind:value={password} autocomplete="current-password" required /></label>
       {#if loginError}<p class="error" role="alert">{loginError}</p>{/if}
-      <button class="primary">Se connecter</button>
+      <button class="primary">{tr('Sign in')}</button>
+      {@render languages()}
     </form>
   </main>
 {:else}
   <header>
-    <h1>Exploration des journaux</h1>
+    <h1>{tr('Log explorer')}</h1>
     <nav class="tabs">
-      <button aria-current={page === 'search' ? 'page' : undefined} onclick={() => show('search')}>Recherche</button>
-      <button aria-current={page === 'dashboards' ? 'page' : undefined} onclick={() => show('dashboards')}>Tableaux de bord</button>
-      <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>Alertes{#if unseen.count} <span class="badge" aria-label="{unseen.count} nouveaux déclenchements">{unseen.count}</span>{/if}</button>
+      <button aria-current={page === 'search' ? 'page' : undefined} onclick={() => show('search')}>{tr('Search')}</button>
+      <button aria-current={page === 'dashboards' ? 'page' : undefined} onclick={() => show('dashboards')}>{tr('Dashboards')}</button>
+      <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>{tr('Alerts')}{#if unseen.count} <span class="badge" aria-label={trn(unseen.count, '{n} new trigger', '{n} new triggers')}>{unseen.count}</span>{/if}</button>
     </nav>
-    <button onclick={() => expired()}>Se déconnecter</button>
+    <div class="account">{@render languages()}<button onclick={() => expired()}>{tr('Sign out')}</button></div>
   </header>
   <main>
     {#if searched}
@@ -97,7 +106,7 @@
       </div>
     {/if}
     {#if page === 'dashboards'}
-      <Dashboards bind:current={dashboard} onexpired={expired} onsearch={openSearch} />
+      <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} />
     {/if}
     {#if page === 'alerts'}
       <Alerts onexpired={expired} onsearch={openSearch} />

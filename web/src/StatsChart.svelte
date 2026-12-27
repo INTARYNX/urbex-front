@@ -1,4 +1,5 @@
 <script>
+  import { tr } from './i18n.js';
   import { fmt, fmtAxis, fmtTick, fmtTime, ticks } from './format.js';
 
   // fields : colonnes renvoyées par Splunk ; rows : lignes (valeurs en texte).
@@ -20,7 +21,7 @@
     if (measures.length <= 8) return measures.map((f, i) => make(f, rows.map((r) => value(r, f)), i));
     const kept = measures.slice(0, 7).map((f, i) => make(f, rows.map((r) => value(r, f)), i));
     const rest = rows.map((r) => measures.slice(7).reduce((s, f) => s + (value(r, f) ?? 0), 0));
-    return [...kept, make('Autres', rest, 7)];
+    return [...kept, make(tr('Other'), rest, 7)];
   });
 
   // Barres : une seule mesure à la fois, pour ne pas mélanger les unités.
@@ -47,9 +48,9 @@
 
 <figure class="chart" bind:clientWidth={width}>
   {#if !rows.length}
-    <p class="muted">Aucun résultat pour cette recherche et cette période.</p>
+    <p class="muted">{tr('No results for this search and time range.')}</p>
   {:else if !measures.length}
-    <p class="muted">Rien à tracer : le résultat n'a pas de colonne numérique. Essayez par exemple <code>| stats count by host</code>.</p>
+    <p class="muted">{tr('Nothing to plot: the result has no numeric column. Try for example')} <code>| stats count by host</code></p>
   {:else if overTime}
     {#if series.length > 1}
       <ul class="legend">
@@ -58,7 +59,7 @@
     {:else}
       <figcaption>{series[0].name}</figcaption>
     {/if}
-    <svg {width} {height} role="img" aria-label="Évolution dans le temps" onpointermove={move} onpointerleave={() => (hover = null)}>
+    <svg {width} {height} role="img" aria-label={tr('Change over time')} onpointermove={move} onpointerleave={() => (hover = null)}>
       {#each yTicks as t}
         <line class="grid" x1={left} x2={width - right} y1={y(t)} y2={y(t)} />
         <text class="tick" x={left - 6} y={y(t) + 4} text-anchor="end">{fmtAxis(t)}</text>
@@ -85,19 +86,19 @@
     {/if}
   {:else}
     {#if measures.length > 1}
-      <label>Mesure <select value={measure} onchange={(e) => (chosen = e.currentTarget.value)}>{#each measures as m}<option>{m}</option>{/each}</select></label>
+      <label>{tr('Measure')} <select value={measure} onchange={(e) => (chosen = e.currentTarget.value)}>{#each measures as m}<option>{m}</option>{/each}</select></label>
     {:else}
-      <figcaption>{measure} par {visible[0]}</figcaption>
+      <figcaption>{tr('{measure} by {field}', { measure, field: visible[0] })}</figcaption>
     {/if}
     <div class="bars">
       {#each bars as b}
         <div class="bar-label" title={b.label}>{b.label}</div>
-        <div class="bar-track" title="{b.label} : {fmt(b.value)}">
+        <div class="bar-track" title={tr('{name}: {value}', { name: b.label, value: fmt(b.value) })}>
           <div class="bar" style:width="calc((100% - 90px) * {Math.abs(b.value) / barMax})"></div>
           <span>{fmt(b.value)}</span>
         </div>
       {/each}
     </div>
-    {#if rows.length > bars.length}<p class="muted">30 premières lignes sur {fmt(rows.length)} ; le tableau les montre toutes.</p>{/if}
+    {#if rows.length > bars.length}<p class="muted">{tr('First 30 rows of {n}; the table shows them all.', { n: fmt(rows.length) })}</p>{/if}
   {/if}
 </figure>

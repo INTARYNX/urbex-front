@@ -1,4 +1,5 @@
 <script>
+  import { tr } from './i18n.js';
   import { fmt, fmtAxis, fmtTick, fmtTime, ticks } from './format.js';
 
   // buckets : [{ start (ms), end (ms), count }]
@@ -25,7 +26,7 @@
 </script>
 
 <figure class="chart" bind:clientWidth={width}>
-  <svg {width} {height} role="group" aria-label="Nombre d'événements dans le temps">
+  <svg {width} {height} role="group" aria-label={tr('Events over time')}>
     {#each yTicks as t}
       <line class="grid" x1={left} x2={width} y1={y(t)} y2={y(t)} />
       <text class="tick" x={left - 6} y={y(t) + 4} text-anchor="end">{fmtAxis(t)}</text>
@@ -36,7 +37,7 @@
       {#if i % every === 0}<text class="tick" x={x} y={height - 5}>{fmtTick(b.start, span)}</text>{/if}
       <rect
         class="hit" x={left + i * slot} y="0" width={slot} height={height - bottom}
-        role="button" tabindex="0" aria-label="{fmtTime(b.start)} : {fmt(b.count)} événements, zoomer"
+        role="button" tabindex="0" aria-label={tr('{time}: {n} events, zoom in', { time: fmtTime(b.start), n: fmt(b.count) })}
         onpointerenter={() => (hover = i)} onpointerleave={() => (hover = null)}
         onfocus={() => (hover = i)} onblur={() => (hover = null)}
         onclick={() => onzoom(b.start, b.end)} onkeydown={(e) => e.key === 'Enter' && onzoom(b.start, b.end)}
@@ -46,7 +47,7 @@
   </svg>
   {#if hover !== null && buckets[hover]}
     <div class="tooltip" style:left="{Math.min(left + hover * slot, width - 180)}px" style:top="0">
-      <strong>{fmt(buckets[hover].count)}</strong> événements<br />{fmtTime(buckets[hover].start)}
+      <strong>{fmt(buckets[hover].count)}</strong> {tr('events')}<br />{fmtTime(buckets[hover].start)}
     </div>
   {/if}
 </figure>
