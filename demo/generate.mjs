@@ -61,7 +61,7 @@ function auth(t) {
 
 const make = (t) => ({ time: t / 1000, index: 'demo', ...weighted([[web, 65], [app, 28], [auth, 7]])(t) });
 
-// Splunk local par défaut ; SPLUNK_HEC_URL vise un autre serveur (urbex : http://127.0.0.1:8089).
+// Splunk local par défaut ; SPLUNK_HEC_URL vise un autre serveur (urbex : http://127.0.0.1:8188).
 const HEC = new URL('/services/collector/event', process.env.SPLUNK_HEC_URL ?? 'https://localhost:8088');
 
 function send(events) {
