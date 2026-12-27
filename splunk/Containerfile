@@ -1,0 +1,18 @@
+FROM docker.io/library/ubuntu:24.04 AS extract
+COPY splunk.tgz /tmp/splunk.tgz
+RUN tar -xzf /tmp/splunk.tgz -C /opt
+
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates procps curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd -g 10777 splunk \
+ && useradd -u 10777 -g splunk -d /opt/splunk -M -s /bin/bash splunk
+COPY --from=extract --chown=splunk:splunk /opt/splunk /opt/splunk
+COPY --chmod=755 entrypoint.sh /entrypoint.sh
+USER splunk
+ENV SPLUNK_HOME=/opt/splunk
+EXPOSE 8000 8088 8089
+HEALTHCHECK --interval=30s --timeout=10s --start-period=180s \
+  CMD curl -ksf https://localhost:8088/services/collector/health || exit 1
+ENTRYPOINT ["/entrypoint.sh"]
