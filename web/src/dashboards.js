@@ -1,6 +1,7 @@
-// Modèle : { name, title, panels: [{ id, title, type, query, earliest, latest, half }] }
+// Modèle : { name, title, filters: [champ], panels: [{ id, title, type, query, earliest, latest, half }] }
 // Stocké dans Splunk au format Simple XML, donc ouvrable aussi dans Splunk Web.
 import * as splunk from './splunk.js';
+import { addTerms, splitPipe } from './spl.js';
 
 const PREFIX = 'front_';
 const TAGS = { chart: 'chart', table: 'table', single: 'single', events: 'event' };
@@ -11,7 +12,29 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 const escape = (s) => s.replaceAll('$', () => '$$');
 const unescape = (s) => s.replaceAll('$$', () => '$');
 
-export function toXml({ title, panels }) {
+/** Recherche qui liste les valeurs possibles d'un filtre, sur les index utilisés par les panneaux. */
+export function choicesQuery(field, panels) {
+  const indexes = new Set(panels.flatMap((p) => splitPipe(p.query)[0].match(/\bindex=[\w*-]+/g) ?? []));
+  const scope = indexes.size ? `(${[...indexes].join(' OR ')})` : 'index=*';
+  return `${scope} | stats count by ${field} | sort - count | head 100`;
+}
+
+// Le filtre est une liste déroulante Simple XML : son jeton « q_champ » vaut la condition, ou rien.
+function addInput(add, fieldset, field, panels) {
+  const input = add(fieldset, 'input', undefined, { type: 'dropdown', token: `flt_${field}`, searchWhenChanged: 'true' });
+  add(input, 'label', field);
+  add(input, 'choice', 'Tous', { value: '*' });
+  add(input, 'default', '*');
+  add(input, 'fieldForLabel', field);
+  add(input, 'fieldForValue', field);
+  const search = add(input, 'search');
+  add(search, 'query', escape(choicesQuery(field, panels)));
+  add(search, 'earliest', '-7d');
+  add(search, 'latest', 'now');
+  add(add(input, 'change'), 'eval', `if($value$="*", "", "${field}=\\"".$value$."\\"")`, { token: `q_${field}` });
+}
+
+export function toXml({ title, filters = [], panels }) {
   const doc = document.implementation.createDocument(null, 'dashboard');
   const add = (parent, tag, text, attributes = {}) => {
     const node = parent.appendChild(doc.createElement(tag));
@@ -21,6 +44,11 @@ export function toXml({ title, panels }) {
   };
   doc.documentElement.setAttribute('version', '1.1');
   add(doc.documentElement, 'label', escape(title));
+  if (filters.length) {
+    const fieldset = add(doc.documentElement, 'fieldset', undefined, { submitButton: 'false', autoRun: 'true' });
+    for (const field of filters) addInput(add, fieldset, field, panels);
+  }
+  const tokens = filters.map((f) => `$q_${f}$`).join(' ');
   let row;
   panels.forEach((p, i) => {
     // Deux panneaux « demi-largeur » consécutifs partagent une ligne.
@@ -29,7 +57,7 @@ export function toXml({ title, panels }) {
     add(panel, 'title', escape(p.title));
     const viz = add(panel, TAGS[p.type]);
     const search = add(viz, 'search');
-    add(search, 'query', escape(p.query));
+    add(search, 'query', addTerms(escape(p.query), tokens));
     add(search, 'earliest', p.earliest);
     add(search, 'latest', p.latest);
     if (p.type === 'chart') add(viz, 'option', /\btimechart\b/.test(p.query) ? 'line' : 'bar', { name: 'charting.chart' });
@@ -45,7 +73,7 @@ export function fromXml(name, xml) {
     const [type, tag] = Object.entries(TAGS).find(([, t]) => panel.querySelector(`:scope > ${t}`)) ?? [];
     if (!type) return [];
     const viz = panel.querySelector(`:scope > ${tag}`);
-    const query = unescape(text(viz, 'search > query')).trim();
+    const query = unescape(text(viz, 'search > query').replace(/ ?(?<!\$)\$q_\w+\$(?!\$)/g, '')).trim();
     if (!query) return [];
     return [{
       id: newId(), type, query,
@@ -55,7 +83,8 @@ export function fromXml(name, xml) {
       half: text(viz, 'option[name="front.width"]') === 'half',
     }];
   });
-  return { name, title: unescape(text(doc, 'dashboard > label')) || name, panels };
+  const filters = [...doc.querySelectorAll('fieldset > input[token^="flt_"]')].map((i) => i.getAttribute('token').slice(4));
+  return { name, title: unescape(text(doc, 'dashboard > label')) || name, filters, panels };
 }
 
 export async function list() {
@@ -65,7 +94,7 @@ export async function list() {
 
 export async function create(title, panels = []) {
   const slug = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40);
-  const dashboard = { name: `${PREFIX}${slug}_${newId()}`, title, panels };
+  const dashboard = { name: `${PREFIX}${slug}_${newId()}`, title, filters: [], panels };
   await splunk.createView(dashboard.name, toXml(dashboard));
   return dashboard;
 }

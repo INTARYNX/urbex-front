@@ -40,7 +40,14 @@ if (-not (Test-Path $envFile)) {
 podman build --format docker -t localhost/splunk-local:latest $here
 if ($LASTEXITCODE) { throw 'Construction de l''image en échec.' }
 
+podman network exists urbex-front
+if ($LASTEXITCODE) { podman network create urbex-front | Out-Null }
+# Arrêt propre avant remplacement : les données restent dans les volumes.
+podman container exists splunk-local
+if (-not $LASTEXITCODE) { podman stop -t 120 splunk-local | Out-Null }
+
 podman run -d --replace --name splunk-local --hostname splunk-local `
+    --network urbex-front --restart unless-stopped `
     --env-file $envFile -e SPLUNK_ACCEPT_LICENSE=yes `
     -v splunk-local-etc:/opt/splunk/etc -v splunk-local-var:/opt/splunk/var `
     -p 127.0.0.1:8000:8000 -p 127.0.0.1:8088:8088 -p 127.0.0.1:8089:8089 `

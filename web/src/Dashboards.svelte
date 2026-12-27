@@ -3,6 +3,8 @@
   import * as dashboards from './dashboards.js';
   import { RANGES, rangeLabel } from './ranges.js';
   import Panel from './Panel.svelte';
+  import Filters from './Filters.svelte';
+  import { addTerms } from './spl.js';
 
   let { current = $bindable(''), onexpired, onsearch } = $props();
 
@@ -14,6 +16,7 @@
   let override = $state('');
   let every = $state(0);
   let tick = $state(0);
+  let terms = $state('');
 
   let dashboard = $derived(list.find((d) => d.name === current));
 
@@ -107,7 +110,7 @@
   {/if}
 {:else}
   <div class="toolbar">
-    <button onclick={() => { current = ''; editing = false; }}>← Liste</button>
+    <button onclick={() => { current = ''; editing = false; terms = ''; }}>← Liste</button>
     {#if editing}
       <input value={dashboard.title} aria-label="Nom du tableau de bord" onchange={(e) => e.currentTarget.value.trim() && update({ title: e.currentTarget.value.trim() })} />
     {:else}
@@ -129,6 +132,10 @@
     {#if editing}<button onclick={removeDashboard}>Supprimer le tableau</button>{/if}
   </div>
 
+  {#key dashboard.name}
+    <Filters {dashboard} {editing} {saving} onchange={(t) => (terms = t)} onedit={(filters) => update({ filters })} {onexpired} />
+  {/key}
+
   <div class="grid-panels">
     {#each dashboard.panels as panel, i (panel.id)}
       <section class={['card', { wide: !panel.half }]}>
@@ -139,7 +146,7 @@
             <h2>{panel.title}</h2>
           {/if}
           <span class="muted">{override ? rangeLabel(override, 'now') : rangeLabel(panel.earliest, panel.latest)}</span>
-          <button class="link" onclick={() => onsearch({ query: panel.query, earliest: override || panel.earliest, latest: override ? 'now' : panel.latest })}>Ouvrir dans la recherche</button>
+          <button class="link" onclick={() => onsearch({ query: addTerms(panel.query, terms), earliest: override || panel.earliest, latest: override ? 'now' : panel.latest })}>Ouvrir dans la recherche</button>
         </div>
         {#if editing}
           <div class="panel-tools">
@@ -149,7 +156,7 @@
             <button disabled={saving} onclick={() => removePanel(panel)}>Retirer</button>
           </div>
         {/if}
-        <Panel {panel} earliest={override} latest="now" {tick} {onexpired} />
+        <Panel {panel} {terms} earliest={override} latest="now" {tick} {onexpired} />
       </section>
     {:else}
       <p class="muted wide">Tableau vide. Lancez une recherche puis « Ajouter à un tableau de bord ».</p>

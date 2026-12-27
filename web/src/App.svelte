@@ -2,6 +2,7 @@
   import * as splunk from './splunk.js';
   import Search from './Search.svelte';
   import Dashboards from './Dashboards.svelte';
+  import Alerts from './Alerts.svelte';
 
   const initial = new URLSearchParams(location.hash.slice(1));
 
@@ -10,15 +11,15 @@
   let password = $state('');
   let loginError = $state('');
 
-  let page = $state(initial.has('d') ? 'dashboards' : 'search');
+  let page = $state(initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : 'search');
   let dashboard = $state(initial.get('d') ?? '');
-  let searchHash = $state(initial.has('d') ? '' : location.hash.slice(1));
+  let searchHash = $state(initial.has('q') ? location.hash.slice(1) : '');
   let request = $state.raw(null);
   // La recherche reste montée une fois visitée, pour garder ses résultats.
-  let searched = $state(!initial.has('d'));
+  let searched = $state(!initial.has('d') && !initial.has('alerts'));
 
   $effect(() => {
-    const hash = page === 'search' ? searchHash : String(new URLSearchParams({ d: dashboard }));
+    const hash = { search: searchHash, dashboards: String(new URLSearchParams({ d: dashboard })), alerts: 'alerts' }[page];
     history.replaceState(null, '', hash ? `#${hash}` : location.pathname);
   });
 
@@ -73,6 +74,7 @@
     <nav class="tabs">
       <button aria-current={page === 'search' ? 'page' : undefined} onclick={() => show('search')}>Recherche</button>
       <button aria-current={page === 'dashboards' ? 'page' : undefined} onclick={() => show('dashboards')}>Tableaux de bord</button>
+      <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>Alertes</button>
     </nav>
     <button onclick={() => expired()}>Se déconnecter</button>
   </header>
@@ -84,6 +86,9 @@
     {/if}
     {#if page === 'dashboards'}
       <Dashboards bind:current={dashboard} onexpired={expired} onsearch={openSearch} />
+    {/if}
+    {#if page === 'alerts'}
+      <Alerts onexpired={expired} onsearch={openSearch} />
     {/if}
   </main>
 {/if}

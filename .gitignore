@@ -3,3 +3,4 @@ node_modules/
 web/dist/
 *.tgz
 .playwright-mcp/
+collect/.state.json

@@ -1,18 +1,19 @@
 <script>
   import * as splunk from './splunk.js';
+  import { addTerms } from './spl.js';
   import { fmt } from './format.js';
   import StatsChart from './StatsChart.svelte';
   import ResultTable from './ResultTable.svelte';
   import EventList from './EventList.svelte';
 
-  let { panel, earliest, latest, tick, onexpired } = $props();
+  let { panel, terms = '', earliest, latest, tick, onexpired } = $props();
 
   let data = $state.raw(null);
   let loading = $state(true);
   let error = $state('');
 
   // Dérivés : renommer ou élargir un panneau ne relance pas la recherche.
-  let query = $derived(panel.query);
+  let query = $derived(addTerms(panel.query, terms));
   let from = $derived(earliest || panel.earliest);
   let to = $derived(earliest ? latest : panel.latest);
 

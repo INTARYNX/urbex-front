@@ -3,6 +3,9 @@
   import { fmt } from './format.js';
   import * as splunk from './splunk.js';
   import { RANGES } from './ranges.js';
+  import { addTerms, term } from './spl.js';
+  import SearchInput from './SearchInput.svelte';
+  import CreateAlert from './CreateAlert.svelte';
   import Timeline from './Timeline.svelte';
   import StatsChart from './StatsChart.svelte';
   import ResultTable from './ResultTable.svelte';
@@ -17,6 +20,7 @@
     'index=demo sourcetype=access_combined | timechart count by status',
     'index=demo sourcetype=demo:app | stats count avg(duration_ms) by service',
     'index=demo "Failed password" | rex "for (?<user>\\S+) from" | top limit=10 user',
+    'index=podman severity=error | timechart count by host',
   ];
   const PAGE = 50;
 
@@ -110,14 +114,8 @@
   }
 
   function addTerm(field, value) {
-    const term = `${field}="${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-    const [head, ...pipes] = query.split('|');
-    query = [`${head.trim()} ${term}`, ...pipes.map((p) => p.trim())].join(' | ');
+    query = addTerms(query, term(field, value));
     search();
-  }
-
-  function onKey(event) {
-    if (event.key === 'Enter' && !event.shiftKey) search(event);
   }
 
   // Recherche demandée par un panneau de tableau de bord.
@@ -142,7 +140,7 @@
 </script>
 
 <form class="searchbar" onsubmit={search}>
-  <textarea bind:value={query} onkeydown={onKey} rows="1" spellcheck="false" aria-label="Recherche SPL"></textarea>
+  <SearchInput bind:value={query} summary={result?.summary} onsubmit={search} />
   <select bind:value={range} aria-label="Période">
     {#each RANGES as [value, label]}<option {value}>{label}</option>{/each}
     <option value="custom">Personnalisée…</option>
@@ -170,7 +168,10 @@
   <div class="toolbar">
     <span class="muted">{fmt(result.total)} {result.kind === 'events' ? 'événements' : 'lignes'} en {fmt(result.duration)} s</span>
     <span class="spacer"></span>
-    {#key result.query}<AddToDashboard search={result} {onopen} />{/key}
+    {#key result}
+      <CreateAlert search={result} />
+      <AddToDashboard search={result} {onopen} />
+    {/key}
   </div>
 
   {#if result.kind === 'events'}

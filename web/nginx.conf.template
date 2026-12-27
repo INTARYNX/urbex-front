@@ -1,0 +1,18 @@
+server {
+    listen 80;
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    root /usr/share/nginx/html;
+    gzip on;
+    gzip_types text/css application/javascript application/json;
+
+    # API REST de Splunk (certificat auto-signé sur le réseau interne).
+    location ~ ^/services(NS)?/ {
+        set $splunk ${SPLUNK_URL};
+        proxy_pass $splunk;
+        proxy_ssl_verify off;
+        proxy_read_timeout 300s;
+    }
+
+    location /assets/ { expires 1y; }
+    location / { add_header Cache-Control no-cache; try_files $uri /index.html; }
+}
