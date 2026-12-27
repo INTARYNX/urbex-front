@@ -28,19 +28,23 @@ npm install
 npm run dev
 ```
 
-Après un redémarrage de Windows : `podman machine start`, puis `podman start splunk-local urbex-front`.
+Après un redémarrage de Windows : `podman machine start`, puis `podman start splunk-local urbex-front urbex-collector`.
 
 Compte `admin`, mot de passe dans `.env` (généré au premier démarrage, hors git).
 
 ## Logs des containers Podman
 
 ```powershell
-node collect\podman-logs.mjs              # suit les containers en cours, 7 jours d'historique
-node collect\podman-logs.mjs --only=enli  # seulement ceux dont le nom commence ainsi
+.\start.ps1 -FrontOnly -Collect              # collecteur dans un container, suit les containers en cours
+.\start.ps1 -FrontOnly -Collect -Only enli  # seulement ceux dont le nom commence ainsi
 ```
 
+Le container `urbex-collector` reçoit le socket Podman : il a le contrôle complet de Podman.
+Sans container : `node collect\podman-logs.mjs` (ne pas lancer les deux à la fois, les entrées seraient en double).
+Les adresses e-mail sont remplacées par `<email>` avant l'envoi (`--keep-emails` en mode script pour les garder).
+
 Les entrées arrivent dans l'index `podman` : `host` est le nom du container, `severity` vaut `error`, `warning` ou `info` (déduit du texte).
-Le script doit rester lancé ; il reprend où il s'était arrêté. Ces logs peuvent contenir des données personnelles, et la licence Free plafonne à 500 Mo/jour.
+Le collecteur reprend où il s'était arrêté. Ces logs peuvent contenir d'autres données personnelles (noms, identifiants), et la licence Free plafonne à 500 Mo/jour.
 
 ## Tableaux de bord
 
@@ -58,7 +62,9 @@ Ils sont sans effet sur une recherche qui commence par `|`.
 ## Alertes
 
 « Créer une alerte » planifie la dernière recherche dans Splunk : déclenchement au-delà d'un nombre de résultats sur une fenêtre donnée.
-La page « Alertes » montre les déclenchements (conservés 7 jours), permet de suspendre et supprimer. Aucun courriel ni notification n'est envoyé.
+La page « Alertes » montre les déclenchements (conservés 7 jours), permet de suspendre et supprimer.
+Tant qu'un onglet du front est ouvert, un compteur signale les nouveaux déclenchements, et le navigateur les notifie si on l'a autorisé. Aucun courriel n'est envoyé.
+Cette surveillance entretient la session Splunk : se déconnecter sur un poste partagé.
 La licence Free, après les 60 jours d'essai, désactive les alertes.
 
 ## Saisie des recherches

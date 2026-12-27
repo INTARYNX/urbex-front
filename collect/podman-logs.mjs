@@ -1,5 +1,7 @@
 // Suit les logs des containers Podman en cours et les envoie dans l'index « podman ».
-//   node collect/podman-logs.mjs [--since=168h] [--only=prefixe]
+//   node collect/podman-logs.mjs [--since=168h] [--only=prefixe] [--keep-emails]
+// Tourne sur le poste, ou dans un container (voir collect/Containerfile et start.ps1 -Collect).
+// Les adresses e-mail sont masquées avant l'envoi, sauf avec --keep-emails.
 // La position atteinte est mémorisée dans collect/.state.json : pas de doublon après un redémarrage.
 import { execFile, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -7,15 +9,20 @@ import { request } from 'node:https';
 import { createInterface } from 'node:readline';
 import { promisify, stripVTControlCharacters } from 'node:util';
 
-const env = Object.fromEntries(
+// Dans le container les secrets viennent de l'environnement, sur le poste du fichier .env.
+const env = process.env.SPLUNK_HEC_TOKEN ? process.env : Object.fromEntries(
   readFileSync(new URL('../.env', import.meta.url), 'utf8')
     .split(/\r?\n/).filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
 );
+const PODMAN = process.env.PODMAN ?? 'podman';
+const SPLUNK_HOST = process.env.SPLUNK_HOST ?? 'localhost';
+const KEEP_EMAILS = process.argv.includes('--keep-emails');
+const mask = (text) => (KEEP_EMAILS ? text : text.replace(/[\w.+-]+(@|%40)[\w-]+(\.[\w-]+)+/g, '<email>'));
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const SINCE = arg('since', '168h');
-const ONLY = arg('only', '');
-const IGNORED = new Set(['splunk-local', 'urbex-front']);
-const STATE = new URL('.state.json', import.meta.url);
+const ONLY = arg('only', process.env.ONLY ?? '');
+const IGNORED = new Set(['splunk-local', 'urbex-front', 'urbex-collector']);
+const STATE = process.env.STATE_FILE ?? new URL('.state.json', import.meta.url);
 
 let state = {};
 try { state = JSON.parse(readFileSync(STATE, 'utf8')); } catch { /* premier lancement */ }
@@ -23,7 +30,7 @@ try { state = JSON.parse(readFileSync(STATE, 'utf8')); } catch { /* premier lanc
 function post(port, path, body, headers) {
   return new Promise((resolve, reject) => {
     const req = request({
-      host: 'localhost', port, path, method: 'POST',
+      host: SPLUNK_HOST, port, path, method: 'POST',
       rejectUnauthorized: false, // certificat auto-signé du container local
       headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },
     }, (res) => {
@@ -75,7 +82,7 @@ let sent = 0;
 function follow(name, done) {
   const positions = (state[name] ??= {});
   const oldest = Object.values(positions).sort((a, b) => (nanos(a) < nanos(b) ? -1 : 1))[0];
-  const child = spawn('podman', ['logs', '-f', '--timestamps', '--since', oldest ?? SINCE, name]);
+  const child = spawn(PODMAN, ['logs', '-f', '--timestamps', '--since', oldest ?? SINCE, name]);
   for (const stream of ['stdout', 'stderr']) {
     let pending = null;
     let timer;
@@ -89,7 +96,7 @@ function follow(name, done) {
       if (!match) return;
       const [, stamp, raw] = match;
       if (positions[stream] && nanos(stamp) <= nanos(positions[stream])) return;
-      const text = stripVTControlCharacters(raw);
+      const text = mask(stripVTControlCharacters(raw));
       // Une ligne vide ou en retrait prolonge l'entrée précédente, sauf si elle porte son propre horodatage.
       if (pending && /^(\s|$)/.test(text) && !/^\s*\d{4}-\d\d-\d\dT/.test(text) && pending.text.length < 9000) {
         pending.text += `\n${text}`;
@@ -107,7 +114,7 @@ function follow(name, done) {
 
 const running = new Set();
 async function discover() {
-  const { stdout } = await promisify(execFile)('podman', ['ps', '--format', 'json']);
+  const { stdout } = await promisify(execFile)(PODMAN, ['ps', '--format', 'json']);
   for (const { Names: [name] } of JSON.parse(stdout)) {
     if (running.has(name) || IGNORED.has(name) || !name.startsWith(ONLY)) continue;
     running.add(name);
@@ -143,7 +150,16 @@ async function ship() {
   }
 }
 
-await provision();
+// Splunk peut mettre quelques minutes à répondre après un démarrage.
+for (;;) {
+  try {
+    await provision();
+    break;
+  } catch (error) {
+    console.error(`Splunk indisponible, nouvel essai dans 10 s : ${error.message}`);
+    await new Promise((r) => setTimeout(r, 10000));
+  }
+}
 await discover();
 setInterval(() => discover().catch((e) => console.error(e.message)), 15000);
 ship();

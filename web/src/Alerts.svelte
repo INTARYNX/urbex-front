@@ -8,6 +8,9 @@
   let alerts = $state.raw([]);
   let loaded = $state(false);
   let error = $state('');
+  let permission = $state(globalThis.Notification?.permission ?? 'unsupported');
+
+  const allow = async () => (permission = await Notification.requestPermission());
 
   const label = (list, value) => list.find(([v]) => v === value)?.[1] ?? value;
   const disabled = (a) => [true, 1, '1'].includes(a.disabled);
@@ -60,7 +63,13 @@
 {#if !loaded}
   <progress aria-label="Chargement"></progress>
 {:else}
-  <p class="muted">Les déclenchements sont consignés ici ; aucun courriel ni notification n'est envoyé.</p>
+  <p class="muted">
+    Les déclenchements sont consignés ici, sans courriel.
+    {#if permission === 'granted'}Une notification s'affiche tant que ce front est ouvert dans un onglet.
+    {:else if permission === 'default'}<button onclick={allow}>Activer les notifications</button>
+    {:else if permission === 'denied'}Les notifications sont bloquées pour ce site dans le navigateur.
+    {:else}Ce navigateur ne prend pas en charge les notifications.{/if}
+  </p>
   {#each alerts as a (a.name)}
     <section class="card">
       <div class="panel-head">

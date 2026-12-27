@@ -3,6 +3,8 @@
   import Search from './Search.svelte';
   import Dashboards from './Dashboards.svelte';
   import Alerts from './Alerts.svelte';
+  import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
+  import { untrack } from 'svelte';
 
   const initial = new URLSearchParams(location.hash.slice(1));
 
@@ -21,6 +23,16 @@
   $effect(() => {
     const hash = { search: searchHash, dashboards: String(new URLSearchParams({ d: dashboard })), alerts: 'alerts' }[page];
     history.replaceState(null, '', hash ? `#${hash}` : location.pathname);
+  });
+
+  $effect(() => {
+    if (!logged) return;
+    return untrack(() => watchAlerts({ onopen: () => show('alerts'), onexpired: expired }));
+  });
+
+  // Ouvrir la page des alertes remet le compteur à zéro.
+  $effect(() => {
+    if (page === 'alerts' && (unseen.count || logged)) markSeen();
   });
 
   async function signIn(event) {
@@ -74,7 +86,7 @@
     <nav class="tabs">
       <button aria-current={page === 'search' ? 'page' : undefined} onclick={() => show('search')}>Recherche</button>
       <button aria-current={page === 'dashboards' ? 'page' : undefined} onclick={() => show('dashboards')}>Tableaux de bord</button>
-      <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>Alertes</button>
+      <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>Alertes{#if unseen.count} <span class="badge" aria-label="{unseen.count} nouveaux déclenchements">{unseen.count}</span>{/if}</button>
     </nav>
     <button onclick={() => expired()}>Se déconnecter</button>
   </header>

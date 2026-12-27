@@ -1,0 +1,5 @@
+FROM docker.io/library/node:22-alpine
+RUN apk add --no-cache podman-remote
+COPY podman-logs.mjs /app/
+ENV PODMAN=podman-remote CONTAINER_HOST=unix:///run/podman.sock SPLUNK_HOST=splunk-local STATE_FILE=/data/state.json
+CMD ["node", "/app/podman-logs.mjs"]
