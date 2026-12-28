@@ -122,7 +122,7 @@
 </script>
 
 {#if board.shown(def)}
-  <div class={['sx-input', type]}>
+  <div class={['sx-input input', type, `input-${type}`]} id={def.id || undefined}>
     {#if type === 'time'}
       <TimeRange {value} {label} onchange={commit} />
     {:else if type === 'text'}

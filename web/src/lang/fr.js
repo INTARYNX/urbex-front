@@ -168,7 +168,6 @@ export default {
   'Searches in this dashboard write data or take action ({commands}).': 'Des recherches de ce tableau écrivent des données ou agissent ({commands}).',
   'Run them': 'Les lancer',
   'Submit': 'Envoyer',
-  'External content not loaded: {url}': 'Contenu externe non chargé : {url}',
   'Waiting for an input ({names}).': 'En attente d’une saisie ({names}).',
   'Waiting for the form to be submitted.': 'En attente de l’envoi du formulaire.',
   'Search held back: it contains the command “{name}”.': 'Recherche retenue : elle contient la commande « {name} ».',
@@ -626,4 +625,6 @@ export default {
   'Event filter': 'Filtre des événements',
   'Inherits from': 'Hérite de',
   'Indexes read': 'Index lus',
+  'Stylesheets not found in the app: {files}.': 'Feuilles de style introuvables dans l’app : {files}.',
+  'File not found in the app: {name}': 'Fichier introuvable dans l’app : {name}',
 };

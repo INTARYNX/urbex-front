@@ -34,6 +34,8 @@ export class Board {
   risky = $state([]);
   tick = $state(0);
   notice = $state('');
+  // <style> des panneaux lus à part (`<panel ref>`).
+  styles = $state.raw([]);
   searches = new SvelteMap();
   inputs = {};
 
@@ -83,6 +85,11 @@ export class Board {
   shown({ depends, rejects }) {
     const present = (n) => this.get(n) !== undefined;
     return names(depends).every(present) && !names(rejects).some(present);
+  }
+
+  /** Un panneau dont tout le contenu est caché ne prend pas de place. */
+  filled(panel) {
+    return this.shown(panel) && (!!panel.ref || !!panel.title || panel.items.some((i) => this.shown(i)));
   }
 
   /** Joue la première règle qui convient. `context` porte `value`, `click.value`, `job.*`… */

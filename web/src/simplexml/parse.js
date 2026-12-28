@@ -156,6 +156,20 @@ function parseRow(row, template) {
   return out;
 }
 
+/** Splunk numérote ce qui n'a pas d'`id`, et le CSS d'un tableau vise souvent ces noms. */
+function number(inputs, rows) {
+  const counts = {};
+  const name = (o, kind) => (o.id ||= `${kind}${(counts[kind] = (counts[kind] ?? 0) + 1)}`);
+  for (const i of inputs) name(i, 'input');
+  for (const r of rows) {
+    name(r, 'row');
+    for (const p of r.panels) {
+      name(p, 'panel');
+      for (const i of p.items) name(i, i.kind === 'input' ? 'input' : i.type === 'html' ? 'content' : 'element');
+    }
+  }
+}
+
 export class NotADashboard extends Error {}
 
 /** `edit` : récrit d'abord les anciennes balises, pour que chaque élément ait son <panel>. */
@@ -173,14 +187,16 @@ export function parse(xml, { edit = false } = {}) {
   const template = searchOf(root);
   const searches = children(root, 'search').map(parseSearch);
   if (template?.query && !searches.length) searches.push({ ...template, id: '@template' });
-  const scripts = [...new Set(['script', 'stylesheet'].flatMap((a) => (root.getAttribute(a) ?? '').split(',')).map((s) => s.trim()).filter((s) => s.endsWith('.js')))];
+  const files = [...new Set(['script', 'stylesheet'].flatMap((a) => (root.getAttribute(a) ?? '').split(',')).map((s) => s.trim()))];
+  const inputs = fieldset ? content(fieldset, !submitButton).filter((i) => i.kind === 'input') : [];
+  const rows = children(root, 'row').map((r) => ({ id: r.getAttribute('id') ?? '', ...gates(r), panels: parseRow(r, template?.query) }));
+  number(inputs, rows);
   return {
     doc, title: textOf(root, 'label') ?? '', description: textOf(root, 'description') ?? '',
     hideTitle: yes(root.getAttribute('hideTitle')), hideFilters: yes(root.getAttribute('hideFilters')), refresh: seconds(root.getAttribute('refresh')),
     init: children(root, 'init').flatMap(parseActions),
-    submitButton, autoRun: yes(fieldset?.getAttribute('autoRun')), inputs: fieldset ? content(fieldset, !submitButton).filter((i) => i.kind === 'input') : [],
-    searches, scripts,
-    rows: children(root, 'row').map((r) => ({ id: r.getAttribute('id') ?? '', ...gates(r), panels: parseRow(r, template?.query) })),
+    submitButton, autoRun: yes(fieldset?.getAttribute('autoRun')),
+    searches, scripts: files.filter((f) => f.endsWith('.js')), stylesheets: files.filter((f) => f.endsWith('.css')), inputs, rows,
   };
 }
 

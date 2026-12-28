@@ -58,7 +58,7 @@
 
 {#snippet body()}
   {#if options.beforeLabel}<span>{options.beforeLabel}</span>{/if}
-  <strong>
+  <strong class="single-result">
     {#if options.unit && options.unitPosition === 'before'}<small>{options.unit}</small>{/if}
     {value === undefined ? '—' : isNumber(value) ? show(value) : value}
     {#if options.unit && options.unitPosition !== 'before'}<small>{options.unit}</small>{/if}
@@ -67,7 +67,7 @@
   {#if trend}<span class={['sx-trend', block ? '' : good]}>{change > 0 ? '▲' : change < 0 ? '▼' : '='} {trend}</span>{/if}
 {/snippet}
 
-<div class="sx-single" class:block style={block ? `background:${tint};color:${inkOn(tint)}` : tint ? `--value:${tint}` : ''}>
+<div class="sx-single single-value" class:block style={block ? `background:${tint};color:${inkOn(tint)}` : tint ? `--value:${tint}` : ''}>
   {#if href}<a {href} target={link.outside ? '_blank' : undefined} rel="noreferrer">{@render body()}</a>
   {:else if onselect && row}<button onclick={() => pick()}>{@render body()}</button>
   {:else}<div>{@render body()}</div>{/if}
