@@ -8,6 +8,9 @@
   // Entrée ne prend une proposition que si on a parcouru cette liste.
   let browsed = null;
 
+  /** Vrai si cette liste a été parcourue au clavier. */
+  export const moved = () => !!found && browsed === found;
+
   /** Rend vrai si la touche a servi à la liste. */
   export function press(event) {
     if (!found) return false;
