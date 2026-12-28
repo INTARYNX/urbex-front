@@ -312,6 +312,8 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 .db-table .scroll { max-height: 340px; }
 .db-table td { white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .db-columns { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; max-height: 160px; overflow: auto; }
+.db-enrich { padding: 12px 0; border-top: 1px solid var(--grid); }
+.db-enrich pre { padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--page); border-radius: 6px; font-size: 12.5px; }
 .db-close { grid-column: 1 / -1; justify-self: end; }
 @media (max-width: 800px) { .db-browse { grid-template-columns: minmax(0, 1fr); } .db-names { max-height: 220px; } }
 .db-ok { color: var(--ink-soft); }

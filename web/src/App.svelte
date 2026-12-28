@@ -112,6 +112,11 @@
     show('suites');
   }
 
+  const lastSearch = () => {
+    const asked = new URLSearchParams(searchHash);
+    return { query: asked.get('q') ?? '', range: asked.get('r') ?? '' };
+  };
+
   function openSearch(next) {
     request = next;
     show('search');
@@ -166,7 +171,7 @@
       <Suites hash={suiteAddress} onexpired={expired} onsearch={(r) => { history.pushState(null, ''); openSearch(r); }} />
     {/if}
     {#if page === 'databases' && databases}
-      <Databases onexpired={expired} onsearch={openSearch} />
+      <Databases last={lastSearch()} onexpired={expired} onsearch={openSearch} />
     {/if}
     {#if page === 'alerts'}
       <Alerts onexpired={expired} onsearch={openSearch} />
