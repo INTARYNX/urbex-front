@@ -134,8 +134,7 @@ installer. Splunk Web montre ce texte et dit où l'ouvrir.
 
 - « Nouveau » crée une Suite privée de trois pages reliées, dans l'application `search`.
 - Le front reconnaît ces vues à leur contenu et les écarte de la liste des tableaux.
-- Essayé sur urbex. Sur Splunk, seule la recherche des vues par leur contenu a été vérifiée :
-  l'enregistrement d'une Suite et son affichage dans Splunk Web restent à essayer.
+- Essayé sur urbex et sur Splunk 10.9, qui rend le texte enregistré à l'identique.
 - Partager une Suite se fait encore dans Splunk Web ; urbex n'a pas la route `/acl`.
 
 ## À décider ensuite

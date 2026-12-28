@@ -212,7 +212,7 @@ h2 + .sx-items > .sx-item:first-child > .sx-title > .link:only-child { top: -28p
 .sx-trellis h4 { font-size: 12px; margin: 0 0 4px; }
 .sx-map { display: block; background: var(--page); border-radius: 6px; }
 .sx-map .land { fill: var(--grid); stroke: var(--axis); stroke-width: 0.5px; vector-effect: non-scaling-stroke; }
-.sx-source { width: 100%; min-height: 70vh; }
+.sx-source { font-variant-ligatures: none; width: 100%; min-height: 70vh; }
 .dash-list h3 { margin: 0; }
 @media (max-width: 800px) { .sx-row > .card { flex-basis: 100%; } }
 label.button { cursor: pointer; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 7px 10px; }
