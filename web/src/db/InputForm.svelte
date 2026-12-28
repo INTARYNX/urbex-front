@@ -7,11 +7,12 @@
   import { INTERVALS } from './intervals.js';
   import { previewSearch, restarts, toConf, toForm } from './input.js';
 
-  let { input, connections, indexes, guard, onsaved, onclose } = $props();
+  let { input, draft, connections, indexes, guard, onsaved, onclose } = $props();
 
   // svelte-ignore state_referenced_locally
   const old = input;
-  let form = $state(toForm(old));
+  // svelte-ignore state_referenced_locally
+  let form = $state({ ...toForm(old), ...draft });
   // svelte-ignore state_referenced_locally
   form.connection ||= connections[0]?.name ?? '';
   const known = (v) => INTERVALS.some(([i]) => i === v);
@@ -60,7 +61,7 @@
   {/if}
 {/snippet}
 
-<form class="card db-form" onsubmit={submit} aria-label={old ? old.name : tr('New scheduled read')}>
+<form class="card db-form" onsubmit={submit} {@attach (node) => { if (draft) node.scrollIntoView({ block: 'start' }); }} aria-label={old ? old.name : tr('New scheduled read')}>
   <h3>{old ? old.name : tr('New scheduled read')}</h3>
   {#if !old}<label>{tr('Name')} <input bind:value={form.name} required pattern="[\w\-][\w.\-]*" title={tr('Letters, digits, _, - and .')} /></label>{/if}
   <label>{tr('Connection')}

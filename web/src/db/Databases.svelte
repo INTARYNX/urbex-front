@@ -6,6 +6,7 @@
   import { inputStatus, readAll, remove, save, tryConnection } from './api.js';
   import { eventsSearch, paused } from './input.js';
   import { INTERVALS } from './intervals.js';
+  import Browse from './Browse.svelte';
   import AccountForm from './AccountForm.svelte';
   import ConnectionForm from './ConnectionForm.svelte';
   import InputForm from './InputForm.svelte';
@@ -17,7 +18,9 @@
   /** Résultat du dernier essai de chaque connexion, et état de chaque lecture. */
   let tests = $state({});
   let runs = $state({});
-  /** Formulaire ouvert : { kind, item }. */
+  /** Connexion dont les tables sont affichées. */
+  let browsed = $state('');
+  /** Formulaire ouvert : { kind, item, draft }. */
   let open = $state.raw(null);
   let error = $state('');
 
@@ -68,9 +71,9 @@
     return () => clearInterval(timer);
   });
 
-  const edit = (kind, item) => {
+  const edit = (kind, item, draft) => {
     error = '';
-    open = { kind, item };
+    open = { kind, item, draft };
   };
   const close = () => {
     error = '';
@@ -110,7 +113,7 @@
     {#if kind === 'connection'}
       <ConnectionForm connection={item} identities={data.identities} {guard} onsaved={connectionSaved} onclose={close} />
     {:else if kind === 'input'}
-      <InputForm input={item} connections={data.connections} {indexes} {guard} onsaved={saved} onclose={close} />
+      {#key open}<InputForm input={item} draft={open.draft} connections={data.connections} {indexes} {guard} onsaved={saved} onclose={close} />{/key}
     {:else}
       <AccountForm identity={item} {guard} onsaved={() => accountSaved(item.name)} onclose={close} />
     {/if}
@@ -137,7 +140,7 @@
           <span class="muted">{TYPES[c.connection_type] ?? c.connection_type} · {c.host}:{c.port || PORTS[c.connection_type]}{c.database ? `/${c.database}` : ''} · {tr('account {name}', { name: c.identity })}</span>
           <span class="spacer"></span>
           {#if !paused(c)}
-            <button onclick={() => onsearch({ query: `| dbxquery connection="${c.name}" query="SELECT 1 AS n"`, earliest: '-24h', latest: 'now' })}>{tr('Search')}</button>
+            <button aria-expanded={browsed === c.name} onclick={() => (browsed = browsed === c.name ? '' : c.name)}>{tr('Tables')}</button>
             <button onclick={() => test(c.name)} disabled={t?.busy}>{tr('Test')}</button>
           {/if}
           {#if c.writable}
@@ -150,6 +153,10 @@
         {:else if t?.busy}<p class="muted" role="status">{tr('Testing…')}</p>
         {:else if t?.error}<p class="error" role="status">{t.error}</p>
         {:else if t}<p class="db-ok" role="status">{tr('Connected in {ms} ms', { ms: fmt(t.ms) })}</p>{/if}
+        {#if browsed === c.name && !paused(c)}
+          <Browse connection={c} creator={data.creator} {onexpired} onclose={() => (browsed = '')}
+            onsearch={(query) => onsearch({ query, earliest: '-24h', latest: 'now' })} onread={(draft) => edit('input', undefined, draft)} />
+        {/if}
       </section>
     {/if}
   {:else}
