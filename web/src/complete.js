@@ -1,6 +1,6 @@
 import { splitPipe, term } from './requete.js';
 
-const COMMANDS = ['addtotals', 'append', 'appendcols', 'bin', 'chart', 'convert', 'dbxquery', 'dedup', 'eval', 'eventstats', 'fields', 'fillnull', 'geostats',
+const COMMANDS = ['addtotals', 'append', 'appendcols', 'bin', 'chart', 'collect', 'convert', 'dbxquery', 'dedup', 'eval', 'eventstats', 'fields', 'fillnull', 'geostats',
   'head', 'inputlookup', 'iplocation', 'join', 'lookup', 'makemv', 'makeresults', 'mvexpand', 'outputlookup', 'rare', 'regex', 'rename', 'replace', 'reverse', 'rex', 'search',
   'sort', 'spath', 'stats', 'streamstats', 'table', 'tail', 'timechart', 'top', 'transaction', 'transpose', 'trendline', 'tstats', 'where', 'xyseries'];
 const FUNCTIONS = ['count', 'sum(', 'avg(', 'min(', 'max(', 'dc(', 'values(', 'perc95(', 'by'];

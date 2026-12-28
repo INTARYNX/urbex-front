@@ -185,7 +185,7 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
   const raw = !TRANSFORMS.test(before.slice(0, before.lastIndexOf('|') + 1));
   const summary = { ...Object.fromEntries(fields.map((f) => [f, {}])), ...(raw && seen) };
   const found = complete(source.slice(here.body, here.to), cursor - here.body, known, summary, asked);
-  // Seul un bloc qui écrit accepte cette commande.
-  const items = found?.items.filter((i) => here.kind === 'write' || i.label !== 'outputlookup');
+  // Seul un bloc qui écrit accepte ces commandes.
+  const items = found?.items.filter((i) => here.kind === 'write' || !['outputlookup', 'collect'].includes(i.label));
   return items?.length ? { ...found, items, start: found.start + here.body } : null;
 }
