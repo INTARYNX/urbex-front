@@ -1,0 +1,211 @@
+<script>
+  // Bases externes d'urbex : connexions, comptes et lectures planifiées.
+  import { tr, trn } from '../i18n.js';
+  import * as splunk from '../splunk.js';
+  import { fmt, fmtTime } from '../format.js';
+  import { inputStatus, readAll, remove, save, tryConnection } from './api.js';
+  import { eventsSearch, paused } from './input.js';
+  import { INTERVALS } from './intervals.js';
+  import AccountForm from './AccountForm.svelte';
+  import ConnectionForm from './ConnectionForm.svelte';
+  import InputForm from './InputForm.svelte';
+
+  let { onexpired, onsearch } = $props();
+
+  let data = $state.raw(null);
+  let indexes = $state.raw([]);
+  /** Résultat du dernier essai de chaque connexion, et état de chaque lecture. */
+  let tests = $state({});
+  let runs = $state({});
+  /** Formulaire ouvert : { kind, item }. */
+  let open = $state.raw(null);
+  let error = $state('');
+
+  const TYPES = { postgres: 'PostgreSQL', generic_mssql: 'SQL Server', mssql: 'SQL Server' };
+  const PORTS = { postgres: 5432, generic_mssql: 1433, mssql: 1433 };
+  const every = (v) => INTERVALS.find(([i]) => i === v)?.[1] ?? (/^\d+$/.test(v) ? trn(Number(v), 'Every {n} second', 'Every {n} seconds') : `cron ${v}`);
+
+  async function guard(action) {
+    try {
+      await action();
+      error = '';
+    } catch (e) {
+      if (e instanceof splunk.Unauthorized) onexpired(e.message);
+      else error = e.message;
+    }
+  }
+
+  async function test(name) {
+    tests[name] = { busy: true };
+    try {
+      tests[name] = { ms: (await tryConnection(name)).ms };
+    } catch (e) {
+      if (e instanceof splunk.Unauthorized) return onexpired(e.message);
+      tests[name] = { error: e.message };
+    }
+  }
+
+  async function readRuns() {
+    const names = data.inputs.filter((i) => !paused(i)).map((i) => i.name);
+    runs = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await inputStatus(n)])));
+  }
+
+  // Sans `guard` : l'actualisation ne doit pas effacer un message affiché.
+  const poll = () => readRuns().catch((e) => e instanceof splunk.Unauthorized && onexpired(e.message));
+
+  async function load() {
+    data = await readAll();
+    await readRuns();
+  }
+
+  guard(async () => {
+    await load();
+    for (const c of data.connections) if (!paused(c)) test(c.name);
+    indexes = (await splunk.listIndexes()).filter((n) => !n.startsWith('_'));
+  });
+  $effect(() => {
+    const timer = setInterval(() => !document.hidden && data && poll(), 5000);
+    return () => clearInterval(timer);
+  });
+
+  const edit = (kind, item) => {
+    error = '';
+    open = { kind, item };
+  };
+  const close = () => {
+    error = '';
+    open = null;
+  };
+  const saved = async () => {
+    open = null;
+    await load();
+  };
+  const connectionSaved = async (name) => {
+    await saved();
+    if (!paused(data.connections.find((c) => c.name === name) ?? {})) test(name);
+  };
+  // Le mot de passe d'un compte change ce que donnent ses connexions.
+  const accountSaved = async (identity) => {
+    await saved();
+    for (const c of data.connections) if (c.identity === identity && !paused(c)) test(c.name);
+  };
+
+  const toggle = (file, item) => guard(async () => {
+    await save(file, item.name, { disabled: paused(item) ? 0 : 1 });
+    await load();
+    if (file === 'db_connections' && paused(item)) test(item.name);
+  });
+
+  function drop(file, name, question) {
+    if (!confirm(question)) return;
+    guard(async () => {
+      await remove(file, name);
+      await load();
+    });
+  }
+</script>
+
+{#snippet form(kind, item)}
+  {#if open?.kind === kind && open.item?.name === item?.name}
+    {#if kind === 'connection'}
+      <ConnectionForm connection={item} identities={data.identities} {guard} onsaved={connectionSaved} onclose={close} />
+    {:else if kind === 'input'}
+      <InputForm input={item} connections={data.connections} {indexes} {guard} onsaved={saved} onclose={close} />
+    {:else}
+      <AccountForm identity={item} {guard} onsaved={() => accountSaved(item.name)} onclose={close} />
+    {/if}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {/if}
+{/snippet}
+
+{#if error && !open}<p class="error" role="alert">{error}</p>{/if}
+{#if !data}
+  {#if !error}<progress aria-label={tr('Loading')}></progress>{/if}
+{:else}
+  <div class="toolbar"><h2>{tr('Connections')}</h2><span class="spacer"></span>
+    {#if data.creator}<button onclick={() => edit('connection')}>{tr('New connection')}</button>{/if}
+  </div>
+  {@render form('connection')}
+  {#each data.connections as c (c.name)}
+    {@const t = tests[c.name]}
+    {#if open?.kind === 'connection' && open.item?.name === c.name}
+      {@render form('connection', c)}
+    {:else}
+      <section class="card">
+        <div class="panel-head">
+          <h3>{c.name}</h3>
+          <span class="muted">{TYPES[c.connection_type] ?? c.connection_type} · {c.host}:{c.port || PORTS[c.connection_type]}{c.database ? `/${c.database}` : ''} · {tr('account {name}', { name: c.identity })}</span>
+          <span class="spacer"></span>
+          {#if !paused(c)}
+            <button onclick={() => onsearch({ query: `| dbxquery connection="${c.name}" query="SELECT 1 AS n"`, earliest: '-24h', latest: 'now' })}>{tr('Search')}</button>
+            <button onclick={() => test(c.name)} disabled={t?.busy}>{tr('Test')}</button>
+          {/if}
+          {#if c.writable}
+            <button onclick={() => toggle('db_connections', c)}>{paused(c) ? tr('Turn on') : tr('Turn off')}</button>
+            <button onclick={() => edit('connection', c)}>{tr('Edit')}</button>
+            <button onclick={() => drop('db_connections', c.name, tr('Delete the connection “{name}”?', { name: c.name }))}>{tr('Delete')}</button>
+          {/if}
+        </div>
+        {#if paused(c)}<p class="muted">{tr('Turned off')}</p>
+        {:else if t?.busy}<p class="muted" role="status">{tr('Testing…')}</p>
+        {:else if t?.error}<p class="error" role="status">{t.error}</p>
+        {:else if t}<p class="db-ok" role="status">{tr('Connected in {ms} ms', { ms: fmt(t.ms) })}</p>{/if}
+      </section>
+    {/if}
+  {:else}
+    <p class="muted">{tr('No connection yet. PostgreSQL and SQL Server are supported.')}</p>
+  {/each}
+
+  {#if data.connections.length}
+    <div class="toolbar"><h2>{tr('Scheduled reads')}</h2><span class="spacer"></span>
+      {#if data.creator}<button onclick={() => edit('input')}>{tr('New scheduled read')}</button>{/if}
+    </div>
+    {@render form('input')}
+    {#each data.inputs as i (i.name)}
+      {@const r = runs[i.name] ?? {}}
+      {#if open?.kind === 'input' && open.item?.name === i.name}
+        {@render form('input', i)}
+      {:else}
+        <section class="card">
+          <div class="panel-head">
+            <h3>{i.name}</h3>
+            <span class="muted">{i.connection} → index {i.index && i.index !== 'default' ? i.index : 'main'} · {every(i.interval ?? '').toLowerCase()} · {i.mode === 'rising' ? tr('new rows only') : tr('all rows')}</span>
+            <span class="spacer"></span>
+            <button onclick={() => onsearch({ query: eventsSearch(i), earliest: '0', latest: 'now' })}>{tr('See the events')}</button>
+            {#if i.writable}
+              <button onclick={() => toggle('db_inputs', i)}>{paused(i) ? tr('Turn on') : tr('Turn off')}</button>
+              <button onclick={() => edit('input', i)}>{tr('Edit')}</button>
+              <button onclick={() => drop('db_inputs', i.name, tr('Delete the scheduled read “{name}”? The events already in the index stay there.', { name: i.name }))}>{tr('Delete')}</button>
+            {/if}
+          </div>
+          <p><code>{i.query}</code></p>
+          {#if paused(i)}<p class="muted">{tr('Turned off')}</p>
+          {:else if r.running}<p class="muted">{tr('Reading…')}</p>
+          {:else if r.error}<p class="error">{#if r.last_run}{fmtTime(r.last_run)} ·{' '}{/if}{r.error}</p>
+          {:else if r.last_run}
+            <p class="db-ok">{fmtTime(r.last_run)}{#if r.rows !== undefined}{' '}· {trn(r.rows, '{n} row read', '{n} rows read', { n: fmt(r.rows) })}{/if}{#if r.checkpoint}{' '}· {tr('last value {value}', { value: r.checkpoint })}{/if}</p>
+          {:else}<p class="muted">{tr('Not run yet')}</p>{/if}
+        </section>
+      {/if}
+    {:else}
+      <p class="muted">{tr('No scheduled read. A read copies the rows of a query into an index, at a regular interval.')}</p>
+    {/each}
+  {/if}
+
+  {#if data.identities.length}
+    <div class="toolbar"><h2>{tr('Accounts')}</h2></div>
+    {#each data.identities as i (i.name)}
+      {#if open?.kind === 'account' && open.item?.name === i.name}
+        {@render form('account', i)}
+      {:else}
+        <section class="card panel-head">
+          <h3>{i.name}</h3><span class="muted">{i.username}</span><span class="spacer"></span>
+          {#if i.writable}
+            <button onclick={() => edit('account', i)}>{tr('Edit')}</button>
+            <button onclick={() => drop('identities', i.name, tr('Delete the account “{name}”?', { name: i.name }))}>{tr('Delete')}</button>
+          {/if}
+        </section>
+      {/if}
+    {/each}
+  {/if}
+{/if}
