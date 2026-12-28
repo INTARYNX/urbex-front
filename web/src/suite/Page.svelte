@@ -51,7 +51,7 @@
   </div>
 {/snippet}
 {#snippet one(block)}
-  {#key source(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} onwritten={() => written++} />{/key}
+  {#key source(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} {written} onwritten={() => written++} />{/key}
 {/snippet}
 
 {#key place}

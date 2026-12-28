@@ -139,7 +139,10 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
   const next = all.findIndex((s, i) => i > first && s.kind === 'page');
   const page = first < 0 ? [] : all.slice(first, next < 0 ? undefined : next);
   const inputs = page.filter((s) => s.kind === 'input').map((s) => source.slice(s.from, s.body).match(/\bname="?(\w+)/)?.[1]).filter(Boolean);
-  const typedHere = here.kind === 'write' ? (source.slice(here.from, here.body).match(/\bfields="?([^"\n]*)/)?.[1] ?? '').split(',').map((f) => f.trim()).filter(Boolean) : [];
+  const fieldsOf = (s) => (source.slice(s.from, s.body).match(/\bfields="?([^"\n]*)/)?.[1] ?? '').split(',').map((f) => f.trim()).filter(Boolean);
+  const typedHere = here.kind === 'write' ? fieldsOf(here) : [];
+  // Le bloc qu'un `field` décrit.
+  const writer = here.kind === 'field' && all.slice(0, index).findLast((s) => s.kind !== 'field');
   const used = page.length ? [...source.slice(page[0].from, page.at(-1).to).matchAll(/\$([a-z_]\w*)\$/gi)].map((m) => m[1]) : [];
   // Ceux des pages incluses ne sont pas écrits ici.
   const read = pages.find((p) => p.name === page[0]?.name);
@@ -167,7 +170,7 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
     }
     if (name) {
       if (opened) return offer(opened, parameters);
-      return offer(value, { type: CHARTS, multiple: ['yes'], default: [EVERY], range: RANGES, width: Object.keys(WIDTHS), page: pages.map((p) => p.name).filter((n) => n !== page[0]?.name) }[name] ?? []);
+      return offer(value, { type: CHARTS, name: writer?.kind === 'write' ? fieldsOf(writer) : [], multiple: ['yes'], default: [EVERY], range: RANGES, width: Object.keys(WIDTHS), page: pages.map((p) => p.name).filter((n) => n !== page[0]?.name) }[name] ?? []);
     }
     if (quoted || !(here.kind === 'suite' ? /(^|\s)\w*$/ : /^(===|---)[ \t]+[\w-]+[ \t](.*[ \t])?\w*$/).test(line)) return null;
     const typed = line.match(/\w*$/)[0];
