@@ -1,9 +1,10 @@
 <script>
   // Le texte d'une Suite et, à côté, sa page telle qu'elle sera. L'aperçu a sa propre adresse : celle du navigateur ne bouge pas.
   import { tr } from '../i18n.js';
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import Page from './Page.svelte';
   import { placeAt, startOf } from './page.js';
+  import Source from './Source.svelte';
 
   // `suite` : le texte lu, absent s'il est fautif ; `failure` : l'erreur, avec sa ligne.
   let { draft = $bindable(), address = $bindable(), suite, failure, params, onexpired } = $props();
@@ -80,7 +81,6 @@
     if (value) next.set(name, value); else next.delete(name);
     visit(next);
   }
-  const oninput = () => tick().then(follow);
 </script>
 
 <div class="toolbar">
@@ -91,7 +91,7 @@
   {/if}
 </div>
 <div class={['up-split', { alone: !shown }]}>
-  <textarea class="sx-source" bind:this={area} bind:value={draft} spellcheck="false" aria-label={tr('Suite source')} {oninput} onkeyup={follow} onclick={follow}></textarea>
+  <Source bind:value={draft} bind:area pages={ready?.pages} onmove={follow} />
   {#if shown}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
     <section class={['up-preview', { stale: failure }]} aria-label={tr('Preview')} {onclick}>

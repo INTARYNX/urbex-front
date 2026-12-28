@@ -1,15 +1,17 @@
 import { splitPipe, term } from './requete.js';
 
-const COMMANDS = ['bin', 'chart', 'dedup', 'eval', 'eventstats', 'fields', 'head', 'rare', 'regex', 'rename', 'rex', 'search', 'sort', 'spath',
-  'stats', 'streamstats', 'table', 'tail', 'timechart', 'top', 'transaction', 'where'];
+const COMMANDS = ['addtotals', 'append', 'appendcols', 'bin', 'chart', 'convert', 'dbxquery', 'dedup', 'eval', 'eventstats', 'fields', 'fillnull', 'geostats',
+  'head', 'inputlookup', 'iplocation', 'join', 'lookup', 'makemv', 'makeresults', 'mvexpand', 'rare', 'regex', 'rename', 'replace', 'reverse', 'rex', 'search',
+  'sort', 'spath', 'stats', 'streamstats', 'table', 'tail', 'timechart', 'top', 'transaction', 'transpose', 'trendline', 'tstats', 'where', 'xyseries'];
 const FUNCTIONS = ['count', 'sum(', 'avg(', 'min(', 'max(', 'dc(', 'values(', 'perc95(', 'by'];
 const BASE_FIELDS = ['index', 'sourcetype', 'host', 'source', 'severity'];
 
 /**
  * Propositions pour le mot qui précède le curseur.
- * known : { index, host, sourcetype } ; summary : champs de la dernière recherche.
+ * known : { index, host, sourcetype } ; summary : champs de la dernière recherche ;
+ * asked : proposer même sans mot commencé.
  */
-export function complete(text, cursor, known, summary = {}) {
+export function complete(text, cursor, known, summary = {}, asked = false) {
   const before = text.slice(0, cursor);
   const word = before.match(/[^\s|()[\]]*$/)[0];
   const head = before.slice(0, cursor - word.length);
@@ -25,7 +27,7 @@ export function complete(text, cursor, known, summary = {}) {
   } else if (/\|\s*$/.test(head)) {
     items = COMMANDS.map((c) => ({ label: c, insert: `${c} ` }));
   } else {
-    if (!word) return null;
+    if (!word && !asked) return null;
     const fields = [...new Set([...BASE_FIELDS, ...Object.keys(summary).filter((f) => !f.startsWith('date_'))])];
     const [, pipes] = splitPipe(before);
     items = fields.map((f) => ({ label: f, insert: pipes ? f : `${f}=` }));
