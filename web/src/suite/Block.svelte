@@ -4,6 +4,8 @@
   import { onDestroy, untrack } from 'svelte';
   import * as splunk from '../splunk.js';
   import Chart from '../simplexml/Chart.svelte';
+  import MapView from '../simplexml/Map.svelte';
+  import Single from '../simplexml/Single.svelte';
   import Table from '../simplexml/Table.svelte';
   import { substitute, TOKEN } from '../simplexml/tokens.js';
   import { linkTo } from './page.js';
@@ -38,6 +40,12 @@
     outside: /^https?:/i.test(block.link),
     of: (row) => linkTo(block.link, (name) => (name.startsWith('row.') ? row[name.slice(4)] : get(name))),
   });
+
+  const { levels, unit, caption } = untrack(() => block);
+  const single = {
+    ...(unit && { unit }), ...(caption && { underLabel: caption }),
+    ...(levels && { useColors: '1', colorMode: 'block', rangeValues: JSON.stringify(levels.steps), rangeColors: JSON.stringify(levels.colors), trendColorInterpretation: levels.down ? 'standard' : 'inverse' }),
+  };
 </script>
 
 <section class="card">
@@ -51,5 +59,7 @@
   {:else if error}<p class="error" role="alert">{error}</p>
   {:else if !data}<progress aria-label={tr('Loading')} value={progress || undefined}></progress>
   {:else if block.type === 'chart'}<Chart {data} options={{ 'charting.chart': block.chart, 'charting.legend.placement': 'bottom' }} />
+  {:else if block.type === 'single'}<Single {data} options={single} link={href} />
+  {:else if block.type === 'map'}<MapView {data} link={href} />
   {:else}<Table {data} options={{ count: '20' }} formats={[]} total={data.total} {href} />{/if}
 </section>

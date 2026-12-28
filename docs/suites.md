@@ -50,11 +50,14 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `=== nom` | `title`, `range` si elle diffère de celle de la Suite |
 | `--- table` | `title`, `link` : la ligne entière est un lien |
 | `--- chart` | `title`, `type` : `line` (par défaut), `area`, `column`, `bar`, `pie` |
+| `--- single` | `title`, `link`, `unit`, `caption`, `levels` : une valeur unique, voir plus bas |
+| `--- map` | `title`, `link` : une carte des colonnes `latitude` et `longitude` (`geostats`) |
+| `--- tab` | `name`, `title` : les blocs qui suivent vont dans cet onglet |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
-| `--- input` | `name`, `title`, `default`, `values` : un champ de la page, voir ci-dessous |
+| `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
 
 `$nom$` est un paramètre de l'adresse, `$row.champ$` une valeur de la ligne, dans `link`
-seulement, et `$$` un dollar. Les noms `p`, `page`, `earliest`, `latest`, `d`, `q`, `r` et
+seulement, et `$$` un dollar. Les noms `p`, `page`, `tab`, `earliest`, `latest`, `d`, `q`, `r` et
 `alerts` sont pris par l'application. Un lien vise une page de la même Suite ou une adresse
 `http(s)`. Une Suite fautive affiche l'erreur et sa ligne, et ne peut pas s'enregistrer.
 
@@ -93,7 +96,39 @@ les recherches qui l'utilisent repartent. Les champs s'affichent en haut de la p
   comparerait à une étoile, et `host=*` écarte les événements sans champ `host`.
 - Une liste peut dépendre d'un autre champ. Changer ce dernier la ramène à sa valeur par défaut.
 - Un lien vers une autre page ne transmet pas un champ resté sur « Tous ».
+- `multiple=yes` permet plusieurs choix d'une liste. Le paramètre s'écrit alors
+  `host IN ($host$)`, seule forme acceptée. Le choix part quand la liste se ferme. Dans
+  l'adresse, le paramètre se répète : `host=web-01&host=web-02`.
 - Essayé sur urbex et sur Splunk 10.9.
+
+## Valeurs uniques et onglets
+
+```
+--- single title="Errors" caption="last 24 hours" levels="10,50" link="errors"
+index=web status>=500 | stats count
+
+--- single title="Requests"
+index=web | timechart count
+
+--- tab name=hosts title="Hosts"
+
+--- table
+index=web | stats count by host
+
+--- tab name=map title="Map"
+
+--- map title="Visitors"
+index=web | iplocation clientip | geostats count
+```
+
+- Les valeurs uniques qui se suivent se placent côte à côte. Avec `_time` (`timechart`), la
+  dernière valeur s'affiche avec sa tendance et sa courbe.
+- `levels` prend un à trois seuils et colore du vert au rouge. Écrits en décroissant
+  (`levels="99,95"`), c'est une valeur basse qui est rouge.
+- Les blocs écrits avant le premier onglet restent toujours visibles. **Seul l'onglet ouvert
+  lance ses recherches.** Il est dans l'adresse : `link="host?name=$row.host$&tab=errors"`
+  ouvre la page sur cet onglet.
+- Essayé sur urbex et sur Splunk 10.9, comme le choix multiple.
 
 ## Depuis un tableau classique
 
@@ -182,7 +217,6 @@ tableaux classiques ont le même bouton.
 
 ## À décider ensuite
 
-- **Champs** : plusieurs choix à la fois (`host IN (…)`).
 - **Écriture** : enregistrer des données depuis une page (`outputlookup`, `collect`) demande une confirmation et une protection contre les liens piégés.
-- **Composants** : carte, valeur unique, liste, onglets, page incluse dans une autre.
+- **Composants** : liste, blocs côte à côte, page incluse dans une autre.
 - **Éditeur** : texte seul, ou aperçu à côté du texte.

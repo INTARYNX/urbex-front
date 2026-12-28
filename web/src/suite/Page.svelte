@@ -5,21 +5,31 @@
   import TimeRange from '../TimeRange.svelte';
   import Block from './Block.svelte';
   import Input from './Input.svelte';
-  import { choose, EVERY, period } from './page.js';
+  import { choose, EVERY, period, reader, rows } from './page.js';
 
   let { page, params, onexpired, onsearch } = $props();
 
-  const get = $derived((n) => params.get(n) || page.defaults.get(n));
+  const get = $derived(reader(page, params));
   // Dans un titre ou un texte, un champ resté sur « tous » se lit en toutes lettres.
-  const say = $derived((n) => (get(n) === EVERY && page.defaults.get(n) === EVERY ? tr('All') : get(n)));
+  const say = $derived((n) => {
+    const value = get(n);
+    const every = [page.defaults.get(n)].flat().includes(EVERY);
+    return Array.isArray(value) || every ? [value].flat().map((v) => (every && v === EVERY ? tr('All') : v)).join(', ') : value;
+  });
+  let tab = $derived(page.tabs.find((t) => t.name === params.get('tab')) ?? page.tabs[0]);
   let missing = $derived(page.names.filter((n) => !get(n)));
   let range = $derived(period(page, get));
   let toFill = $derived(page.inputs.filter((i) => missing.includes(i.name)));
-  // Même page et mêmes paramètres : seuls la période ou un champ ont changé.
-  let place = $derived(String(new URLSearchParams([...params].filter(([k]) => k !== 'earliest' && k !== 'latest' && !page.inputs.some((i) => i.name === k)))));
+  // Même page et mêmes paramètres : seuls la période, l'onglet ou un champ ont changé.
+  let place = $derived(String(new URLSearchParams([...params].filter(([k]) => !['earliest', 'latest', 'tab'].includes(k) && !page.inputs.some((i) => i.name === k)))));
   // Un bloc ne repart que si la période ou l'un de ses paramètres change.
   const state = (block) => JSON.stringify([range, ...(block.uses ?? []).map(get)]);
 
+  function tabHash(name) {
+    const next = new URLSearchParams(params);
+    next.set('tab', name);
+    return `#${next}`;
+  }
   function setRange({ earliest, latest }) {
     const next = new URLSearchParams(params);
     next.set('earliest', earliest || '0');
@@ -27,6 +37,15 @@
     location.hash = String(next);
   }
 </script>
+
+{#snippet stack(blocks)}
+  {#each rows(blocks) as row}
+    {#if row[0].type === 'single'}<div class="sx-row up-singles">{#each row as block}{@render one(block)}{/each}</div>{:else}{@render one(row[0])}{/if}
+  {/each}
+{/snippet}
+{#snippet one(block)}
+  {#key state(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} />{/key}
+{/snippet}
 
 {#key place}
   <div class="toolbar">
@@ -51,6 +70,13 @@
   <p class="error" role="alert">{range.error}</p>
 {:else}
   {#key place}
-    {#each page.blocks as block}{#key state(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} />{/key}{/each}
+    {@render stack(page.blocks)}
+    {#if tab}
+      <nav class="up-tabs" aria-label={tr('Tabs')}>
+        {#each page.tabs as t (t.name)}<a href={tabHash(t.name)} aria-current={t === tab ? 'page' : undefined}>{substitute(t.title, say).text}</a>{/each}
+      </nav>
+      <!-- Seul l'onglet ouvert lance ses recherches. -->
+      {#key tab}{@render stack(tab.blocks)}{/key}
+    {/if}
   {/key}
 {/if}

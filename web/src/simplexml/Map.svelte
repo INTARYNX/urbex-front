@@ -3,7 +3,7 @@
   import { fmt } from '../format.js';
   import { clickContext, isNumber, seriesColor } from './format.js';
 
-  let { data, height = 400, onselect } = $props();
+  let { data, height = 400, onselect, link } = $props();
 
   let width = $state(600);
   let land = $state.raw('');
@@ -12,7 +12,9 @@
 
   function outline({ arcs, transform: { scale, translate }, objects }) {
     const lines = arcs.map((arc) => { let [x, y] = [0, 0]; return arc.map(([dx, dy]) => [(x += dx) * scale[0] + translate[0], (y += dy) * scale[1] + translate[1]]); });
-    const ring = (list) => `M${list.flatMap((i) => (i < 0 ? [...lines[~i]].reverse() : lines[i])).map(([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`).join('L')}Z`;
+    // Une île à cheval sur le 180e méridien reste d'un seul côté.
+    const whole = (points) => (points.every(([x]) => Math.abs(x) > 170) ? points.map(([x, y]) => [x < 0 ? x + 360 : x, y]) : points);
+    const ring = (list) => `M${whole(list.flatMap((i) => (i < 0 ? [...lines[~i]].reverse() : lines[i]))).map(([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`).join('L')}Z`;
     return objects.land.geometries.flatMap((g) => (g.type === 'Polygon' ? [g.arcs] : g.arcs)).flat().map(ring).join('');
   }
 
@@ -50,11 +52,12 @@
       <path class="land" d={land} />
       {#each points as p}
         {@const r = unit * (5 + 20 * Math.sqrt(p.total / top))}
+        {@const href = link?.of(p.row)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <g transform="translate({p.x} {p.y})" class:clickable={onselect} onclick={() => onselect?.(clickContext(p.row, data.fields, lat, series[0]), [lat, lon])}>
+        <svelte:element this={href ? 'a' : 'g'} xmlns="http://www.w3.org/2000/svg" {href} target={href && link.outside ? '_blank' : undefined} transform="translate({p.x} {p.y})" class:clickable={onselect || href} onclick={() => onselect?.(clickContext(p.row, data.fields, lat, series[0]), [lat, lon])}>
           {#each p.parts as v, i}{@const from = p.parts.slice(0, i).reduce((a, b) => a + b, 0) / (p.total || 1)}{#if v}<path d={slice(from, from + v / p.total, r)} fill={seriesColor(i)} fill-opacity="0.75" />{/if}{/each}
           <title>{p.row[lat]}, {p.row[lon]}{series.map((s, i) => `\n${s} : ${fmt(p.parts[i])}`).join('')}</title>
-        </g>
+        </svelte:element>
       {/each}
     </svg>
     {#if series.length > 1}<ul class="legend">{#each series as s, i}<li><span class="key" style:background={seriesColor(i)}></span>{s}</li>{/each}</ul>{/if}

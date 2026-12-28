@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { commands } from '../simplexml/drill.js';
-import { choices, choose, fillSearch, linkTo, parse as parseSuite, period, suiteHash } from './page.js';
+import { choices, choose, fillSearch, linkTo, parse as parseSuite, period, reader, rows, suiteHash, toggle } from './page.js';
 import { unwrap, wrap } from './view.js';
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser;
@@ -156,8 +156,50 @@ test('les choix d’une liste viennent de la première colonne', () => {
 });
 
 test('un choix va dans l’adresse et vide les listes qui en dépendent', () => {
-  const page = { inputs: [{ name: 'a', default: 'x', uses: ['c'] }, { name: 'b', uses: ['a'] }, { name: 'c', uses: ['b'] }, { name: 'd', uses: [] }] };
+  const page = { inputs: [{ name: 'a', default: 'x', uses: ['c'] }, { name: 'b', uses: ['a'] }, { name: 'c', uses: ['b'] }, { name: 'd', uses: [] }], defaults: new Map([['a', 'x']]) };
   const after = (name, value) => choose(page, new URLSearchParams('p=s/t&a=1&b=2&c=3&d=4&earliest=-1h'), page.inputs.find((i) => i.name === name), value);
   assert.equal(after('d', 'é &'), 'p=s%2Ft&a=1&b=2&c=3&earliest=-1h&d=%C3%A9+%26');
   assert.equal(after('a', 'x'), 'p=s%2Ft&d=4&earliest=-1h');
+});
+
+const HOSTS = '--- input name=host multiple=yes default="*" values="a,b,c"\n';
+test('un champ à plusieurs choix se répète dans l’adresse et devient une liste', () => {
+  const page = parse(`${HOSTS}--- table\nindex=x host IN ($host$)`);
+  const at = (query) => reader(page, new URLSearchParams(query));
+  const filled = (query) => fillSearch(page.blocks[0].query, at(query), page.defaults);
+  assert.equal(filled(''), 'index=x host IN ("*")');
+  assert.equal(filled('host=a&host=b&host=a'), 'index=x host IN ("a", "b")');
+  assert.equal(filled('host=a") | delete&host=b'), 'index=x host IN ("a\\") | delete", "b")');
+  assert.throws(() => filled('host=a&host=b*'), /host/);
+  assert.equal(at('q2=1&q2=2')('q2'), '1');
+  const choice = (value) => choose(page, new URLSearchParams('p=s/t&host=c'), page.inputs[0], value);
+  assert.deepEqual([choice(['a', 'b']), choice(['*']), choice([])], ['p=s%2Ft&host=a&host=b', 'p=s%2Ft', 'p=s%2Ft']);
+  assert.equal(linkTo('host?h=$host$&x=1', from({ p: 's/t', host: ['a&b', 'c$d$'] })), '#p=s%2Ft&page=host&h=a%26b&h=c%24d%24&x=1');
+  assert.equal(linkTo('host?h=$host$', from({ p: 's/t', host: ['*'] })), '#p=s%2Ft&page=host');
+  assert.deepEqual([toggle(['*'], 'a', true), toggle(['a'], 'b', true), toggle(['a', 'b'], '*', true), toggle(['a'], 'a', false)], [['a'], ['a', 'b'], ['*'], []]);
+});
+
+test('une liste de valeurs ne se place que dans IN (…)', () => {
+  for (const query of ['host=$host$', '$host$', 'x IN $host$', '| where like(host, $host$)', 'host IN ($host$ x)', 'x (host=$host$)']) {
+    assert.throws(() => parse(`${HOSTS}--- table\nindex=x ${query}`), /3/, query);
+    assert.throws(() => parse(`--- table\nindex=x ${query}\n${HOSTS}`), /2/, query);
+  }
+  for (const query of ['host IN ($host$)', 'NOT host in ( "z", $host$ )', 'host IN (a, $host$, b)', '| where host IN ($host$)']) assert.ok(parse(`${HOSTS}--- table\nindex=x ${query}`), query);
+  for (const wrong of ['multiple=yes', 'multiple=no values=a']) assert.throws(() => parse(`--- input name=a ${wrong}`), wrong);
+});
+
+test('les blocs vont dans leur onglet, les valeurs uniques côte à côte', () => {
+  const page = parse('--- single title="A"\nx\n--- single levels="10,50"\ny\n--- text\nt\n--- tab name=one\n--- table\nindex=$i$\n--- tab name=two title="Two $j$"\n--- map link="host?n=$row.latitude$"\nz');
+  assert.deepEqual(rows(page.blocks).map((r) => r.map((b) => b.type)), [['single', 'single'], ['text']]);
+  assert.deepEqual(page.tabs.map((t) => [t.name, t.title, t.blocks.map((b) => b.type)]), [['one', 'one', ['table']], ['two', 'Two $j$', ['map']]]);
+  assert.deepEqual(page.names, ['i', 'j']);
+  for (const wrong of ['tab', 'tab name="a b"', 'tab name=a\nindex=x', 'tab name=a\n--- tab name=a', 'suite\nx', 'page\nx', 'constructor\nx']) assert.throws(() => parse(`--- ${wrong}`), /\d/, wrong);
+});
+
+test('les seuils vont du vert au rouge, ou l’inverse', () => {
+  const levels = (text) => parse(`--- single levels="${text}"\nx`).blocks[0].levels;
+  assert.deepEqual(levels('10,50'), { steps: [10, 50], colors: ['0x53a051', '0xf8be34', '0xdc4e41'], down: false });
+  assert.deepEqual(levels('99,95'), { steps: [95, 99], colors: ['0xdc4e41', '0xf8be34', '0x53a051'], down: true });
+  assert.equal(levels('5').colors.length, 2);
+  for (const wrong of ['a', '1,,2', '1,3,2', '1,1', '1,2,3,4']) assert.throws(() => levels(wrong), wrong);
 });

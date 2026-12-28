@@ -10,7 +10,10 @@ const FILTERS = {
   u: encodeURIComponent,
 };
 
-/** Remplace les jetons. `get(nom)` rend undefined s'il est absent. */
+/** Écrit une valeur comme une chaîne d'une recherche. */
+export const quote = FILTERS.s;
+
+/** Remplace les jetons. `get(nom)` rend undefined s'il est absent ; `filter` peut être une fonction. */
 export function substitute(text, get, { filter = 'n' } = {}) {
   const missing = [];
   const out = String(text ?? '').replace(TOKEN, (all, name, asked) => {
@@ -21,7 +24,7 @@ export function substitute(text, get, { filter = 'n' } = {}) {
       missing.push(name);
       return all;
     }
-    return FILTERS[asked ?? filter](String(value));
+    return !asked && typeof filter === 'function' ? filter(value) : FILTERS[asked ?? filter](String(value));
   });
   return { text: out, missing };
 }

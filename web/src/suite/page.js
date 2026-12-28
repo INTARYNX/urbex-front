@@ -4,12 +4,15 @@
 //   --- table title="Codes" link="status?code=$row.status$"
 //   index=web host=$name$ | stats count by status
 import { tr } from '../i18n.js';
-import { substitute, TOKEN } from '../simplexml/tokens.js';
+import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 
-const ATTRIBUTES = { suite: ['title', 'range'], page: ['title', 'range'], text: ['title'], table: ['title', 'link'], chart: ['title', 'type'], input: ['name', 'title', 'default', 'values'] };
+const ATTRIBUTES = {
+  suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], input: ['name', 'title', 'default', 'values', 'multiple'],
+  text: ['title'], table: ['title', 'link'], chart: ['title', 'type'], single: ['title', 'link', 'unit', 'caption', 'levels'], map: ['title', 'link'],
+};
 const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Déjà pris par les autres adresses de l'application.
-const RESERVED = /^(p|d|q|r|alerts|page|earliest|latest)$/;
+const RESERVED = /^(p|d|q|r|alerts|page|tab|earliest|latest)$/;
 
 const plain = (name) => /^[a-z_]\w*$/i.test(name) && !RESERVED.test(name);
 
@@ -18,7 +21,8 @@ export const EVERY = '*';
 
 /**
  * Lit une Suite. `names` d'une page : les paramètres qu'elle attend ; `inputs` : ses champs ;
- * `defaults` : la valeur d'un champ que l'adresse ne donne pas. `uses` d'un bloc : ses paramètres.
+ * `defaults` : la valeur d'un champ que l'adresse ne donne pas ; `tabs` : ses onglets, sous les blocs
+ * communs. `uses` d'un bloc : ses paramètres.
  */
 export function parse(source) {
   const suite = { title: '', range: '-24h', pages: [] };
@@ -35,7 +39,7 @@ export function parse(source) {
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (!['text', 'table', 'chart', 'input'].includes(type)) fail(line, tr('unknown component “{name}”. Use table, chart, text or input.', { name: type }));
+    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, chart, single, map, text, input or tab.', { name: type }));
     if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
     sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
@@ -43,6 +47,8 @@ export function parse(source) {
   let names;
   let uses;
   let page;
+  let blocks;
+  let places;
   const links = [];
   const link = (target, line) => { checkLink(target, line); links.push([target, line]); };
 
@@ -66,7 +72,9 @@ export function parse(source) {
     if (type === 'page') {
       if (text) fail(line, tr('start a block first: --- table'));
       names = new Set();
-      page = { name, title: given.title ?? '', range: given.range ?? suite.range, blocks: [], inputs: [], defaults: new Map() };
+      page = { name, title: given.title ?? '', range: given.range ?? suite.range, blocks: [], tabs: [], inputs: [], defaults: new Map() };
+      blocks = page.blocks;
+      page.places = places = [];
       suite.pages.push(page);
       use(page.title, line);
       checkRange(page.range, line);
@@ -75,9 +83,21 @@ export function parse(source) {
     }
     // Une recherche et ses paramètres, chacun à une place où ses guillemets le protègent.
     const search = () => {
-      for (const m of use(text, line)) if (!alone(text, m)) fail(line, tr('{token} must stand alone as a value, outside quotes and macros: host={token}', { token: m[0] }));
+      for (const m of use(text, line)) {
+        if (!alone(text, m)) fail(line, tr('{token} must stand alone as a value, outside quotes and macros: host={token}', { token: m[0] }));
+        places.push({ name: m[1], token: m[0], line, listed: listed(text, m) });
+      }
       return text;
     };
+    if (type === 'tab') {
+      if (!/^[\w-]+$/.test(given.name ?? '')) fail(line, tr('a tab needs a plain name: --- tab name=errors'));
+      if (page.tabs.some((t) => t.name === given.name)) fail(line, tr('the tab “{name}” is written twice.', { name: given.name }));
+      if (text) fail(line, tr('start a block first: --- table'));
+      use(given.title, line);
+      blocks = [];
+      page.tabs.push({ name: given.name, title: given.title || given.name, blocks });
+      continue;
+    }
     if (type === 'input') {
       const input = { name: given.name ?? '', title: given.title, default: given.default, query: search(), uses: [...uses] };
       if (!plain(input.name)) fail(line, tr('an input needs a plain name: --- input name=host'));
@@ -85,7 +105,12 @@ export function parse(source) {
       if (uses.has(input.name)) fail(line, tr('the list of “{name}” cannot depend on its own value.', { name: input.name }));
       if (given.values) input.values = given.values.split(',').map((v) => v.trim()).filter(Boolean);
       if (input.values && text) fail(line, tr('an input takes its list from values or from a search, not both.'));
-      if (input.default) page.defaults.set(input.name, input.default);
+      if (given.multiple) {
+        if (given.multiple !== 'yes') fail(line, tr('“{name}” is either yes or absent.', { name: 'multiple' }));
+        if (!input.values && !text) fail(line, tr('an input with several choices needs a list: values or a search.'));
+        input.multiple = true;
+      }
+      if (input.default) page.defaults.set(input.name, input.multiple ? input.default.split(',').map((v) => v.trim()).filter(Boolean) : input.default);
       page.inputs.push(input);
       continue;
     }
@@ -102,18 +127,26 @@ export function parse(source) {
         block.chart = given.type ?? 'line';
         if (!CHARTS.includes(block.chart)) fail(line, tr('unknown chart type “{name}”.', { name: block.chart }));
       }
+      if (type === 'single') Object.assign(block, { unit: given.unit, caption: given.caption, levels: levels(given.levels, line) });
       if (given.link) {
         use(given.link, line, true);
         link(given.link, line);
         block.link = given.link;
       }
     }
-    page.blocks.push(block);
+    blocks.push(block);
   }
   if (!suite.pages.length) fail(1, tr('start a page first: === name'));
   for (const [target, line] of links) {
     const name = target.split('?')[0];
     if (!/^https?:/i.test(target) && !suite.pages.some((p) => p.name === name)) fail(line, tr('No page named “{name}”.', { name }));
+  }
+  // Plusieurs valeurs ne tiennent que dans une liste. Vérifié à la fin : un champ peut suivre la recherche qu'il filtre.
+  for (const p of suite.pages) {
+    const several = p.inputs.filter((i) => i.multiple).map((i) => i.name);
+    const wrong = p.places.find((u) => several.includes(u.name) && !u.listed);
+    if (wrong) fail(wrong.line, tr('“{name}” takes several values. Write host IN ({token}).', { name: wrong.name, token: wrong.token }));
+    delete p.places;
   }
   for (const p of suite.pages) p.names = [...p.names].filter((n) => !p.defaults.has(n));
   return suite;
@@ -142,6 +175,19 @@ function alone(query, { 0: token, index }) {
   return !/["'`]/.test(before.replace(CLOSED, ' ')) && /(^|[\s=(,<>])$/.test(before) && !/[|[]\s*$/.test(before) && /^([\s),|\]]|$)/.test(query.slice(index + token.length));
 }
 
+const listed = (query, { 0: token, index }) => /\bIN\s*\(([^()]*,)?\s*$/i.test(query.slice(0, index)) && /^\s*[,)]/.test(query.slice(index + token.length));
+
+/** Seuils d'une valeur unique : du vert au rouge, ou l'inverse s'ils décroissent. */
+function levels(text, line) {
+  if (!text) return undefined;
+  const list = text.split(',').map((v) => (v.trim() ? Number(v) : NaN));
+  const down = list.length > 1 && list[0] > list[1];
+  if (list.length > 3 || list.some((n, i) => Number.isNaN(n) || (i && (down ? n >= list[i - 1] : n <= list[i - 1])))) fail(line, tr('levels takes one to three ordered numbers: levels="10,50".'));
+  const [green, yellow, orange, red] = ['0x53a051', '0xf8be34', '0xf1813f', '0xdc4e41'];
+  const colors = [[green, red], [green, yellow, red], [green, yellow, orange, red]][list.length - 1];
+  return down ? { steps: list.toReversed(), colors: colors.toReversed(), down } : { steps: list, colors, down };
+}
+
 // Même entre guillemets, « * » et une plage d'adresses élargissent une recherche, et rien ne les échappe.
 // urbex retire aussi les commentaires ``` écrits dans une chaîne.
 const WIDE = /\*|```|(^|\s)([\d.]+|[\da-f:]*:[\da-f:.]*)\/\d+(\s|$)/i;
@@ -150,9 +196,10 @@ const WIDE = /\*|```|(^|\s)([\d.]+|[\da-f:]*:[\da-f:.]*)\/\d+(\s|$)/i;
 export function fillSearch(query, get, defaults) {
   const { text, missing } = substitute(query, (name) => {
     const value = get(name);
-    if (WIDE.test(value ?? '') && value !== defaults?.get(name)) throw new Error(tr('Search not run: the value of “{name}” would match more than itself (*, address range or ```).', { name }));
+    const given = [defaults?.get(name)].flat();
+    if ([value ?? ''].flat().some((v) => WIDE.test(v) && !given.includes(v))) throw new Error(tr('Search not run: the value of “{name}” would match more than itself (*, address range or ```).', { name }));
     return value;
-  }, { filter: 's' });
+  }, { filter: (value) => [value].flat().map((v) => quote(String(v))).join(', ') });
   if (missing.length) throw new Error(tr('Search not run, missing: {names}.', { names: missing.join(', ') }));
   return text;
 }
@@ -178,13 +225,17 @@ export function period(page, get) {
 /**
  * Adresse d'un lien, valeurs encodées ; undefined s'il en manque une. Vers une page de la même
  * Suite, la période de l'adresse suit, sauf si le lien donne la sienne. Un champ resté sur « tous »
- * ne se transmet pas : la page visée prend sa propre valeur.
+ * ne se transmet pas : la page visée prend sa propre valeur. Plusieurs valeurs se répètent.
  */
 export function linkTo(target, get) {
   if (!/^https?:/i.test(target) && target.includes('?')) {
     const [to, query] = target.split('?');
-    const every = (pair) => { const name = pair.match(/=\$(\w+)\$$/)?.[1]; return name && get(name) === EVERY; };
-    target = `${to}?${query.split('&').filter((pair) => !every(pair)).join('&')}`;
+    target = `${to}?${query.split('&').flatMap((pair) => {
+      const [, key, name] = pair.match(/^([^=]*)=\$(\w+)\$$/) ?? [];
+      const value = name && get(name);
+      if ([value].flat().includes(EVERY)) return [];
+      return Array.isArray(value) ? value.map((v) => `${key}=${encodeURIComponent(v)}`) : pair;
+    }).join('&')}`;
   }
   const { text, missing } = substitute(target, (name) => get(name) || undefined, { filter: 'u' });
   if (missing.length) return undefined;
@@ -206,6 +257,29 @@ export function choices(input, found) {
   return [...list].map(([v, name]) => ({ value: v, label: name }));
 }
 
+/** Coche ou décoche une valeur ; « tous » et un choix précis s'excluent. */
+export function toggle(chosen, value, checked) {
+  if (!checked) return chosen.filter((v) => v !== value);
+  return value === EVERY ? [EVERY] : [...chosen.filter((v) => v !== EVERY), value];
+}
+
+/** Valeur d'un paramètre : celle de l'adresse, sinon la valeur par défaut ; une liste pour un champ à plusieurs choix. */
+export function reader(page, params) {
+  const several = new Set(page.inputs.filter((i) => i.multiple).map((i) => i.name));
+  return (name) => {
+    if (!several.has(name)) return params.get(name) || page.defaults.get(name);
+    const list = params.getAll(name).filter(Boolean);
+    return list.length ? [...new Set(list)] : page.defaults.get(name);
+  };
+}
+
+/** Blocs d'une page, les valeurs uniques qui se suivent côte à côte. */
+export const rows = (blocks) => blocks.reduce((out, b) => {
+  if (b.type === 'single' && out.at(-1)?.[0].type === 'single') out.at(-1).push(b);
+  else out.push([b]);
+  return out;
+}, []);
+
 /** Adresse après un choix : les listes qui en dépendent repartent de leur valeur par défaut. */
 export function choose(page, params, input, value) {
   const next = new URLSearchParams(params);
@@ -217,7 +291,7 @@ export function choose(page, params, input, value) {
     for (const i of page.inputs) if (i.uses.includes(name)) clear(i.name);
   };
   clear(input.name);
-  if (value && value !== input.default) next.set(input.name, value);
+  if (String(value) !== String(page.defaults.get(input.name) ?? '')) for (const v of [value].flat()) if (v) next.append(input.name, v);
   return String(next);
 }
 
