@@ -220,7 +220,7 @@ index=web | iplocation clientip | geostats count
 - Les droits sont ceux du compte : Splunk et urbex demandent la capacité `output_file`,
   ou `run_collect` pour `collect`.
 - Une valeur saisie peut contenir `*` ou une plage d'adresses si elle ne sert que dans `eval`.
-- `outputlookup` est essayé sur urbex et sur Splunk 10.9, `collect` sur urbex seulement.
+- `outputlookup` et `collect` sont essayés sur urbex et sur Splunk 10.9.
 
 `collect` ajoute des événements à un index, où ils restent et s'accumulent avec leur date :
 
@@ -233,6 +233,7 @@ index=web | iplocation clientip | geostats count
   recherche Splunk peut ignorer les index de ses indexeurs.
 - Les options admises sont `index`, `source`, `sourcetype`, `host`, `marker` et `addtime`. Les index
   internes (`_…`) sont refusés. Dans Splunk, un `sourcetype` autre que `stash` compte dans la licence.
+- `host` devient `orig_host` dans l'événement écrit, comme `source` et `sourcetype`.
 - La page relit ses données aussitôt, puis cinq secondes plus tard, le temps de l'indexation.
 
 ## Depuis un tableau classique
