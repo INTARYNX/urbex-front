@@ -3,7 +3,8 @@
   import { clickContext, colors, inkOn, isNumber, numbers, on } from './format.js';
   import Sparkline from './Sparkline.svelte';
 
-  let { data, options, onselect } = $props();
+  // `link` : { of(ligne), outside }, une adresse au lieu d'un clic.
+  let { data, options, onselect, link } = $props();
 
   // Couleurs de `rangemap` : le champ `range` porte la gravité.
   const LEVELS = { low: '#53a051', none: '#53a051', guarded: '#0877a6', elevated: '#f8be34', high: '#f1813f', severe: '#dc4e41' };
@@ -12,6 +13,7 @@
   let overTime = $derived(data.fields.includes('_time') && data.rows.length > 1);
   let rows = $derived(overTime ? data.rows.filter((r) => r[field] !== undefined && r[field] !== '') : data.rows);
   let row = $derived(overTime ? rows.at(-1) : rows[0]);
+  let href = $derived(row && link?.of(row));
   let value = $derived(row?.[field]);
   let digits = $derived((options.numberPrecision ?? '').split('.')[1]?.length ?? 0);
   const show = (v, sign) => Number(v).toLocaleString(locale, {
@@ -66,7 +68,8 @@
 {/snippet}
 
 <div class="sx-single" class:block style={block ? `background:${tint};color:${inkOn(tint)}` : tint ? `--value:${tint}` : ''}>
-  {#if onselect && row}<button onclick={() => pick()}>{@render body()}</button>
+  {#if href}<a {href} target={link.outside ? '_blank' : undefined} rel="noreferrer">{@render body()}</a>
+  {:else if onselect && row}<button onclick={() => pick()}>{@render body()}</button>
   {:else}<div>{@render body()}</div>{/if}
   {#if overTime && on(options.showSparkline, true)}<Sparkline values={rows.map((r) => Number(r[field]))} width={200} height={28} options={block ? { lineColor: inkOn(tint) } : {}} />{/if}
   {#if options.underLabel}<span class="sx-under">{options.underLabel}</span>{/if}
