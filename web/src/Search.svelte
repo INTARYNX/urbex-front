@@ -2,6 +2,7 @@
   import { tr, trn } from './i18n.js';
   import { onDestroy, untrack } from 'svelte';
   import { fmt } from './format.js';
+  import { fromInput, toInput } from './zone.js';
   import * as splunk from './splunk.js';
   import { RANGES } from './ranges.js';
   import { addTerms, term } from './requete.js';
@@ -42,7 +43,7 @@
 
   function window_() {
     if (range !== 'custom') return { earliest: range, latest: 'now' };
-    const epoch = (v, fallback) => (v ? String(new Date(v).getTime() / 1000) : fallback);
+    const epoch = (v, fallback) => (v ? String(fromInput(v) / 1000) : fallback);
     return { earliest: epoch(from, '0'), latest: epoch(to, 'now') };
   }
 
@@ -107,11 +108,10 @@
     }
   }
 
-  const local = (t) => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 19);
   function zoom(start, end) {
     range = 'custom';
-    from = local(start);
-    to = local(end);
+    from = toInput(start);
+    to = toInput(end);
     search();
   }
 

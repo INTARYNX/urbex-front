@@ -1,7 +1,7 @@
 // Expressions `eval` que Splunk calcule dans le navigateur : <eval token="…">,
 // <condition match="…"> et <colorPalette type="expression">.
+import { fromWall, offset as zoneOffset, toWall } from '../zone.js';
 import { tr } from '../i18n.js';
-
 
 const WORDS = { and: 'AND', or: 'OR', not: 'NOT', xor: 'XOR', like: 'LIKE', in: 'IN', true: 'BOOL', false: 'BOOL', null: 'NAME' };
 const LEXEME = /\s+|(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|"((?:[^"\\]|\\.)*)"|'([^']*)'|\$([^$\s][^$]*)\$|([A-Za-z_][\w.:]*)|(<=|>=|!=|==|[-+*/%.=<>(),!])/gy;
@@ -61,21 +61,22 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export function strftime(seconds, format) {
-  const d = new Date(seconds * 1000);
-  const offset = -d.getTimezoneOffset();
+  const d = toWall(seconds * 1000);
+  const offset = zoneOffset(seconds * 1000) / 60000;
   const zone = `${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}${pad(Math.abs(offset) % 60)}`;
   const part = {
-    Y: () => d.getFullYear(), m: () => pad(d.getMonth() + 1), d: () => pad(d.getDate()), e: () => String(d.getDate()).padStart(2),
-    H: () => pad(d.getHours()), I: () => pad(d.getHours() % 12 || 12), M: () => pad(d.getMinutes()), S: () => pad(d.getSeconds()),
-    y: () => pad(d.getFullYear() % 100), p: () => (d.getHours() < 12 ? 'AM' : 'PM'), s: () => Math.floor(seconds), z: () => zone,
-    A: () => DAYS[d.getDay()], a: () => DAYS[d.getDay()].slice(0, 3), B: () => MONTHS[d.getMonth()], b: () => MONTHS[d.getMonth()].slice(0, 3),
-    w: () => d.getDay(), F: () => strftime(seconds, '%Y-%m-%d'), T: () => strftime(seconds, '%H:%M:%S'), '%': () => '%',
+    Y: () => d.getUTCFullYear(), m: () => pad(d.getUTCMonth() + 1), d: () => pad(d.getUTCDate()), e: () => String(d.getUTCDate()).padStart(2),
+    H: () => pad(d.getUTCHours()), I: () => pad(d.getUTCHours() % 12 || 12), M: () => pad(d.getUTCMinutes()), S: () => pad(d.getUTCSeconds()),
+    y: () => pad(d.getUTCFullYear() % 100), p: () => (d.getUTCHours() < 12 ? 'AM' : 'PM'), s: () => Math.floor(seconds), z: () => zone,
+    A: () => DAYS[d.getUTCDay()], a: () => DAYS[d.getUTCDay()].slice(0, 3), B: () => MONTHS[d.getUTCMonth()], b: () => MONTHS[d.getUTCMonth()].slice(0, 3),
+    w: () => d.getUTCDay(), F: () => strftime(seconds, '%Y-%m-%d'), T: () => strftime(seconds, '%H:%M:%S'), '%': () => '%',
   };
-  return format.replace(/%(\d?)([NQ])/g, (_, n) => pad(d.getMilliseconds(), 3).padEnd(Number(n || 3), '0').slice(0, Number(n || 3)))
+  return format.replace(/%(\d?)([NQ])/g, (_, n) => pad(d.getUTCMilliseconds(), 3).padEnd(Number(n || 3), '0').slice(0, Number(n || 3)))
     .replace(/%([A-Za-z%])/g, (all, c) => (part[c] ? part[c]() : all));
 }
 
-const UNITS = { s: 'Seconds', m: 'Minutes', h: 'Hours', d: 'Date', mon: 'Month', y: 'FullYear' };
+const FIXED = { s: 1e3, m: 60e3, h: 3600e3 };
+const UNITS = { d: 'Date', mon: 'Month', y: 'FullYear' };
 const unit = (u) => {
   if (/^(y|yr|yrs|year|years)$/.test(u)) return 'y';
   if (/^(q|qtr|qtrs|quarter|quarters)$/.test(u)) return 'q';
@@ -86,30 +87,40 @@ const unit = (u) => {
 /** Date relative de Splunk : « -7d@d », « @w1 », « now », « +2h ». */
 export function relativeTime(from, spec) {
   if (/^\d+(\.\d+)?$/.test(spec)) return Number(spec);
-  const d = new Date(from * 1000);
+  let t = from * 1000;
   const parts = spec.replace(/^(rt|now)/, '').match(/[+-]\d*[a-z]+|@[a-z]+\d*/g) ?? [];
   for (const part of parts) {
     if (part[0] === '@') {
       const [, u, day] = part.match(/^@([a-z]+)(\d*)$/);
       const k = unit(u);
-      d.setMilliseconds(0);
-      if (k !== 's') d.setSeconds(0);
-      if (!'sm'.includes(k)) d.setMinutes(0);
-      if (!'smh'.includes(k)) d.setHours(0);
-      if (k === 'w') d.setDate(d.getDate() - ((d.getDay() - Number(day || 0) + 7) % 7));
-      if (['mon', 'q', 'y'].includes(k)) d.setDate(1);
-      if (k === 'q') d.setMonth(d.getMonth() - (d.getMonth() % 3));
-      if (k === 'y') d.setMonth(0);
+      if (FIXED[k]) {
+        const shift = zoneOffset(t);
+        t = Math.floor((t + shift) / FIXED[k]) * FIXED[k] - shift;
+        continue;
+      }
+      const d = toWall(t);
+      d.setUTCHours(0, 0, 0, 0);
+      if (k === 'w') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() - Number(day || 0) + 7) % 7));
+      if (['mon', 'q', 'y'].includes(k)) d.setUTCDate(1);
+      if (k === 'q') d.setUTCMonth(d.getUTCMonth() - (d.getUTCMonth() % 3));
+      if (k === 'y') d.setUTCMonth(0);
+      t = fromWall(d);
     } else {
       const [, sign, amount, u] = part.match(/^([+-])(\d*)([a-z]+)$/);
       let n = Number(amount || 1) * (sign === '-' ? -1 : 1);
       let k = unit(u);
       if (k === 'w') [n, k] = [n * 7, 'd'];
       if (k === 'q') [n, k] = [n * 3, 'mon'];
-      if (UNITS[k]) d[`set${UNITS[k]}`](d[`get${UNITS[k]}`]() + n);
+      // Une heure compte 60 minutes, même quand l'horloge change ; un jour garde l'heure murale.
+      if (FIXED[k]) t += n * FIXED[k];
+      else if (UNITS[k]) {
+        const d = toWall(t);
+        d[`setUTC${UNITS[k]}`](d[`getUTC${UNITS[k]}`]() + n);
+        t = fromWall(d);
+      }
     }
   }
-  return d.getTime() / 1000;
+  return t / 1000;
 }
 
 function tostring(v, format) {

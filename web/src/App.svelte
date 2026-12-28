@@ -2,6 +2,7 @@
   import { LANGUAGES, lang, setLanguage, tr, trn } from './i18n.js';
   import * as splunk from './splunk.js';
   import Search from './Search.svelte';
+  import Settings from './Settings.svelte';
   import Dashboards from './Dashboards.svelte';
   import Alerts from './Alerts.svelte';
   import Suites from './suite/Suites.svelte';
@@ -153,7 +154,7 @@
       <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>{tr('Alerts')}{#if unseen.count} <span class="badge" aria-label={trn(unseen.count, '{n} new trigger', '{n} new triggers')}>{unseen.count}</span>{/if}</button>
       {#if databases}<button aria-current={page === 'databases' ? 'page' : undefined} onclick={() => show('databases')}>{tr('Databases')}</button>{/if}
     </nav>
-    <div class="account">{@render languages()}<button onclick={() => expired()}>{tr('Sign out')}</button></div>
+    <div class="account"><Settings {languages} onexpired={expired} /><button onclick={() => expired()}>{tr('Sign out')}</button></div>
   </header>
   <main>
     {#if searched}

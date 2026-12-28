@@ -6,6 +6,8 @@ export default {
   'Sign in': 'Se connecter',
   'Sign out': 'Se déconnecter',
   'Language': 'Langue',
+  'Time zone': 'Fuseau horaire',
+  'Server time zone': 'Celui du serveur',
   'Search': 'Recherche',
   'Dashboards': 'Tableaux de bord',
   'Alerts': 'Alertes',
