@@ -7,7 +7,7 @@ import { tr } from '../i18n.js';
 import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 
 export const ATTRIBUTES = {
-  suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], input: ['name', 'title', 'default', 'values', 'multiple'],
+  suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], include: ['page'], input: ['name', 'title', 'default', 'values', 'multiple'],
   text: ['title', 'width'], table: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
 };
 export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
@@ -41,7 +41,7 @@ export function parse(source) {
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, chart, single, map, text, input or tab.', { name: type }));
+    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, chart, single, map, text, input, tab or include.', { name: type }));
     if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
     sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
@@ -63,7 +63,7 @@ export function parse(source) {
     return m;
   });
 
-  for (const { type, name, line, body, given } of sections) {
+  for (const { type, name, line, body, given } of included(sections)) {
     uses = new Set();
     const text = body.join('\n').trim();
     if (type === 'suite') {
@@ -156,6 +156,41 @@ export function parse(source) {
   }
   for (const p of suite.pages) p.names = [...p.names].filter((n) => !p.defaults.has(n));
   return suite;
+}
+
+// Une page aux longueurs démesurées bloquerait le navigateur.
+const MOST = 500;
+
+/** Remplace chaque « include » par les blocs de la page visée ; les paramètres et les champs suivent. */
+function included(sections) {
+  const pages = new Map();
+  let own;
+  for (const s of sections) {
+    if (s.type === 'page') pages.set(s.name, (own = []));
+    else own?.push(s);
+  }
+  // Une page déjà développée ne l'est pas une seconde fois.
+  const done = new Map();
+  const expand = (name, above) => done.get(name) ?? done.set(name, pages.get(name).flatMap((s) => {
+    if (s.type !== 'include') return s;
+    const target = s.given.page ?? '';
+    if (!target) fail(s.line, tr('which page? --- include page=header'));
+    if (s.body.join('').trim()) fail(s.line, tr('start a block first: --- table'));
+    if (!pages.has(target)) fail(s.line, tr('No page named “{name}”.', { name: target }));
+    if ([...above, name].includes(target)) fail(s.line, tr('the page “{name}” would include itself.', { name: target }));
+    const inside = expand(target, [...above, name]);
+    // Les blocs écrits après l'inclusion tomberaient dans le dernier de ces onglets.
+    if (inside.some((i) => i.type === 'tab')) fail(s.line, tr('the page “{name}” has tabs, it cannot be included.', { name: target }));
+    if (inside.length > MOST) fail(s.line, tr('this page has too many blocks.'));
+    return inside;
+  })).get(name);
+  return sections.flatMap((s) => {
+    if (s.type === 'suite') return s;
+    if (s.type !== 'page') return [];
+    const blocks = expand(s.name, []);
+    if (blocks.length > MOST) fail(s.line, tr('this page has too many blocks.'));
+    return [s, ...blocks];
+  });
 }
 
 function fail(line, message) {

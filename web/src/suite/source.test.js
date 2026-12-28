@@ -45,6 +45,8 @@ test('l’en-tête propose ses composants, ses attributs et leurs valeurs', () =
   assert.equal(accept(`${p}--- chart ti¦`, 'title'), `${p}--- chart title="¦"`);
   assert.deepEqual(labels(`${p}--- chart type=c¦`), ['column']);
   assert.deepEqual(labels(`${p}--- chart type="¦"`), ['line', 'area', 'column', 'bar', 'pie']);
+  assert.equal(accept(`${p}--- inc¦`, 'include'), `${p}--- include ¦`);
+  assert.equal(accept(`${p}--- include page=ho¦`, 'hosts'), `${p}--- include page=hosts¦`);
   assert.equal(accept(`${p}--- chart w¦`, 'width'), `${p}--- chart width=¦`);
   assert.equal(accept(`${p}--- chart width=2¦`, '2/3'), `${p}--- chart width=2/3¦`);
   assert.equal(accept(`${p}--- input m¦`, 'multiple'), `${p}--- input multiple=yes ¦`);

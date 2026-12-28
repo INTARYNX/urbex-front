@@ -53,6 +53,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `--- single` | `title`, `link`, `unit`, `caption`, `levels` : une valeur unique, voir plus bas |
 | `--- map` | `title`, `link` : une carte des colonnes `latitude` et `longitude` (`geostats`) |
 | `--- tab` | `name`, `title` : les blocs qui suivent vont dans cet onglet |
+| `--- include` | `page` : les blocs d'une autre page, voir [Pages incluses](#pages-incluses) |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
 | `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
 
@@ -117,6 +118,39 @@ index=web | stats count by host
 - Les blocs qui ont une largeur se suivent sur une ligne tant qu'ils y tiennent. Un bloc sans
   `width` prend toute la page et commence une nouvelle ligne.
 - Sur un écran étroit, ou dans un aperçu étroit, chaque bloc reprend toute la largeur.
+
+## Pages incluses
+
+```
+=== web title="Web"
+
+--- include page=filters
+
+--- table title="Requests"
+index=web host=$host$ | stats count by uri
+
+=== errors title="Errors"
+
+--- include page=filters
+
+--- table title="Errors"
+index=web host=$host$ status>=500 | stats count by uri
+
+=== filters
+
+--- input name=host title="Host" default="*"
+index=web | stats count by host
+
+--- single title="Events"
+index=web host=$host$ | stats count
+```
+
+- `include` met à cet endroit les blocs d'une autre page de la Suite. Ses champs et ses
+  paramètres deviennent ceux de la page qui l'inclut ; son titre et sa période ne servent pas.
+- La page incluse reste une page ordinaire : l'aperçu la montre seule quand le curseur y est.
+  Écrite après les autres, elle ne s'ouvre que par un lien.
+- Elle peut en inclure une autre, mais pas elle-même, et ne peut pas avoir d'onglets. Elle peut
+  être incluse dans un onglet.
 
 ## Valeurs uniques et onglets
 
@@ -244,4 +278,4 @@ tableaux classiques ont le même bouton.
 ## À décider ensuite
 
 - **Écriture** : enregistrer des données depuis une page (`outputlookup`, `collect`) demande une confirmation et une protection contre les liens piégés.
-- **Composants** : liste, page incluse dans une autre.
+- **Composants** : liste.
