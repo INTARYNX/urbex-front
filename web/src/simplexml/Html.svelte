@@ -9,11 +9,11 @@
   const FORBIDDEN = 'script, iframe, object, embed, link, meta, base, form, input[type=hidden], svg script, noscript, template, frame, frameset, audio, video, source, foreignObject, animate, set, use';
   const ATTRIBUTES = /^(class|id|style|title|alt|href|target|width|height|colspan|rowspan|align|valign|border|cellpadding|cellspacing|bgcolor|color|size|role|aria-[\w-]+|data-[\w-]+|d|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|points|fill|stroke|stroke-width|transform|viewBox|xmlns|start|type|open|lang|dir)$/i;
   const css = (s) => s.replace(/@import[^;]*;?/gi, '').replace(/(url|image-set|src|image|element|cross-fade)\s*\([^)]*\)/gi, 'none').replace(/\\/g, '');
-  const BASE = `:host{display:block;contain:paint;overflow-wrap:anywhere}*{box-sizing:border-box}a{color:var(--series-1);cursor:pointer}
+  const BASE = `:host{display:block;contain:paint;overflow-wrap:anywhere}*{box-sizing:border-box}a{color:var(--accent);cursor:pointer}
     h1,h2,h3,h4,h5{margin:.6em 0 .3em;line-height:1.25}h1{font-size:22px}h2{font-size:18px}h3{font-size:16px}h4,h5{font-size:14px}table{border-collapse:collapse}
     td,th{padding:4px 8px;text-align:left;vertical-align:top}pre,code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:pre-wrap}
     button,.btn{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:5px 10px;text-decoration:none;display:inline-block;cursor:pointer}
-    .btn-primary{background:var(--series-1);border-color:var(--series-1);color:#fff}hr{border:0;border-top:1px solid var(--grid)}`;
+    .btn-primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff}hr{border:0;border-top:1px solid var(--grid)}`;
 
   let content = $derived(build(html.source));
 
