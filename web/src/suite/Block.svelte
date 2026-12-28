@@ -25,7 +25,7 @@
       const risky = block.query.match(RISKY)?.[1];
       if (risky) throw new Error(tr('Search held back: it contains the command “{name}”.', { name: risky }));
       query = fillSearch(block.query, get);
-      const { sid, job } = await splunk.runSearch(splunk.normalize(query), { earliest: range, latest: 'now' }, { signal, onProgress: (p) => (progress = p) });
+      const { sid, job } = await splunk.runSearch(splunk.normalize(query), { earliest: range.earliest, latest: range.latest }, { signal, onProgress: (p) => (progress = p) });
       data = { ...(await splunk.getResults(sid, 1000, signal)), total: job.resultCount };
     } catch (e) {
       if (signal.aborted) return;
@@ -47,7 +47,7 @@
   {#if block.title || query}
     <div class="sx-title">
       {#if block.title}<h3>{substitute(block.title, get).text}</h3>{/if}
-      {#if query}<button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query, earliest: range, latest: 'now' })}>⌕</button>{/if}
+      {#if query}<button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query, earliest: range.earliest, latest: range.latest })}>⌕</button>{/if}
     </div>
   {/if}
   {#if block.type === 'text'}<div class="up-text"><Text nodes={block.nodes} {get} /></div>

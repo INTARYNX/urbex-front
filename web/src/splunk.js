@@ -26,7 +26,7 @@ async function call(path, { method = 'GET', params = {}, signal } = {}) {
     logout();
     throw new Unauthorized(tr('Wrong credentials or expired session.'));
   }
-  if (!res.ok) throw Object.assign(new Error(json.messages?.map((m) => m.text).join(' ') || tr('Splunk returned error {status}', { status: res.status })), { status: res.status });
+  if (!res.ok) throw new Error(json.messages?.map((m) => m.text).join(' ') || tr('Splunk returned error {status}', { status: res.status }));
   return json;
 }
 
@@ -99,9 +99,13 @@ export async function createView(name, xml) {
   await call(await viewsPath(), { method: 'POST', params: { name, 'eai:data': xml } });
 }
 
+// Une Suite est une vue comme une autre : son texte la distingue.
 /** Tableaux classiques de toutes les applications visibles. */
-export async function listAllViews() {
-  const params = { count: 0, search: 'isDashboard=1 isVisible=1', f: ['label', 'isDashboard', 'isVisible', 'rootNode', 'version'] };
+export const listAllViews = () => viewsWhere('eai:data!=*urbex-suite*');
+export const listSuites = () => viewsWhere('eai:data=*urbex-suite*');
+
+async function viewsWhere(content) {
+  const params = { count: 0, search: `isDashboard=1 isVisible=1 ${content}`, f: ['label', 'isDashboard', 'isVisible', 'rootNode', 'version'] };
   const { entry = [] } = await call('/servicesNS/-/-/data/ui/views', { params });
   return entry.map((e) => ({ name: e.name, app: e.acl?.app ?? 'search', owner: e.acl?.owner, mine: e.acl?.sharing === 'user', writable: !!e.acl?.can_write && e.content.version !== '2', title: e.content.label || e.name }));
 }

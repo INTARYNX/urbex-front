@@ -75,9 +75,9 @@ La liste des jetons dit où chacun est posé et utilisé, et signale ceux que ri
 L'éditeur modifie le XML en place : ce qu'il ne sait pas régler est gardé, et reste accessible par « XML » (un élément) ou « Source » (le tableau). Il peut seulement changer l'écriture des guillemets et des entités, et récrit les balises d'avant Splunk 6.2 comme le fait Splunk.
 Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selon les droits que donne Splunk.
 
-## Suites : des pages écrites en recherches (essai)
+## Suites : des pages écrites en recherches
 
-Une Suite est un ensemble de pages reliées : un fichier texte par page, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique ; le lien est en bas de « Tableaux de bord ». Voir [docs/suites.md](docs/suites.md).
+Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique. La période choisie suit d'une page à l'autre. Une Suite s'enregistre dans une vue classique. Voir [docs/suites.md](docs/suites.md).
 
 ## Alertes
 

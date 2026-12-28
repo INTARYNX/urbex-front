@@ -6,9 +6,10 @@
   import Inspector from './Inspector.svelte';
   import { INPUT_TYPES, TYPES } from './options.js';
   import { parse } from './parse.js';
+  import { unwrap } from '../suite/view.js';
   import View from './View.svelte';
 
-  let { app, name, params, start = false, onparams, onback, onnavigate, onabsent, onsearch, onexpired } = $props();
+  let { app, name, params, start = false, onparams, onback, onnavigate, onsuite, onsearch, onexpired } = $props();
 
   let xml = $state(null);
   let user = $state('');
@@ -44,12 +45,9 @@
   }
 
   guard(async () => {
-    try {
-      [xml, user] = await Promise.all([splunk.getView(app, name), splunk.currentUser()]);
-    } catch (e) {
-      if (e.status === 404 && onabsent()) return;
-      throw e;
-    }
+    const [text, me] = await Promise.all([splunk.getView(app, name), splunk.currentUser()]);
+    if (unwrap(text) !== null) return onsuite();
+    [xml, user] = [text, me];
     if (start) begin();
   });
 

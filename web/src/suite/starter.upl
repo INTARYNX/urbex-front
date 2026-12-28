@@ -1,0 +1,25 @@
+title="TITLE" range=-24h
+
+=== hosts title="Hosts"
+
+--- text
+Every host that sent events. **Choose one** to see its detail.
+
+--- table title="Hosts" link="host?name=$row.host$"
+index=* | stats count as events dc(sourcetype) as sourcetypes by host | sort - events
+
+--- chart type=area title="Events by sourcetype"
+index=* | timechart count by sourcetype
+
+=== host title="Host $name$"
+
+--- chart type=column title="Events on $name$"
+index=* host=$name$ | timechart count by sourcetype
+
+--- table title="Sourcetypes" link="sourcetype?host=$name$&type=$row.sourcetype$"
+index=* host=$name$ | stats count as events by sourcetype | sort - events
+
+=== sourcetype title="$type$ on $host$"
+
+--- table title="Latest events"
+index=* host=$host$ sourcetype=$type$ | head 50 | table _time _raw

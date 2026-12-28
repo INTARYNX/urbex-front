@@ -1,27 +1,41 @@
-// Essai des Suites : une page est un texte, une section par composant, une recherche par section.
-//   title="Host $name$" range=-7d
+// Une Suite est un texte : des pages « === », faites de blocs « --- », un composant et sa recherche.
+//   title="Web" range=-7d
+//   === host title="Host $name$"
 //   --- table title="Codes" link="status?code=$row.status$"
 //   index=web host=$name$ | stats count by status
 import { tr } from '../i18n.js';
 import { substitute, TOKEN } from '../simplexml/tokens.js';
 
-const ATTRIBUTES = { page: ['title', 'range'], text: ['title'], table: ['title', 'link'], chart: ['title', 'type'] };
+const ATTRIBUTES = { suite: ['title', 'range'], page: ['title', 'range'], text: ['title'], table: ['title', 'link'], chart: ['title', 'type'] };
 const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Déjà pris par les autres adresses de l'application.
-const RESERVED = /^(p|d|q|r|alerts)$/;
+const RESERVED = /^(p|d|q|r|alerts|page|earliest|latest)$/;
 
-/** Lit une page. `names` : les paramètres qu'elle attend. */
+/** Lit une Suite. `names` d'une page : les paramètres qu'elle attend. */
 export function parse(source) {
-  const names = new Set();
-  const page = { title: '', range: '-24h', blocks: [] };
-  const sections = [{ type: 'page', line: 1, body: [] }];
+  const suite = { title: '', range: '-24h', pages: [] };
+  const sections = [{ type: 'suite', line: 1, body: [] }];
   source.split(/\r?\n/).forEach((text, i) => {
+    const line = i + 1;
+    const start = text.match(/^===(?:\s+(.*))?$/);
+    if (start) {
+      const [, name, rest] = (start[1] ?? '').match(/^([\w-]*)(.*)$/);
+      if (!name || !/^(\s|$)/.test(rest)) fail(line, tr('a page needs a plain name: === host'));
+      if (sections.some((s) => s.type === 'page' && s.name === name)) fail(line, tr('the page “{name}” is written twice.', { name }));
+      return void sections.push({ type: 'page', name, line, body: [], given: attributes('page', rest, line) });
+    }
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (type === 'page' || !Object.hasOwn(ATTRIBUTES, type)) fail(i + 1, tr('unknown component “{name}”. Use table, chart or text.', { name: type }));
-    sections.push({ type, line: i + 1, body: [], given: attributes(type, rest, i + 1) });
+    if (!['text', 'table', 'chart'].includes(type)) fail(line, tr('unknown component “{name}”. Use table, chart or text.', { name: type }));
+    if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
+    sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
+
+  let names;
+  let page;
+  const links = [];
+  const link = (target, line) => { checkLink(target, line); links.push([target, line]); };
 
   // Paramètres d'un texte ; `$row.…$` n'a de sens que dans le lien d'un tableau.
   const use = (text, line, row = false) => [...(text ?? '').matchAll(TOKEN)].filter((m) => m[1]).map((m) => {
@@ -31,19 +45,28 @@ export function parse(source) {
     return m;
   });
 
-  for (const { type, line, body, given } of sections) {
+  for (const { type, name, line, body, given } of sections) {
     const text = body.join('\n').trim();
+    if (type === 'suite') {
+      Object.assign(suite, attributes('suite', text.replace(/\n/g, ' '), 1));
+      checkRange(suite.range, 1);
+      continue;
+    }
     if (type === 'page') {
-      Object.assign(page, attributes('page', text.replace(/\n/g, ' '), 1));
-      use(page.title, 1);
-      if (page.range.includes('$')) fail(1, tr('the period is fixed.'));
+      if (text) fail(line, tr('start a block first: --- table'));
+      names = new Set();
+      page = { name, title: given.title ?? '', range: given.range ?? suite.range, blocks: [] };
+      suite.pages.push(page);
+      use(page.title, line);
+      checkRange(page.range, line);
+      page.names = names;
       continue;
     }
     const block = { type, title: given.title };
     use(block.title, line);
     if (type === 'text') {
       use(text, line);
-      block.nodes = markdown(text, line);
+      block.nodes = markdown(text, (target) => link(target, line));
     } else {
       if (!text) fail(line, tr('the search is missing.'));
       for (const m of use(text, line)) if (!alone(text, m)) fail(line, tr('{token} must stand alone as a value, outside quotes and macros: host={token}', { token: m[0] }));
@@ -53,14 +76,20 @@ export function parse(source) {
       }
       if (given.link) {
         use(given.link, line, true);
-        checkLink(given.link, line);
+        link(given.link, line);
         block.link = given.link;
       }
       block.query = text;
     }
     page.blocks.push(block);
   }
-  return { ...page, names: [...names] };
+  if (!suite.pages.length) fail(1, tr('start a page first: === name'));
+  for (const [target, line] of links) {
+    const name = target.split('?')[0];
+    if (!/^https?:/i.test(target) && !suite.pages.some((p) => p.name === name)) fail(line, tr('No page named “{name}”.', { name }));
+  }
+  for (const p of suite.pages) p.names = [...p.names];
+  return suite;
 }
 
 function fail(line, message) {
@@ -103,26 +132,46 @@ export function fillSearch(query, get) {
 
 // Une autre page, ou une adresse http(s) dont le serveur est écrit dans la page.
 function checkLink(target, line) {
-  if (!/^[\w-]+(\?[^#\s]*)?$/.test(target) && !/^https?:\/\/[\w.-]+(:\d+)?([/?#]\S*)?$/i.test(target)) fail(line, tr('“{target}” is neither a page nor an http address.', { target }));
+  if (!/^[\w-]+(\?(?!(.*&)?(p|page)=)[^#\s]*)?$/.test(target) && !/^https?:\/\/[\w.-]+(:\d+)?([/?#]\S*)?$/i.test(target)) fail(line, tr('“{target}” is neither a page nor an http address.', { target }));
 }
 
-/** Adresse d'un lien, valeurs encodées ; undefined s'il en manque une. */
+const checkRange = (range, line) => MODIFIER.test(range) || fail(line, tr('“{value}” is not a period. Use -7d or @d, for example.', { value: range }));
+
+// Écriture de Splunk ; une recherche en temps réel (« rt ») ne finirait pas.
+const MODIFIER = /^(?!rt)[-+@\w.]{1,40}$/;
+
+/** Période d'une page : celle de l'adresse, sinon la sienne. */
+export function period(page, get) {
+  const [earliest, latest] = [get('earliest'), get('latest')];
+  const range = earliest || latest ? { earliest: earliest ?? '0', latest: latest ?? 'now' } : { earliest: page.range, latest: 'now' };
+  const wrong = Object.values(range).find((v) => !MODIFIER.test(v));
+  return wrong === undefined ? range : { ...range, error: tr('“{value}” is not a period. Use -7d or @d, for example.', { value: wrong }) };
+}
+
+/**
+ * Adresse d'un lien, valeurs encodées ; undefined s'il en manque une. Vers une page de la même
+ * Suite, la période de l'adresse suit, sauf si le lien donne la sienne.
+ */
 export function linkTo(target, get) {
   const { text, missing } = substitute(target, (name) => get(name) || undefined, { filter: 'u' });
   if (missing.length) return undefined;
-  return /^https?:/i.test(text) ? text : `#p=${text.replace('?', '&')}`;
+  if (/^https?:/i.test(text)) return text;
+  const [page, query = ''] = text.split('?');
+  const next = [['p', get('p') ?? ''], ['page', page], ...(query ? new URLSearchParams(query.replace(/\+/g, '%2B')) : [])];
+  if (!next.some(([k]) => k === 'earliest' || k === 'latest')) for (const k of ['earliest', 'latest']) if (get(k)) next.push([k, get(k)]);
+  return `#${new URLSearchParams(next)}`;
 }
 
-/** Adresse d'une page ouverte par le lien d'un tableau classique, `page?nom=valeur`. */
-export const pageHash = (name, params) => String(new URLSearchParams([['p', name], ...[...params].filter(([k]) => !RESERVED.test(k))]));
+/** Adresse d'une Suite, avec les paramètres d'un lien de tableau classique : `suite?page=host&name=…`. */
+export const suiteHash = (app, name, params = []) => String(new URLSearchParams([['p', `${app}/${name}`], ...[...params].filter(([k]) => k !== 'p' && k !== 'd')]));
 
 /** Markdown réduit : titres, listes, gras, code, liens. Rend des nœuds, jamais du HTML. */
-function markdown(text, line) {
+function markdown(text, onlink) {
   const inline = (s) => {
     const out = [];
     let at = 0;
     for (const m of s.matchAll(/\*\*(.+?)\*\*|`(.+?)`|\[([^\]]+)\]\(([^)\s]+)\)/g)) {
-      if (m[4]) checkLink(m[4], line);
+      if (m[4]) onlink(m[4]);
       out.push({ text: s.slice(at, m.index) }, m[4] ? { tag: 'a', text: m[3], target: m[4] } : { tag: m[1] ? 'strong' : 'code', text: m[1] ?? m[2] });
       at = m.index + m[0].length;
     }

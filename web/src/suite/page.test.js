@@ -1,25 +1,35 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { JSDOM } from 'jsdom';
 import { commands } from '../simplexml/drill.js';
-import { fillSearch, linkTo, pageHash, parse } from './page.js';
+import { fillSearch, linkTo, parse as parseSuite, period, suiteHash } from './page.js';
+import { unwrap, wrap } from './view.js';
+
+globalThis.DOMParser = new JSDOM('').window.DOMParser;
 
 const from = (values) => (name) => (Object.hasOwn(values, name) ? values[name] : undefined);
+// Une page seule, dont les liens peuvent viser quelques autres.
+const others = ['host', 'hosts', 'status'].map((n) => `\n=== ${n}`).join('');
+const parse = (blocks) => parseSuite(`=== x\n${blocks}${others}`).pages[0];
 const table = (query, attributes = '') => parse(`--- table ${attributes}\n${query}`);
 
 test('une page se lit en sections', () => {
-  const page = parse('title="Host $name$" range=-7d\n\n--- table title="Codes" link="status?code=$row.status$&host=$name$"\nindex=web host=$name$\n| stats count by status\n\n--- chart type=bar\nindex=web user=$user$\n--- text\n## Note\nSee **this** and [all](hosts).\n\n- one\n- `two`');
+  const page = parseSuite('title="Web" range=-7d\n\n=== a title="Host $name$"\n--- table title="Codes" link="status?code=$row.status$&host=$name$"\nindex=web host=$name$\n| stats count by status\n\n--- chart type=bar\nindex=web user=$user$\n--- text\n## Note\nSee **this** and [all](hosts).\n\n- one\n- `two`\n=== hosts range=-1h\n=== status').pages[0];
   assert.deepEqual([page.title, page.range, page.names], ['Host $name$', '-7d', ['name', 'user']]);
   assert.deepEqual(page.blocks.map((b) => [b.type, b.query, b.chart]), [['table', 'index=web host=$name$\n| stats count by status', undefined], ['chart', 'index=web user=$user$', 'bar'], ['text', undefined, undefined]]);
   assert.deepEqual(page.blocks[2].nodes.map((n) => n.tag), ['h3', 'p', 'ul']);
   assert.deepEqual(page.blocks[2].nodes[1].items[0].filter((n) => n.tag), [{ tag: 'strong', text: 'this' }, { tag: 'a', text: 'all', target: 'hosts' }]);
 });
 
-test('une page fautive le dit, avec la ligne', () => {
+test('une Suite fautive le dit, avec la ligne', () => {
+  const p = '=== x\n';
   for (const [source, line] of [
-    ['--- html\nx', 1], ['--- \nx', 1], ['\n--- table color=red\nindex=x', 2], ['--- table title\nindex=x', 1], ['--- table', 1],
-    ['--- chart type=radar\nindex=x', 1], ['--- chart link=host\nindex=x', 1], ['range=$r$', 1], ['--- table title="$row.host$"\nindex=x', 1],
-  ]) assert.throws(() => parse(source), new RegExp(`${line}\\b`), source);
+    ['', 1], ['--- table\nindex=x', 1], ['title=x color=red\n=== x', 1], ['range=$r$\n=== x', 1], ['=== x range=rt-5m', 1], ['===', 1], ['=== a.b', 1], ['=== x\n=== x', 2], ['=== x\nindex=y', 1],
+    [`${p}--- html\nx`, 2], [`${p}--- \nx`, 2], [`${p}\n--- table color=red\nindex=x`, 3], [`${p}--- table title\nindex=x`, 2], [`${p}--- table`, 2],
+    [`${p}--- chart type=radar\nindex=x`, 2], [`${p}--- chart link=x\nindex=x`, 2], [`${p}--- table title="$row.host$"\nindex=x`, 2],
+    [`${p}--- table link=absent\nindex=x`, 2], [`${p}--- text\n[a](absent?b=1)`, 2],
+  ]) assert.throws(() => parseSuite(source), new RegExp(`${line}\\b`), source);
 });
 
 // Une valeur reste une seule chaîne, quoi qu'elle contienne.
@@ -53,28 +63,49 @@ test('sans valeur, la recherche ne part pas', () => {
 test('un paramètre ne se place que comme valeur entière', () => {
   for (const query of [
     'host="$name$"', 'host="web $name$ x"', "where a='$name$'", '`macro($name$)`', '`macro("$name$")`', 'x ```note $name$ ```', 'host=web-$name$', 'host=$name$x', 'host=\\$name$',
-    '$a$$name$', '| $name$', 'index=x |\n $name$', 'index=x [$name$ ]', 'host=$name|n$', 'host=$name|s$', 'host=$name|u$', 'host=$row.host$', 'host=$click.value$', 'x=$p$', 'map search="search host=$name$"',
+    '$a$$name$', '| $name$', 'index=x |\n $name$', 'index=x [$name$ ]', 'host=$name|n$', 'host=$name|s$', 'host=$name|u$', 'host=$row.host$', 'x=$earliest$', 'x=$page$', 'host=$click.value$', 'x=$p$', 'map search="search host=$name$"',
   ]) assert.throws(() => table(query), query);
   for (const query of ['host=$name$', '$name$', 'x="a \\" b" host=$name$', 'x in ($name$, $other$)', 'rex "a$" | search n>=$name$', '```it\'s``` host=$name$', 'x="a$$b$$" host!=$name$ | y', '[search a=$name$]', "'a b'=$name$"])
     assert.ok(table(query).names.includes('name'), query);
 });
 
 test('un lien ne mène qu’à une page ou à http(s)', () => {
-  for (const link of ['javascript:alert(1)', 'data:text/html,x', '//evil.example', '/x', '$name$', '$row.url$', 'https://$row.host$/', 'https://good.example@evil.example/', 'https://good.example$name$', 'file:///x', 'host#x', ' javascript:x']) {
+  for (const link of ['javascript:alert(1)', 'data:text/html,x', '//evil.example', '/x', '$name$', '$row.url$', 'https://$row.host$/', 'https://good.example@evil.example/', 'https://good.example$name$', 'file:///x', 'host#x', 'host?p=y', 'host?a=1&page=y', ' javascript:x']) {
     assert.throws(() => table('index=x', `link="${link}"`), link);
     if (!/[ $]/.test(link)) assert.throws(() => parse(`--- text\n[a](${link})`), link);
   }
   const target = 'host?name=$row.host$&from=$name$';
   const value = 'a&p=other#x?y=1+2 "é/%';
-  const hash = linkTo(target, from({ 'row.host': value, name: 'z' }));
-  assert.deepEqual([...new URLSearchParams(hash.slice(1))], [['p', 'host'], ['name', value], ['from', 'z']]);
+  const hash = linkTo(target, from({ p: 'search/web', 'row.host': value, name: 'z' }));
+  assert.deepEqual([...new URLSearchParams(hash.slice(1))], [['p', 'search/web'], ['page', 'host'], ['name', value], ['from', 'z']]);
   assert.equal(linkTo('https://x.example/a?q=$name$', from({ name: 'b/../&c=1' })), 'https://x.example/a?q=b%2F..%2F%26c%3D1');
   assert.equal(linkTo(target, from({ name: 'z' })), undefined);
 });
 
-test('un tableau classique ouvre une page avec ses paramètres', () => {
-  const params = new URLSearchParams([['name', 'a&p=x "é'], ['p', 'autre'], ['d', 'search/x']]);
-  assert.deepEqual([...new URLSearchParams(pageHash('host', params))], [['p', 'host'], ['name', 'a&p=x "é']]);
+test('un tableau classique ouvre une Suite avec ses paramètres', () => {
+  const params = new URLSearchParams([['page', 'host'], ['name', 'a&p=x "é'], ['p', 'autre'], ['d', 'search/x'], ['earliest', '-7d']]);
+  assert.deepEqual([...new URLSearchParams(suiteHash('search', 'web', params))], [['p', 'search/web'], ['page', 'host'], ['name', 'a&p=x "é'], ['earliest', '-7d']]);
+});
+
+test('la période suit les liens, sauf avis contraire', () => {
+  const here = from({ p: 'a/b', earliest: '-7d@d', latest: '@d' });
+  const sent = (target) => Object.fromEntries(new URLSearchParams(linkTo(target, here).slice(1)));
+  assert.deepEqual(sent('host'), { p: 'a/b', page: 'host', earliest: '-7d@d', latest: '@d' });
+  assert.deepEqual(sent('host?earliest=-1h'), { p: 'a/b', page: 'host', earliest: '-1h' });
+  assert.equal(linkTo('https://x.example/', here), 'https://x.example/');
+  const page = { range: '-24h' };
+  assert.deepEqual(period(page, from({})), { earliest: '-24h', latest: 'now' });
+  assert.deepEqual(period(page, here), { earliest: '-7d@d', latest: '@d' });
+  assert.deepEqual(period(page, from({ earliest: '1767225600.5' })), { earliest: '1767225600.5', latest: 'now' });
+  for (const wrong of ['rt-5m', 'rt', '-7d | delete', '"']) assert.ok(period(page, from({ earliest: wrong })).error, wrong);
+});
+
+test('une Suite se range dans une vue classique et en ressort intacte', () => {
+  const source = '=== x title="a < b & c"\n--- table\nindex=x "]]>" | eval a="<b>$row.x$</b>" ]]>\n\n';
+  const xml = wrap('T & <t>', source);
+  assert.equal(unwrap(xml), source);
+  assert.equal(new DOMParser().parseFromString(xml, 'text/xml').querySelector('label').textContent, 'T & <t>');
+  assert.equal(unwrap('<dashboard><label>urbex-suite</label></dashboard>'), null);
 });
 
 test('le texte ne devient jamais du HTML ni un lien', () => {
@@ -82,12 +113,13 @@ test('le texte ne devient jamais du HTML ni un lien', () => {
   assert.deepEqual(nodes, [{ tag: 'p', items: [[{ text: '<b onclick=x>a</b> $name$' }]] }]);
 });
 
-test('les pages d’exemple sont justes et leurs liens aboutissent', () => {
-  const folder = new URL('./pages/', import.meta.url);
-  const pages = Object.fromEntries(readdirSync(folder).map((f) => [f.replace('.upl', ''), readFileSync(new URL(f, folder), 'utf8')]).map(([n, s]) => [n, { source: s, ...parse(s) }]));
-  assert.deepEqual(pages.hosts.names, []);
-  for (const { blocks, names } of Object.values(pages)) for (const link of blocks.flatMap((b) => [b.link, ...(b.nodes ?? []).flatMap((n) => n.items.flat().map((i) => i.target))]).filter((l) => l && !/^http/.test(l))) {
+test('la Suite de départ est juste et ses liens donnent les paramètres attendus', () => {
+  const { pages } = parseSuite(readFileSync(new URL('./starter.upl', import.meta.url), 'utf8'));
+  assert.deepEqual(pages[0].names, []);
+  const targets = pages.flatMap(({ blocks }) => blocks.map((b) => b.link).filter(Boolean));
+  assert.equal(targets.length, 2);
+  for (const link of targets) {
     const [name, query] = link.split('?');
-    assert.deepEqual([...new URLSearchParams(query).keys()].sort(), pages[name].names.toSorted(), `${names} ${link}`);
+    assert.deepEqual([...new URLSearchParams(query).keys()].sort(), pages.find((p) => p.name === name).names.toSorted(), link);
   }
 });
