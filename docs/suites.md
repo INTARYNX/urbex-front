@@ -58,6 +58,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `--- include` | `page` : les blocs d'une autre page, voir [Pages incluses](#pages-incluses) |
 | `--- write` | `title`, `fields`, `button` : écrit dans une table ou un index, voir [Écriture](#écriture) |
 | `--- field` | `name`, `title`, `default`, `values` : décrit un champ du bloc `write` qui précède |
+| `--- extension` | `name`, `title`, `link`, `options`, `sets`, `height` : un affichage ajouté par une application, voir [Extensions](extensions.md) |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
 | `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
 

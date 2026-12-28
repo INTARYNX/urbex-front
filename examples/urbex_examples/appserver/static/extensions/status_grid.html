@@ -1,0 +1,38 @@
+<!--
+  status_grid: one tile per row, colored by a number.
+  Fields:  the first field names the tile, the second one is its value.
+  Options: warn, critical (thresholds), unit (written after the value).
+  Click:   the row of the tile.
+-->
+<style>
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+  button { display: grid; gap: 2px; padding: 10px; text-align: left; color: var(--ink); background: var(--page); border: 1px solid var(--grid); border-left: 6px solid var(--series-3); border-radius: 6px; cursor: pointer; }
+  button.warn { border-left-color: var(--series-4); }
+  button.critical { border-left-color: var(--critical); }
+  button:focus-visible { outline: 2px solid var(--accent); }
+  strong { font-size: 20px; }
+  span { color: var(--ink-soft); overflow-wrap: anywhere; }
+</style>
+<div id="grid"></div>
+<script>
+  urbex.render(({ fields, rows, options, locale }) => {
+    const [name, value] = fields;
+    const [warn, critical] = [options.warn, options.critical].map((v) => (v === undefined ? Infinity : Number(v)));
+    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+    document.querySelector('#grid').replaceChildren(...rows.map((row) => {
+      const n = Number(row[value]);
+      const state = n >= critical ? 'critical' : n >= warn ? 'warn' : 'ok';
+      const tile = document.createElement('button');
+      const figure = document.createElement('strong');
+      const label = document.createElement('span');
+      tile.className = state;
+      // textContent, never innerHTML: the data comes from logs.
+      figure.textContent = `${number.format(n)}${options.unit ? ` ${options.unit}` : ''}`;
+      label.textContent = row[name];
+      tile.title = `${row[name]}: ${state}`;
+      tile.append(figure, label);
+      tile.onclick = () => urbex.click(row, name);
+      return tile;
+    }));
+  });
+</script>

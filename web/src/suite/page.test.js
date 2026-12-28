@@ -242,6 +242,14 @@ test('les blocs qui ont une largeur se suivent tant qu’ils tiennent', () => {
   for (const wrong of ['1/5', '50%', '1', 'constructor', '2/2']) assert.throws(() => lines(wrong), /1/, wrong);
 });
 
+test('une extension cite son application, ses options et les champs qu’elle change', () => {
+  const text = (more) => `--- input name=host\n--- extension name=web.grid ${more}\nindex=x host=$host$`;
+  const [block] = parse(text('options="max=100, note=$autre$" sets="host" height=200 width=1/2')).blocks;
+  assert.deepEqual([block.extension, block.options, block.sets, block.height, block.uses], ['web.grid', [['max', '100'], ['note', '$autre$']], ['host'], 200, ['host', 'autre']]);
+  for (const wrong of ['sets="autre"', 'options="max"', 'height=x']) assert.throws(() => parse(text(wrong)), Error, wrong);
+  assert.throws(() => parse('--- extension name=grid\nindex=x'), /2/);
+});
+
 test('une liste prend ses colonnes par leur nom, sinon dans l’ordre', () => {
   assert.deepEqual(roles(['host', 'count', '_cd']), { title: 'host', description: undefined, details: ['count'] });
   assert.deepEqual(roles(['_time', 'description', 'id', 'title']), { title: 'title', description: 'description', details: ['_time', 'id'] });

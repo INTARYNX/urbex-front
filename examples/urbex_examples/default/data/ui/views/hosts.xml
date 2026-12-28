@@ -1,0 +1,25 @@
+<dashboard version="1.1">
+  <label>Status</label>
+  <row>
+    <panel>
+      <html>
+        <p>This view holds a Suite: linked pages written as searches. Open it in urbex-front.</p>
+        <pre class="urbex-suite"><![CDATA[title="Status" range=-7d
+
+=== hosts title="Hosts"
+
+--- input name=host title="Host" default="*"
+index=* | stats count by host
+
+--- extension name=urbex_examples.status_grid title="Events by host" options="warn=100,critical=3000,unit=events" link="host?name=$row.host$"
+index=* host=$host$ | stats count by host
+
+=== host title="Host $name$"
+
+--- table title="Sourcetypes"
+index=* host=$name$ | stats count by sourcetype
+]]></pre>
+      </html>
+    </panel>
+  </row>
+</dashboard>

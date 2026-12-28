@@ -2,6 +2,7 @@
   import { tr } from '../i18n.js';
   import { untrack } from 'svelte';
   import EventList from '../EventList.svelte';
+  import Extension from '../extension/Extension.svelte';
   import Chart from './Chart.svelte';
   import Html from './Html.svelte';
   import MapView from './Map.svelte';
@@ -11,6 +12,7 @@
   import { drill } from './drill.js';
   import { loadHtml, staticFile } from './style.js';
   import { clickContext, isNumber, on } from './format.js';
+  import { names } from './tokens.js';
 
   let { item, onsearch, editing = false } = $props();
   const board = useBoard();
@@ -97,6 +99,9 @@
     board.styles = [...board.styles, ...styles];
     return source;
   }
+  // <viz type="app.nom"> : ses options portent son nom ; « urbex.tokens » cite les jetons qu'elle peut changer.
+  const own = $derived(Object.fromEntries(Object.entries(options).map(([k, v]) => [k.startsWith(`${def.viz}.`) ? k.slice(def.viz.length + 1) : k, v]).filter(([k]) => !/^(urbex\.tokens|height|drilldown)$/.test(k))));
+  const lent = $derived(Object.fromEntries(names(options['urbex.tokens']).map((t) => [t, board.get(t)])));
   const custom = !['chart', 'table', 'single', 'event', 'list', 'map', 'html'].includes(type);
 </script>
 
@@ -139,8 +144,15 @@
         {:else if type === 'event' || type === 'list'}<div class="events scroll"><EventList events={search.data.rows} onselect={clickable ? pickEvent : undefined} /></div>
         {:else if type === 'map' && options['mapping.type'] !== 'choropleth'}<MapView data={search.data} {height} onselect={clickable ? select : undefined} />
         {:else}
+          {#snippet table()}
           {#if custom || type === 'map'}<p class="muted">{tr('The “{name}” display is not supported: here is its data.', { name: def.viz || 'choropleth' })}</p>{/if}
           <Table data={search.data} {options} formats={def.formats} only={def.fields} renderers={board.renderers[def.id]} onrender={rendered} total={search.total} onselect={clickable ? select : undefined} />
+          {/snippet}
+          {#if type === 'viz'}
+            <Extension id={def.viz} title={board.text(title)} data={search.data} options={own} tokens={lent} {height} missing={table}
+              onpick={clickable ? (row, field) => select(clickContext(row, search.data.fields, search.data.fields[0], field, { iso: true }), [field]) : undefined}
+              onset={(name, value) => (value === undefined ? board.run([{ actions: [{ type: 'unset', token: name }] }], {}) : board.assign(name, value))} />
+          {:else}{@render table()}{/if}
         {/if}
         {#each search.messages as m}<p class="muted">{m.text}</p>{/each}
       {/if}

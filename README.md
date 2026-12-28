@@ -65,7 +65,7 @@ Les tableaux sont ceux de Splunk, au format classique (Simple XML) : on ouvre ce
 - Recherches de base et leurs suites, rapports enregistrés, actualisation.
 - Clics : `$click.…$`, `$row.…$`, `$trellis.…$`, `$earliest$`/`$latest$` ont les valeurs relevées sur Splunk 10.9. Sans `<drilldown>`, un clic ouvre la recherche des événements concernés, comme dans Splunk.
 
-Ne s'affichent pas : Dashboard Studio, les visualisations ajoutées et les cartes choroplèthes (leurs données apparaissent en tableau).
+Ne s'affichent pas : Dashboard Studio, les visualisations de Splunk ajoutées par une application et les cartes choroplèthes (leurs données apparaissent en tableau).
 Un tableau dont les recherches écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) attend votre accord avant de les lancer.
 
 ### Éditeur visuel
@@ -108,6 +108,10 @@ Les noms que vise ce CSS sont ceux de Splunk : `.dashboard-row`, `.dashboard-cel
 Deux limites voulues : ce CSS ne change rien hors du tableau (`body` y désigne le tableau), et il ne charge aucun fichier d'un autre site.
 
 Splunk sert ces fichiers sur son port web, pas sur celui de l'API : `SPLUNK_WEB_URL` en donne l'adresse au front (`http://splunk-local:8000` dans le container, `http://localhost:8000` en développement). Avec urbex, c'est la même adresse que `SPLUNK_URL`.
+
+### Extensions
+
+Un affichage à soi est un seul fichier HTML posé dans une application. Il reçoit les résultats d'une recherche, dans un cadre isolé : ni session, ni réseau, ni accord à demander. `<viz type="app.nom">` le montre dans un tableau, `--- extension name=app.nom` dans une Suite. Le guide, lisible par une IA : [docs/extensions.md](docs/extensions.md) ; une application à copier : [examples/urbex_examples](examples/urbex_examples).
 
 ### JavaScript des tableaux
 
