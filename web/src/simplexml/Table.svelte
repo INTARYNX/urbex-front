@@ -5,7 +5,8 @@
   import Pages from './Pages.svelte';
   import Sparkline from './Sparkline.svelte';
 
-  let { data, options, formats, only = [], total, onselect, href } = $props();
+  /** `renderers` : dessins de cellules venus d'un script ; `onrender` : le tableau vient de changer. */
+  let { data, options, formats, only = [], total, onselect, href, renderers = [], onrender } = $props();
 
   let page = $state(0);
   let sort = $state(null);
@@ -43,6 +44,12 @@
   function safe(f) {
     try { return f(); } catch { return null; }
   }
+  /** Le script reçoit une cellule vide, enveloppée comme jQuery le fait. */
+  function draw(td, { by, cell }) {
+    const cellOf = window.jQuery(td);
+    by.setup(cellOf, cell);
+    return () => by.teardown?.(cellOf, cell);
+  }
   const isSpark = (v) => Array.isArray(v) && v[0] === '##__SPARKLINE__##';
 
   function style(c, v) {
@@ -57,6 +64,19 @@
 
   // `href` : adresse d'une ligne, portée par une seule cellule et étendue à la ligne par le style.
   let linked = $derived(href && (columns.find((c) => c.name === href.field) ?? columns[0]));
+
+  const drawn = (row, c, index) => {
+    if (!renderers.length) return null;
+    const cell = { field: c.name, value: row[c.name] ?? null, index, columnType: c.numeric ? 'number' : 'string' };
+    const by = renderers.find((r) => safe(() => r.canRender(cell)));
+    return by && { by, cell };
+  };
+  $effect(() => {
+    rows;
+    columns;
+    renderers;
+    onrender?.();
+  });
 
   function pick(row, c) {
     onselect(clickContext(row, data.fields, fields[0], c.name, { iso: true }), [c.name]);
@@ -84,6 +104,11 @@
             {#if on(options.rowNumbers)}<td class="num muted">{current * size + i + 1}</td>{/if}
             {#each columns as c}
               {@const v = row[c.name]}
+              {@const own = drawn(row, c, columns.indexOf(c))}
+              {#if own}
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                {#key own}<td {@attach (td) => draw(td, own)} onclick={onselect && (() => pick(row, c))}></td>{/key}
+              {:else}
               <td class:num={c.numeric} style={style(c, v)}>
                 {#snippet body()}
                   {#if isSpark(v)}<Sparkline values={v.slice(1).map(Number)} options={c.spark} />
@@ -93,6 +118,7 @@
                 {#if c === linked && href.of(row)}<a href={href.of(row)} {...href.outside ? { target: '_blank', rel: 'noopener noreferrer' } : {}}>{@render body()}</a>
                 {:else if onselect}<button onclick={() => pick(row, c)}>{@render body()}</button>{:else}{@render body()}{/if}
               </td>
+              {/if}
             {/each}
           </tr>
         {/each}

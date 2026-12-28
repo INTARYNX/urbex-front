@@ -21,7 +21,9 @@
   const search = createSearch(board, def.search, { events: type === 'event' || type === 'list' ? Math.min(100, count) : 0, rows: type === 'table' ? 5000 : 1000 });
 
   // Une option dont le jeton manque prend sa valeur par défaut.
-  let options = $derived(Object.fromEntries(Object.entries(def.options).map(([k, v]) => [k, board.resolve(v)]).filter(([, r]) => !r.missing.length).map(([k, r]) => [k, r.text])));
+  const changed = $derived(board.changes[def.id] ?? {});
+  const title = $derived(changed.title ?? def.title);
+  let options = $derived(Object.fromEntries(Object.entries({ ...def.options, ...changed.options }).filter(([, v]) => v !== undefined).map(([k, v]) => [k, board.resolve(v)]).filter(([, r]) => !r.missing.length).map(([k, r]) => [k, r.text])));
   let height = $derived(Number.parseInt(options.height ?? options['charting.height']) || undefined);
 
   // `trellis` : un petit graphique par valeur du champ, ou par mesure.
@@ -63,8 +65,10 @@
       const { trellis, context } = click;
       const more = { earliest: from, latest: to };
       if (trellis) Object.assign(more, { 'trellis.name': trellis.name, 'trellis.value': trellis.value });
+      if (board.scripts?.click(def.id, type, { ...context, ...more }, fields?.[0])) return;
       return board.run(def.drilldown, { ...context, ...more }, fields);
     }
+    if (board.scripts?.click(def.id, type, { ...click.context, earliest: bucket?.[0] ?? from, latest: bucket?.[1] ?? to }, fields?.[0])) return;
     const { name, name2, row } = click;
     const query = drill(search.query, { name, value: row[name], name2, value2: row[name2], row, whole: type === 'table' && asked === 'row', trellis: click.trellis });
     onsearch({ query, earliest: bucket?.[0] ?? (from || '0'), latest: bucket?.[1] ?? (to || 'now') });
@@ -75,9 +79,19 @@
     const at = Date.parse(row._time) / 1000;
     const text = [value].flat().join(',');
     Object.assign(click.context, { 'click.value': text, 'click.value2': text });
+    if (!acts && board.scripts?.click(def.id, type, click.context, name)) return;
     if (!acts) return onsearch({ query: drill(search.query, { name, name2: name, value2: value }), earliest: search.range[0] || '0', latest: search.range[1] || 'now' });
     select({ ...click, span: [at.toFixed(3), String(+(at + 1).toFixed(3))] }, [name]);
   }
+  const rendered = () => board.scripts?.rendered(def.id);
+  $effect(() => {
+    search.data;
+    options;
+    if (type !== 'table') untrack(rendered);
+  });
+  const source = def.html?.src && page();
+  if (source) board.loading.push(source);
+
   async function page() {
     const { source, styles } = await loadHtml(board.app, def.html.src);
     board.styles = [...board.styles, ...styles];
@@ -93,9 +107,9 @@
 
 {#if editing || board.shown(def)}
   <div class={['sx-item dashboard-element', `is-${type}`, type]} id={def.id || undefined}>
-    {#if def.title || (search.query && type !== 'html')}
+    {#if title || (search.query && type !== 'html')}
       <div class="sx-title panel-head">
-        {#if def.title}<h3 class="dashboard-element-title">{board.text(def.title)}</h3>{/if}
+        {#if title}<h3 class="dashboard-element-title">{board.text(title)}</h3>{/if}
         {#if search.query && ['done', 'error', 'blocked'].includes(search.status)}
           <button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query: search.query, earliest: search.earliest || '0', latest: search.latest || 'now' })}>⌕</button>
         {/if}
@@ -104,7 +118,7 @@
     <div class={['panel-body', { html: type === 'html' }]}>
     {#if type === 'html'}
       {#if def.html.src}
-        {#await page()}<progress aria-label={tr('Loading')}></progress>
+        {#await source}<progress aria-label={tr('Loading')}></progress>
         {:then source}<Html {source} base={staticFile(board.app, def.html.src)} />
         {:catch e}<p class="error">{e.message}</p>{/await}
       {:else}<Html source={def.html.source} />{/if}
@@ -126,7 +140,7 @@
         {:else if type === 'map' && options['mapping.type'] !== 'choropleth'}<MapView data={search.data} {height} onselect={clickable ? select : undefined} />
         {:else}
           {#if custom || type === 'map'}<p class="muted">{tr('The “{name}” display is not supported: here is its data.', { name: def.viz || 'choropleth' })}</p>{/if}
-          <Table data={search.data} {options} formats={def.formats} only={def.fields} total={search.total} onselect={clickable ? select : undefined} />
+          <Table data={search.data} {options} formats={def.formats} only={def.fields} renderers={board.renderers[def.id]} onrender={rendered} total={search.total} onselect={clickable ? select : undefined} />
         {/if}
         {#each search.messages as m}<p class="muted">{m.text}</p>{/each}
       {/if}

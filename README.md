@@ -65,7 +65,7 @@ Les tableaux sont ceux de Splunk, au format classique (Simple XML) : on ouvre ce
 - Recherches de base et leurs suites, rapports enregistrés, actualisation.
 - Clics : `$click.…$`, `$row.…$`, `$trellis.…$`, `$earliest$`/`$latest$` ont les valeurs relevées sur Splunk 10.9. Sans `<drilldown>`, un clic ouvre la recherche des événements concernés, comme dans Splunk.
 
-Ne s'affichent pas : Dashboard Studio, le JavaScript des applications, les visualisations ajoutées et les cartes choroplèthes (leurs données apparaissent en tableau).
+Ne s'affichent pas : Dashboard Studio, les visualisations ajoutées et les cartes choroplèthes (leurs données apparaissent en tableau).
 Un tableau dont les recherches écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) attend votre accord avant de les lancer.
 
 ### Éditeur visuel
@@ -108,6 +108,22 @@ Les noms que vise ce CSS sont ceux de Splunk : `.dashboard-row`, `.dashboard-cel
 Deux limites voulues : ce CSS ne change rien hors du tableau (`body` y désigne le tableau), et il ne charge aucun fichier d'un autre site.
 
 Splunk sert ces fichiers sur son port web, pas sur celui de l'API : `SPLUNK_WEB_URL` en donne l'adresse au front (`http://splunk-local:8000` dans le container, `http://localhost:8000` en développement). Avec urbex, c'est la même adresse que `SPLUNK_URL`.
+
+### JavaScript des tableaux
+
+`dashboard.js` et les fichiers de `script="…"` s'exécutent dans la page, **avec tous les droits de la personne connectée**, comme sur Splunk. Rien ne tourne sans accord : la première fois, un administrateur (`admin_all_objects`) clique sur « Autoriser les scripts de … » dans le tableau. L'accord vaut pour toute l'application et tous les comptes ; il se retire dans Administration > Serveur. Il est écrit dans `etc/system/local/app.conf`, stanza `[urbex:<application>]`.
+
+Un script dispose de `require`, jQuery, Underscore et Backbone, et de :
+
+- `splunkjs/mvc` : `Components`, jetons `default` et `submitted`, `tokenSafe` ;
+- `searchmanager`, `postprocessmanager`, `savedsearchmanager` : résultats, événements `search:start`, `progress`, `done`, `error` ;
+- les éléments du tableau par leur `id` : `settings`, `$el`, `getVisualization`, événements `click` et `rendered`, et les saisies avec `val()` et `change` ;
+- `tableview` : `BaseCellRenderer`, pour dessiner des cellules ; `simplesplunkview`, pour un petit affichage à soi ;
+- `utils`, `tokenutils`, `simpleform/formutils`, `simplexml/ready!`, et les autres fichiers des applications autorisées, avec `text!` et `css!`.
+
+Ne sont pas pris en charge : créer un graphique, un tableau ou une saisie de Splunk depuis un script (`chartview`, `new TableView`…), les lignes dépliables, `mvc.createService` et les modules internes de Splunk. Le tableau nomme alors ce qui manque et le reste continue. Les scripts ne tournent pas pendant une modification.
+
+Cette interface suit la documentation publique de Splunk ; aucun code de SplunkJS n'est repris. RequireJS, jQuery, Underscore et Backbone sont sous licence MIT.
 
 ## Alertes
 

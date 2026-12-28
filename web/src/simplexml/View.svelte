@@ -1,12 +1,13 @@
 <script>
   import { tr } from '../i18n.js';
   // Affiche un tableau Simple XML déjà lu.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import * as splunk from '../splunk.js';
   import { Board, createSearch } from './board.svelte.js';
   import Input from './Input.svelte';
   import Panel from './Panel.svelte';
   import Part from './Part.svelte';
+  import { allowApp, allowedApps, canAllow, findScripts } from './scripts/access.js';
   import { inlineStyles, loadStyles, scoped } from './style.js';
 
   let { model, app, name, user, params, onparams, onnavigate, onsearch, onexpired, edit, finished } = $props();
@@ -40,6 +41,56 @@
     return () => clearInterval(timer);
   });
 
+  // Scripts du tableau. Ils attendent que la page soit dessinée, et ne tournent pas pendant une modification.
+  /** `null` : rien à dire ; sinon les fichiers retenus et les applications à autoriser. */
+  let held = $state.raw(null);
+  let problems = $state.raw([]);
+  let closed = false;
+  async function runScripts() {
+    const found = await findScripts(app, model.scripts);
+    if (!found.files.length || closed) return;
+    const allowed = await allowedApps().catch(() => []);
+    const wanted = found.apps.filter((a) => !allowed.includes(a));
+    if (wanted.length) {
+      held = { files: found.files.map((f) => f.name), wanted, can: await canAllow().catch(() => false) };
+      return;
+    }
+    held = null;
+    const { start } = await import('./scripts/runtime.js');
+    await tick();
+    await Promise.allSettled(board.loading);
+    await tick();
+    if (closed) return;
+    const runtime = await start({ board, model, files: found.files, allowed, report: (text) => { if (!problems.includes(text)) problems = [...problems, text]; } });
+    if (closed) return runtime.stop();
+    board.scripts = runtime;
+    await runtime.run();
+  }
+  onMount(() => {
+    if (edit) return;
+    runScripts().catch((e) => (problems = [...problems, e.message]));
+    return () => {
+      closed = true;
+      board.scripts?.stop();
+      board.scripts = null;
+    };
+  });
+  $effect(() => {
+    // Lire chaque jeton : le script apprend tout changement.
+    JSON.stringify([board.draft, board.sent]);
+    untrack(() => board.scripts?.pull());
+  });
+  async function allow() {
+    if (!confirm(tr('The scripts of “{app}” will run for everyone, with the rights of whoever opens the dashboard: they can read and change all that this person can. Allow them?', { app: held.wanted.join(', ') }))) return;
+    try {
+      for (const a of held.wanted) await allowApp(a);
+      await runScripts();
+    } catch (e) {
+      if (e instanceof splunk.Unauthorized) onexpired(e.message);
+      else problems = [...problems, e.message];
+    }
+  }
+
   let missing = $state.raw([]);
   /** Pose une feuille sur la page le temps du tableau. */
   function adopt(css) {
@@ -58,17 +109,21 @@
   const own = untrack(() => inlineStyles(model.rows.flatMap((r) => r.panels)));
   let inline = $derived([...own, ...board.styles].map((s) => scoped(board.text(s))).join('\n'));
   // Les <style> du tableau passent après les fichiers.
-  $effect(() => adopt([files, inline].filter(Boolean).join('\n')));
+  $effect(() => adopt([files, inline, ...board.sheets].filter(Boolean).join('\n')));
 
   export const refresh = () => board.tick++;
 </script>
 
 <div class="sx-frame"><div class="dashboard-body"><div class="dashboard">
 {#if model.description}<p class="muted sx-description description">{board.text(model.description)}</p>{/if}
-{#if model.scripts.length}<p class="muted">{tr('This dashboard has its own JavaScript ({files}), which is not run: some parts may be missing.', { files: model.scripts.join(', ') })}</p>{/if}
+{#if held}
+  <p class="muted">{tr('This dashboard has its own JavaScript ({files}), which is not run: some parts may be missing.', { files: held.files.join(', ') })}
+    {#if held.can}<button onclick={allow}>{tr('Allow the scripts of {app}', { app: held.wanted.join(', ') })}</button>{:else}{tr('An administrator can allow it.')}{/if}</p>
+{:else if edit && model.scripts.length}<p class="muted">{tr('The scripts of the dashboard do not run while you edit it.')}</p>{/if}
+{#each problems as p (p)}<p class="error" role="alert">{tr('Dashboard script: {error}', { error: p })}</p>{/each}
 {#if missing.length}<p class="muted">{tr('Stylesheets not found in the app: {files}.', { files: missing.join(', ') })}</p>{/if}
 {#if board.risky.length && !board.allowed}
-  <p class="error" role="alert">{tr('Searches in this dashboard write data or take action ({commands}).', { commands: board.risky.join(', ') })} <button onclick={() => (board.allowed = true)}>{tr('Run them')}</button></p>
+  <p class="error" role="alert">{tr('Searches in this dashboard write data or take action ({commands}).', { commands: board.risky.join(', ') })} <button onclick={() => board.allow()}>{tr('Run them')}</button></p>
 {/if}
 {#if board.notice}<p class="error" role="alert">{board.notice} <button onclick={() => (board.notice = '')}>{tr('Close')}</button></p>{/if}
 

@@ -1,11 +1,19 @@
 <script>
   import { tr } from '../i18n.js';
   import { fmt, fmtPercent, fmtTime } from '../format.js';
+  import { allowedApps, revokeApp } from '../simplexml/scripts/access.js';
   import { indexes, server } from './api.js';
   import { fmtSize } from './values.js';
 
   let { guard } = $props();
   let data = $state.raw(null);
+  let scripted = $state.raw([]);
+  const readScripts = async () => (scripted = await allowedApps());
+  guard(readScripts);
+  const revoke = (app) => guard(async () => {
+    await revokeApp(app);
+    await readScripts();
+  });
 
   const load = () => guard(async () => {
     const [state, all] = await Promise.all([server(), indexes()]);
@@ -43,6 +51,15 @@
           <span>{tr('{free} free of {total}', { free: fmtSize(d.free), total: fmtSize(d.total) })}{#if used > 0.85}{' '}· <strong>{tr('Almost full')}</strong>{/if}</span>
         </div>
       {/each}
+    </section>
+  {/if}
+  {#if scripted.length}
+    <section class="card">
+      <div class="panel-head"><h2>{tr('Dashboard scripts')}</h2></div>
+      <p class="muted">{tr('The JavaScript of these apps runs in their dashboards, with the rights of whoever opens them.')}</p>
+      <ul class="admin-scripts">
+        {#each scripted as app (app)}<li><strong>{app}</strong> <button onclick={() => revoke(app)}>{tr('Forbid')}</button></li>{/each}
+      </ul>
     </section>
   {/if}
 {/if}

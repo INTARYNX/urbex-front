@@ -14,6 +14,9 @@
   const board = useBoard();
   untrack(() => panel.searches.forEach((s) => createSearch(board, s, { rows: 0 })));
 
+  const waited = untrack(() => panel.ref) && found();
+  if (waited) board.loading.push(waited);
+
   async function found() {
     const read = parsePanel(await load());
     board.styles = [...board.styles, ...inlineStyles([read])];
@@ -22,7 +25,7 @@
 </script>
 
 {#if panel.ref}
-  {#await found()}<progress aria-label={tr('Loading')}></progress>
+  {#await waited}<progress aria-label={tr('Loading')}></progress>
   {:then panel}<Self {panel} {onsearch} {width} />
   {:catch e}<section class="card"><p class="error">{tr('Panel “{name}”: {error}', { name: panel.ref, error: e.message })}</p></section>{/await}
 {:else}
