@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { commands } from '../simplexml/drill.js';
-import { choices, choose, fillSearch, linkTo, parse as parseSuite, period, reader, rows, suiteHash, toggle } from './page.js';
+import { choices, choose, fillSearch, linkTo, parse as parseSuite, period, placeAt, reader, rows, startOf, suiteHash, toggle } from './page.js';
 import { unwrap, wrap } from './view.js';
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser;
@@ -202,4 +202,12 @@ test('les seuils vont du vert au rouge, ou l’inverse', () => {
   assert.deepEqual(levels('99,95'), { steps: [95, 99], colors: ['0xdc4e41', '0xf8be34', '0x53a051'], down: true });
   assert.equal(levels('5').colors.length, 2);
   for (const wrong of ['a', '1,,2', '1,3,2', '1,1', '1,2,3,4']) assert.throws(() => levels(wrong), wrong);
+});
+
+test('le curseur désigne une page et un onglet du texte', () => {
+  const text = 'title=x\n=== a-b title="A"\n--- table\nx\n--- tab title="T" name="un"\n--- table\ny\n===  a\n--- text\nz';
+  const at = (word) => placeAt(text, text.indexOf(word));
+  assert.deepEqual([at('title=x'), at('=== a-b'), at('x\n---'), at('y\n'), at('z')], [{}, { page: 'a-b', tab: undefined }, { page: 'a-b', tab: undefined }, { page: 'a-b', tab: 'un' }, { page: 'a', tab: undefined }]);
+  assert.deepEqual([startOf(text, 'a'), startOf(text, 'a-b'), startOf(text, 'absent')], [text.indexOf('===  a'), 8, 0]);
+  assert.throws(() => parseSuite('=== x\n--- html\n'), { line: 2 });
 });

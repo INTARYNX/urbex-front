@@ -7,7 +7,8 @@
   import Input from './Input.svelte';
   import { choose, EVERY, period, reader, rows } from './page.js';
 
-  let { page, params, onexpired, onsearch } = $props();
+  // `onnavigate` : reçoit les adresses au lieu du navigateur ; `quiet` : ne prend pas le focus.
+  let { page, params, onexpired, onsearch, onnavigate = (hash) => (location.hash = hash), quiet = false } = $props();
 
   const get = $derived(reader(page, params));
   // Dans un titre ou un texte, un champ resté sur « tous » se lit en toutes lettres.
@@ -22,8 +23,8 @@
   let toFill = $derived(page.inputs.filter((i) => missing.includes(i.name)));
   // Même page et mêmes paramètres : seuls la période, l'onglet ou un champ ont changé.
   let place = $derived(String(new URLSearchParams([...params].filter(([k]) => !['earliest', 'latest', 'tab'].includes(k) && !page.inputs.some((i) => i.name === k)))));
-  // Un bloc ne repart que si la période ou l'un de ses paramètres change.
-  const state = (block) => JSON.stringify([range, ...(block.uses ?? []).map(get)]);
+  // Un bloc ne repart que si sa recherche, la période ou l'un de ses paramètres change.
+  const state = (block) => JSON.stringify([block.type, block.query, range, ...(block.uses ?? []).map(get)]);
 
   function tabHash(name) {
     const next = new URLSearchParams(params);
@@ -34,7 +35,7 @@
     const next = new URLSearchParams(params);
     next.set('earliest', earliest || '0');
     next.set('latest', latest || 'now');
-    location.hash = String(next);
+    onnavigate(String(next));
   }
 </script>
 
@@ -50,15 +51,15 @@
 {#key place}
   <div class="toolbar">
     <!-- Le titre reçoit le focus : après un lien, le clavier repart du haut de la page. -->
-    <h2 class="up-title" tabindex="-1" {@attach (node) => node.focus()}>{page.title ? substitute(page.title, say).text : page.name}</h2>
+    <h2 class="up-title" tabindex="-1" {@attach (node) => { if (!quiet) node.focus(); }}>{page.title ? substitute(page.title, say).text : page.name}</h2>
     <span class="spacer"></span>
     <TimeRange value={range} onchange={setRange} />
   </div>
 {/key}
 {#if page.inputs.length}
-  {#key page}
+  {#key page.name}
     <div class="sx-inputs">
-      {#each page.inputs as input}<Input {input} {range} {get} defaults={page.defaults} {onexpired} onchoose={(i, v) => (location.hash = choose(page, params, i, v))} />{/each}
+      {#each page.inputs as input}<Input {input} {range} {get} defaults={page.defaults} {onexpired} onchoose={(i, v) => onnavigate(choose(page, params, i, v))} />{/each}
     </div>
   {/key}
 {/if}
@@ -76,7 +77,7 @@
         {#each page.tabs as t (t.name)}<a href={tabHash(t.name)} aria-current={t === tab ? 'page' : undefined}>{substitute(t.title, say).text}</a>{/each}
       </nav>
       <!-- Seul l'onglet ouvert lance ses recherches. -->
-      {#key tab}{@render stack(tab.blocks)}{/key}
+      {#key tab.name}{@render stack(tab.blocks)}{/key}
     {/if}
   {/key}
 {/if}

@@ -41,18 +41,20 @@
     of: (row) => linkTo(block.link, (name) => (name.startsWith('row.') ? row[name.slice(4)] : get(name))),
   });
 
-  const { levels, unit, caption } = untrack(() => block);
-  const single = {
+  let single = $derived.by(() => {
+    const { levels, unit, caption } = block;
+    return {
     ...(unit && { unit }), ...(caption && { underLabel: caption }),
     ...(levels && { useColors: '1', colorMode: 'block', rangeValues: JSON.stringify(levels.steps), rangeColors: JSON.stringify(levels.colors), trendColorInterpretation: levels.down ? 'standard' : 'inverse' }),
-  };
+    };
+  });
 </script>
 
 <section class="card">
-  {#if block.title || query}
+  {#if block.title || (query && onsearch)}
     <div class="sx-title">
       {#if block.title}<h3>{substitute(block.title, say).text}</h3>{/if}
-      {#if query}<button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query, earliest: range.earliest, latest: range.latest })}>⌕</button>{/if}
+      {#if query && onsearch}<button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query, earliest: range.earliest, latest: range.latest })}>⌕</button>{/if}
     </div>
   {/if}
   {#if block.type === 'text'}<div class="up-text"><Text nodes={block.nodes} {get} {say} /></div>

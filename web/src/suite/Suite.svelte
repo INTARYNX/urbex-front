@@ -3,6 +3,7 @@
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import Share from '../Share.svelte';
+  import Editor from './Editor.svelte';
   import Page from './Page.svelte';
   import { parse, suiteHash } from './page.js';
   import { unwrap, wrap } from './view.js';
@@ -13,10 +14,11 @@
   let sharing = $state(false);
   let source = $derived(view && unwrap(view.xml));
   let draft = $state(null);
+  let address = $state('');
   let error = $state('');
   let saving = $state(false);
 
-  const read = (text) => { try { return { suite: parse(text) }; } catch (e) { return { failure: e.message }; } };
+  const read = (text) => { try { return { suite: parse(text) }; } catch (e) { return { failure: e }; } };
   let opened = $derived(source === null ? {} : read(source));
   let checked = $derived(draft === null ? {} : read(draft));
   let dirty = $derived(draft !== null && draft !== source);
@@ -43,7 +45,10 @@
   const save = () => guard(async () => {
     saving = true;
     try { view = await splunk.saveView(view, wrap(checked.suite.title || name, draft)); } finally { saving = false; }
-    draft = null;
+    // On reste sur la page de l'aperçu, si elle existe toujours ; changer d'adresse referme l'éditeur.
+    const next = new URLSearchParams(address).get('page');
+    if (address !== String(params) && (!next || opened.suite.pages.some((p) => p.name === next))) location.hash = address;
+    else draft = null;
   });
   const cancel = () => (!dirty || confirm(tr('Leave without saving your changes?'))) && (draft = null);
   const remove = () => confirm(tr('Permanently delete “{name}”?', { name: opened.suite?.title || name })) && guard(async () => {
@@ -73,10 +78,9 @@
 {#if sharing}<Share {view} {onexpired} onclose={() => (sharing = false)} onshared={(v) => { view = v; sharing = false; }} />{/if}
 
 {#if draft !== null}
-  {#if checked.failure}<p class="error" role="alert">{checked.failure}</p>{/if}
-  <textarea class="sx-source" bind:value={draft} spellcheck="false" aria-label={tr('Suite source')}></textarea>
+  <Editor bind:draft bind:address suite={checked.suite} failure={checked.failure} {params} {onexpired} />
 {:else if opened.failure}
-  <p class="error" role="alert">{opened.failure}</p>
+  <p class="error" role="alert">{opened.failure.message}</p>
 {:else if source === null}
   {#if !error}<progress aria-label={tr('Loading')}></progress>{/if}
 {:else if !page}

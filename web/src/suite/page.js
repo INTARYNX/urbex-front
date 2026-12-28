@@ -153,7 +153,7 @@ export function parse(source) {
 }
 
 function fail(line, message) {
-  throw new Error(tr('Line {line}: {message}', { line, message }));
+  throw Object.assign(new Error(tr('Line {line}: {message}', { line, message })), { line });
 }
 
 function attributes(component, text, line) {
@@ -294,6 +294,20 @@ export function choose(page, params, input, value) {
   if (String(value) !== String(page.defaults.get(input.name) ?? '')) for (const v of [value].flat()) if (v) next.append(input.name, v);
   return String(next);
 }
+
+/** Page et onglet écrits à cet endroit du texte. */
+export function placeAt(source, at) {
+  // La ligne du curseur compte en entier.
+  const end = source.indexOf('\n', at);
+  const before = source.slice(0, end < 0 ? undefined : end);
+  const start = [...before.matchAll(/^===[ \t]+([\w-]+)/gm)].at(-1);
+  if (!start) return {};
+  const tab = [...before.slice(start.index).matchAll(/^---[ \t]+tab\b.*?\bname="?([\w-]+)/gm)].at(-1);
+  return { page: start[1], tab: tab?.[1] };
+}
+
+/** Début d'une page dans le texte. */
+export const startOf = (source, name) => Math.max(0, source.search(new RegExp(`^===[ \\t]+${name}(?![\\w-])`, 'm')));
 
 /** Adresse d'une Suite, avec les paramètres d'un lien de tableau classique : `suite?page=host&name=…`. */
 export const suiteHash = (app, name, params = []) => String(new URLSearchParams([['p', `${app}/${name}`], ...[...params].filter(([k]) => k !== 'p' && k !== 'd')]));
