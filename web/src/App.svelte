@@ -8,6 +8,8 @@
   import Suites from './suite/Suites.svelte';
   import Databases from './db/Databases.svelte';
   import { available } from './db/api.js';
+  import Admin from './admin/Admin.svelte';
+  import { abilities } from './admin/api.js';
   import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
   import { untrack } from 'svelte';
 
@@ -23,19 +25,22 @@
   let password = $state('');
   let loginError = $state('');
 
-  let page = $state(initial.has('p') ? 'suites' : initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : initial.has('databases') ? 'databases' : 'search');
+  let page = $state(initial.has('p') ? 'suites' : initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : initial.has('databases') ? 'databases' : initial.has('admin') ? 'admin' : 'search');
   let dashboard = $state(initial.get('d') ?? '');
   let params = $state.raw(new URLSearchParams([...initial].filter(([k]) => k !== 'd')));
   let searchHash = $state(initial.has('q') ? location.hash.slice(1) : '');
   let request = $state.raw(null);
   let suiteAddress = $state(initial.has('p') ? location.hash.slice(1) : 'p=');
   // La recherche reste montée une fois visitée, pour garder ses résultats.
-  let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('alerts') && !initial.has('databases'));
+  let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('alerts') && !initial.has('databases') && !initial.has('admin'));
   let databases = $state(false);
+  /** Ce que le compte peut administrer ; rien, et l'onglet n'apparaît pas. */
+  let can = $state.raw(null);
+  let section = $state(initial.get('admin') || 'server');
 
   // Retours du navigateur : chacun rouvre le tableau de son adresse.
   let trip = $state(0);
-  let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', databases: 'databases', suites: suiteAddress }[page]);
+  let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', databases: 'databases', admin: `admin=${section}`, suites: suiteAddress }[page]);
   $effect(() => history.replaceState(null, '', shownHash ? `#${shownHash}` : location.pathname));
 
   $effect(() => {
@@ -49,6 +54,14 @@
     available().catch(() => false).then((yes) => {
       databases = yes;
       if (!yes && page === 'databases') show('search');
+    });
+  });
+
+  $effect(() => {
+    if (!logged) return;
+    abilities().catch(() => null).then((a) => {
+      can = a && (a.indexes || a.users || a.roles) ? a : null;
+      if (!can && page === 'admin') show('search');
     });
   });
 
@@ -97,6 +110,9 @@
       params = next;
       trip++;
       show('dashboards');
+    } else if (can && next.has('admin')) {
+      section = next.get('admin') || 'server';
+      show('admin');
     } else show(next.has('alerts') ? 'alerts' : databases && next.has('databases') ? 'databases' : 'search');
   }
 
@@ -153,6 +169,7 @@
       <button aria-current={page === 'suites' ? 'page' : undefined} onclick={() => show('suites')}>{tr('Suites')}</button>
       <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>{tr('Alerts')}{#if unseen.count} <span class="badge" aria-label={trn(unseen.count, '{n} new trigger', '{n} new triggers')}>{unseen.count}</span>{/if}</button>
       {#if databases}<button aria-current={page === 'databases' ? 'page' : undefined} onclick={() => show('databases')}>{tr('Databases')}</button>{/if}
+      {#if can}<button aria-current={page === 'admin' ? 'page' : undefined} onclick={() => show('admin')}>{tr('Administration')}</button>{/if}
     </nav>
     <div class="account"><Settings {languages} onexpired={expired} /><button onclick={() => expired()}>{tr('Sign out')}</button></div>
   </header>
@@ -173,6 +190,9 @@
     {/if}
     {#if page === 'databases' && databases}
       <Databases last={lastSearch()} onexpired={expired} onsearch={openSearch} />
+    {/if}
+    {#if page === 'admin' && can}
+      <Admin {can} bind:section onexpired={expired} onsearch={openSearch} />
     {/if}
     {#if page === 'alerts'}
       <Alerts onexpired={expired} onsearch={openSearch} />
