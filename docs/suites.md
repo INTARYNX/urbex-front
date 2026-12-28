@@ -51,6 +51,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `--- table` | `title`, `link` : la ligne entière est un lien |
 | `--- chart` | `title`, `type` : `line` (par défaut), `area`, `column`, `bar`, `pie` |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
+| `--- input` | `name`, `title`, `default`, `values` : un champ de la page, voir ci-dessous |
 
 `$nom$` est un paramètre de l'adresse, `$row.champ$` une valeur de la ligne, dans `link`
 seulement, et `$$` un dollar. Les noms `p`, `page`, `earliest`, `latest`, `d`, `q`, `r` et
@@ -65,6 +66,33 @@ Chaque page a un sélecteur de période. Le choix va dans l'adresse (`earliest`,
 
 L'état étant dans l'adresse, le bouton retour, le rechargement et le partage d'un lien
 fonctionnent sans rien ajouter.
+
+## Champs
+
+```
+=== traffic title="Traffic, status $status$"
+
+--- input name=status title="Status" default="*" values="200,404,500"
+
+--- input name=host title="Host" default="*"
+index=web | stats count by host
+
+--- input name=user title="User" default="*"
+
+--- table title="Requests"
+index=web status=$status$ host=$host$ user=$user$ | stats count by uri
+```
+
+Un champ remplit le paramètre de son nom. Son choix va dans l'adresse, comme un clic, et seules
+les recherches qui l'utilisent repartent. Les champs s'affichent en haut de la page, dans leur ordre.
+
+- La liste vient de `values`, ou d'une recherche : sa première colonne donne les valeurs, et une
+  colonne `label`, si elle existe, les noms affichés. Sans l'un ni l'autre, on tape le texte.
+- `default` vaut quand l'adresse ne dit rien. Sans lui, la page attend que le champ soit rempli.
+- `default="*"` ajoute « Tous ». Il ne marche que dans la partie `search` : `where a=$x$`
+  comparerait à une étoile, et `host=*` écarte les événements sans champ `host`.
+- Une liste peut dépendre d'un autre champ. Changer ce dernier la ramène à sa valeur par défaut.
+- Un lien vers une autre page ne transmet pas un champ resté sur « Tous ».
 
 ## Depuis un tableau classique
 
@@ -104,6 +132,7 @@ lien piégé pourrait y ajouter une commande.
 - Il doit être une valeur entière : `host=$nom$`. La page est refusée s'il est dans des
   guillemets, une macro ou un commentaire, collé à un autre texte, ou à la place d'une
   commande : les guillemets ajoutés n'y protégeraient pas.
+- Seul l'auteur peut élargir : `*` n'est accepté que s'il est écrit dans `default`.
 - Une valeur qui contient `*` ou une plage d'adresses (`10.0.0.0/8`) est refusée : Splunk
   l'élargit même entre guillemets, et `\*` ne l'échappe pas. De même pour trois accents
   graves, qu'urbex lit comme un commentaire même dans une chaîne.
@@ -152,7 +181,7 @@ tableaux classiques ont le même bouton.
 
 ## À décider ensuite
 
-- **Formulaires** : filtrer se fait par l'adresse. Écrire des données (`outputlookup`,
-  `collect`) demande une confirmation et une protection contre les liens piégés.
+- **Champs** : plusieurs choix à la fois (`host IN (…)`).
+- **Écriture** : enregistrer des données depuis une page (`outputlookup`, `collect`) demande une confirmation et une protection contre les liens piégés.
 - **Composants** : carte, valeur unique, liste, onglets, page incluse dans une autre.
 - **Éditeur** : texte seul, ou aperçu à côté du texte.

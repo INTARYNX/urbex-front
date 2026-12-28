@@ -5,12 +5,12 @@
   import * as splunk from '../splunk.js';
   import Chart from '../simplexml/Chart.svelte';
   import Table from '../simplexml/Table.svelte';
-  import { RISKY } from '../simplexml/board.svelte.js';
   import { substitute, TOKEN } from '../simplexml/tokens.js';
-  import { fillSearch, linkTo } from './page.js';
+  import { linkTo } from './page.js';
+  import { prepare, results } from './run.js';
   import Text from './Text.svelte';
 
-  let { block, range, get, onexpired, onsearch } = $props();
+  let { block, range, get, say, defaults, onexpired, onsearch } = $props();
 
   let query = $state('');
   let progress = $state(0);
@@ -22,11 +22,8 @@
   async function run() {
     const { signal } = controller;
     try {
-      const risky = block.query.match(RISKY)?.[1];
-      if (risky) throw new Error(tr('Search held back: it contains the command “{name}”.', { name: risky }));
-      query = fillSearch(block.query, get);
-      const { sid, job } = await splunk.runSearch(splunk.normalize(query), { earliest: range.earliest, latest: range.latest }, { signal, onProgress: (p) => (progress = p) });
-      data = { ...(await splunk.getResults(sid, 1000, signal)), total: job.resultCount };
+      query = prepare(block.query, get, defaults);
+      data = await results(query, range, { signal, onProgress: (p) => (progress = p) });
     } catch (e) {
       if (signal.aborted) return;
       if (e instanceof splunk.Unauthorized) onexpired(e.message);
@@ -46,11 +43,11 @@
 <section class="card">
   {#if block.title || query}
     <div class="sx-title">
-      {#if block.title}<h3>{substitute(block.title, get).text}</h3>{/if}
+      {#if block.title}<h3>{substitute(block.title, say).text}</h3>{/if}
       {#if query}<button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query, earliest: range.earliest, latest: range.latest })}>⌕</button>{/if}
     </div>
   {/if}
-  {#if block.type === 'text'}<div class="up-text"><Text nodes={block.nodes} {get} /></div>
+  {#if block.type === 'text'}<div class="up-text"><Text nodes={block.nodes} {get} {say} /></div>
   {:else if error}<p class="error" role="alert">{error}</p>
   {:else if !data}<progress aria-label={tr('Loading')} value={progress || undefined}></progress>
   {:else if block.type === 'chart'}<Chart {data} options={{ 'charting.chart': block.chart, 'charting.legend.placement': 'bottom' }} />

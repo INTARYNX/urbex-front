@@ -6,12 +6,20 @@
 import { tr } from '../i18n.js';
 import { substitute, TOKEN } from '../simplexml/tokens.js';
 
-const ATTRIBUTES = { suite: ['title', 'range'], page: ['title', 'range'], text: ['title'], table: ['title', 'link'], chart: ['title', 'type'] };
+const ATTRIBUTES = { suite: ['title', 'range'], page: ['title', 'range'], text: ['title'], table: ['title', 'link'], chart: ['title', 'type'], input: ['name', 'title', 'default', 'values'] };
 const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Déjà pris par les autres adresses de l'application.
 const RESERVED = /^(p|d|q|r|alerts|page|earliest|latest)$/;
 
-/** Lit une Suite. `names` d'une page : les paramètres qu'elle attend. */
+const plain = (name) => /^[a-z_]\w*$/i.test(name) && !RESERVED.test(name);
+
+/** Valeur par défaut d'un champ qui ne filtre pas. */
+export const EVERY = '*';
+
+/**
+ * Lit une Suite. `names` d'une page : les paramètres qu'elle attend ; `inputs` : ses champs ;
+ * `defaults` : la valeur d'un champ que l'adresse ne donne pas. `uses` d'un bloc : ses paramètres.
+ */
 export function parse(source) {
   const suite = { title: '', range: '-24h', pages: [] };
   const sections = [{ type: 'suite', line: 1, body: [] }];
@@ -27,12 +35,13 @@ export function parse(source) {
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (!['text', 'table', 'chart'].includes(type)) fail(line, tr('unknown component “{name}”. Use table, chart or text.', { name: type }));
+    if (!['text', 'table', 'chart', 'input'].includes(type)) fail(line, tr('unknown component “{name}”. Use table, chart, text or input.', { name: type }));
     if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
     sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
 
   let names;
+  let uses;
   let page;
   const links = [];
   const link = (target, line) => { checkLink(target, line); links.push([target, line]); };
@@ -40,12 +49,14 @@ export function parse(source) {
   // Paramètres d'un texte ; `$row.…$` n'a de sens que dans le lien d'un tableau.
   const use = (text, line, row = false) => [...(text ?? '').matchAll(TOKEN)].filter((m) => m[1]).map((m) => {
     if (row && m[1].startsWith('row.') && !m[2]) return m;
-    if (m[2] || !/^[a-z_]\w*$/i.test(m[1]) || RESERVED.test(m[1])) fail(line, tr('“{token}” cannot be used here. A parameter is a plain name, always escaped, without a filter; write $$ for a dollar sign.', { token: m[0] }));
+    if (m[2] || !plain(m[1])) fail(line, tr('“{token}” cannot be used here. A parameter is a plain name, always escaped, without a filter; write $$ for a dollar sign.', { token: m[0] }));
     names.add(m[1]);
+    uses.add(m[1]);
     return m;
   });
 
   for (const { type, name, line, body, given } of sections) {
+    uses = new Set();
     const text = body.join('\n').trim();
     if (type === 'suite') {
       Object.assign(suite, attributes('suite', text.replace(/\n/g, ' '), 1));
@@ -55,11 +66,27 @@ export function parse(source) {
     if (type === 'page') {
       if (text) fail(line, tr('start a block first: --- table'));
       names = new Set();
-      page = { name, title: given.title ?? '', range: given.range ?? suite.range, blocks: [] };
+      page = { name, title: given.title ?? '', range: given.range ?? suite.range, blocks: [], inputs: [], defaults: new Map() };
       suite.pages.push(page);
       use(page.title, line);
       checkRange(page.range, line);
       page.names = names;
+      continue;
+    }
+    // Une recherche et ses paramètres, chacun à une place où ses guillemets le protègent.
+    const search = () => {
+      for (const m of use(text, line)) if (!alone(text, m)) fail(line, tr('{token} must stand alone as a value, outside quotes and macros: host={token}', { token: m[0] }));
+      return text;
+    };
+    if (type === 'input') {
+      const input = { name: given.name ?? '', title: given.title, default: given.default, query: search(), uses: [...uses] };
+      if (!plain(input.name)) fail(line, tr('an input needs a plain name: --- input name=host'));
+      if (page.inputs.some((i) => i.name === input.name)) fail(line, tr('the input “{name}” is written twice.', { name: input.name }));
+      if (uses.has(input.name)) fail(line, tr('the list of “{name}” cannot depend on its own value.', { name: input.name }));
+      if (given.values) input.values = given.values.split(',').map((v) => v.trim()).filter(Boolean);
+      if (input.values && text) fail(line, tr('an input takes its list from values or from a search, not both.'));
+      if (input.default) page.defaults.set(input.name, input.default);
+      page.inputs.push(input);
       continue;
     }
     const block = { type, title: given.title };
@@ -69,7 +96,8 @@ export function parse(source) {
       block.nodes = markdown(text, (target) => link(target, line));
     } else {
       if (!text) fail(line, tr('the search is missing.'));
-      for (const m of use(text, line)) if (!alone(text, m)) fail(line, tr('{token} must stand alone as a value, outside quotes and macros: host={token}', { token: m[0] }));
+      block.query = search();
+      block.uses = [...uses];
       if (type === 'chart') {
         block.chart = given.type ?? 'line';
         if (!CHARTS.includes(block.chart)) fail(line, tr('unknown chart type “{name}”.', { name: block.chart }));
@@ -79,7 +107,6 @@ export function parse(source) {
         link(given.link, line);
         block.link = given.link;
       }
-      block.query = text;
     }
     page.blocks.push(block);
   }
@@ -88,7 +115,7 @@ export function parse(source) {
     const name = target.split('?')[0];
     if (!/^https?:/i.test(target) && !suite.pages.some((p) => p.name === name)) fail(line, tr('No page named “{name}”.', { name }));
   }
-  for (const p of suite.pages) p.names = [...p.names];
+  for (const p of suite.pages) p.names = [...p.names].filter((n) => !p.defaults.has(n));
   return suite;
 }
 
@@ -119,11 +146,11 @@ function alone(query, { 0: token, index }) {
 // urbex retire aussi les commentaires ``` écrits dans une chaîne.
 const WIDE = /\*|```|(^|\s)([\d.]+|[\da-f:]*:[\da-f:.]*)\/\d+(\s|$)/i;
 
-/** Pose les paramètres dans une recherche, entre guillemets et échappés. */
-export function fillSearch(query, get) {
+/** Pose les paramètres dans une recherche, entre guillemets et échappés. `defaults` : écrites par l'auteur, ces valeurs peuvent tout prendre. */
+export function fillSearch(query, get, defaults) {
   const { text, missing } = substitute(query, (name) => {
     const value = get(name);
-    if (WIDE.test(value ?? '')) throw new Error(tr('Search not run: the value of “{name}” would match more than itself (*, address range or ```).', { name }));
+    if (WIDE.test(value ?? '') && value !== defaults?.get(name)) throw new Error(tr('Search not run: the value of “{name}” would match more than itself (*, address range or ```).', { name }));
     return value;
   }, { filter: 's' });
   if (missing.length) throw new Error(tr('Search not run, missing: {names}.', { names: missing.join(', ') }));
@@ -150,9 +177,15 @@ export function period(page, get) {
 
 /**
  * Adresse d'un lien, valeurs encodées ; undefined s'il en manque une. Vers une page de la même
- * Suite, la période de l'adresse suit, sauf si le lien donne la sienne.
+ * Suite, la période de l'adresse suit, sauf si le lien donne la sienne. Un champ resté sur « tous »
+ * ne se transmet pas : la page visée prend sa propre valeur.
  */
 export function linkTo(target, get) {
+  if (!/^https?:/i.test(target) && target.includes('?')) {
+    const [to, query] = target.split('?');
+    const every = (pair) => { const name = pair.match(/=\$(\w+)\$$/)?.[1]; return name && get(name) === EVERY; };
+    target = `${to}?${query.split('&').filter((pair) => !every(pair)).join('&')}`;
+  }
   const { text, missing } = substitute(target, (name) => get(name) || undefined, { filter: 'u' });
   if (missing.length) return undefined;
   if (/^https?:/i.test(text)) return text;
@@ -160,6 +193,32 @@ export function linkTo(target, get) {
   const next = [['p', get('p') ?? ''], ['page', page], ...(query ? new URLSearchParams(query.replace(/\+/g, '%2B')) : [])];
   if (!next.some(([k]) => k === 'earliest' || k === 'latest')) for (const k of ['earliest', 'latest']) if (get(k)) next.push([k, get(k)]);
   return `#${new URLSearchParams(next)}`;
+}
+
+/** Choix d'un champ : ses valeurs, ou la première colonne de sa recherche, que `label` peut nommer. */
+export function choices(input, found) {
+  const fields = found?.fields ?? [];
+  const value = fields.find((f) => !f.startsWith('_') && (f !== 'label' || fields.length === 1));
+  const label = fields.includes('label') ? 'label' : value;
+  const rows = input.values ? input.values.map((v) => [v, v]) : (found?.rows ?? []).map((r) => [[r[value]].flat()[0], [r[label]].flat()[0]]);
+  const list = new Map(input.default === EVERY ? [[EVERY, EVERY]] : []);
+  for (const [v, name] of rows) if (v && !list.has(v)) list.set(v, name || v);
+  return [...list].map(([v, name]) => ({ value: v, label: name }));
+}
+
+/** Adresse après un choix : les listes qui en dépendent repartent de leur valeur par défaut. */
+export function choose(page, params, input, value) {
+  const next = new URLSearchParams(params);
+  const cleared = new Set();
+  const clear = (name) => {
+    if (cleared.has(name)) return;
+    cleared.add(name);
+    next.delete(name);
+    for (const i of page.inputs) if (i.uses.includes(name)) clear(i.name);
+  };
+  clear(input.name);
+  if (value && value !== input.default) next.set(input.name, value);
+  return String(next);
 }
 
 /** Adresse d'une Suite, avec les paramètres d'un lien de tableau classique : `suite?page=host&name=…`. */

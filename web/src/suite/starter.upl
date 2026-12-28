@@ -5,11 +5,14 @@ title="TITLE" range=-24h
 --- text
 Every host that sent events. **Choose one** to see its detail.
 
+--- input name=type title="Sourcetype" default="*"
+index=* | stats count by sourcetype
+
 --- table title="Hosts" link="host?name=$row.host$"
-index=* | stats count as events dc(sourcetype) as sourcetypes by host | sort - events
+index=* sourcetype=$type$ | stats count as events dc(sourcetype) as sourcetypes by host | sort - events
 
 --- chart type=area title="Events by sourcetype"
-index=* | timechart count by sourcetype
+index=* sourcetype=$type$ | timechart count by sourcetype
 
 === host title="Host $name$"
 
