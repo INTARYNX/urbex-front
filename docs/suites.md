@@ -1,6 +1,6 @@
 # Suites : des pages écrites en recherches
 
-État : **essai**. Ce document décrit l'idée, ses règles et ce qui reste à décider.
+Ce document décrit l'idée, ses règles et ce qui reste à décider.
 
 ## Pourquoi
 
@@ -17,26 +17,22 @@ recherches et sa propre mise en forme.
 Il est inspiré de [SQLPage](https://sql-page.com), qui construit des sites avec des
 fichiers SQL :
 
-- un fichier de texte est une page (`web/src/suite/pages/<nom>.upl`) ;
+- une Suite est un texte, fait de pages ; la première s'ouvre d'abord ;
 - une page est une suite de blocs : un composant, puis la recherche qui l'alimente ;
 - les paramètres d'une page sont dans son adresse.
 
-Une liste d'hôtes, `hosts.upl` :
-
 ```
-title="Hosts" range=-7d
+title="Web" range=-7d
+
+=== hosts title="Hosts"
 
 --- text
 Events of the `demo` index. Choose a host to see its **detail**.
 
 --- table title="Hosts" link="host?name=$row.host$"
 index=demo | stats count by host
-```
 
-Le détail d'un hôte, `host.upl`, ouvert à l'adresse `#p=host&name=web-01` :
-
-```
-title="Host $name$" range=-7d
+=== host title="Host $name$"
 
 --- chart type=line title="Errors on $name$"
 index=demo host=$name$ status>=500 | timechart count
@@ -45,36 +41,46 @@ index=demo host=$name$ status>=500 | timechart count
 index=demo host=$name$ | top uri
 ```
 
+Un clic sur `web-01` ouvre la page `host`, à l'adresse
+`#p=search/web&page=host&name=web-01`.
+
 | Ligne | Attributs |
 |---|---|
-| en-tête de la page | `title`, `range` (période jusqu'à maintenant, `-24h` par défaut) |
+| en-tête de la Suite | `title`, `range` (période jusqu'à maintenant, `-24h` par défaut) |
+| `=== nom` | `title`, `range` si elle diffère de celle de la Suite |
 | `--- table` | `title`, `link` : la ligne entière est un lien |
 | `--- chart` | `title`, `type` : `line` (par défaut), `area`, `column`, `bar`, `pie` |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
 
 `$nom$` est un paramètre de l'adresse, `$row.champ$` une valeur de la ligne, dans `link`
-seulement, et `$$` un dollar. Les noms `p`, `d`, `q`, `r` et `alerts` sont pris par
-l'application. Une page fautive affiche l'erreur et sa ligne.
+seulement, et `$$` un dollar. Les noms `p`, `page`, `earliest`, `latest`, `d`, `q`, `r` et
+`alerts` sont pris par l'application. Un lien vise une page de la même Suite ou une adresse
+`http(s)`. Une Suite fautive affiche l'erreur et sa ligne, et ne peut pas s'enregistrer.
+
+## Période
+
+Chaque page a un sélecteur de période. Le choix va dans l'adresse (`earliest`, `latest`) et
+**suit les liens d'une page à l'autre**. Un lien peut fixer la sienne :
+`link="host?name=$row.host$&earliest=-1h"`. Les périodes en temps réel (`rt…`) sont refusées.
 
 L'état étant dans l'adresse, le bouton retour, le rechargement et le partage d'un lien
 fonctionnent sans rien ajouter.
 
 ## Depuis un tableau classique
 
-Un tableau classique ouvre une page comme il ouvrirait une autre vue, par un drilldown
+Un tableau classique ouvre une Suite comme il ouvrirait une autre vue, par un drilldown
 ordinaire ; son XML reste valide dans Splunk :
 
 ```xml
 <drilldown>
-  <link>/app/search/host?name=$click.value|u$</link>
+  <link>/app/search/web?page=host&amp;name=$click.value|u$&amp;earliest=$earliest$&amp;latest=$latest$</link>
 </drilldown>
 ```
 
-- La page s'ouvre si aucune vue ne porte ce nom ; une vue du même nom passe avant. Ses
-  paramètres sont ceux du lien, sans `form.`.
+- `earliest` et `latest` transmettent la période, comme entre deux tableaux de Splunk : sans
+  eux, la page prend la sienne. `$earliest$` et `$latest$` sont les bornes de ce qui est
+  cliqué, donc celles d'un seul point sur un graphique dans le temps.
 - Le retour du navigateur ramène au tableau, avec ses saisies ; de même entre deux tableaux.
-- Splunk Web répond que la vue n'existe pas, tant que les pages ne sont pas enregistrées
-  dans des vues.
 
 ## Règles
 
@@ -120,37 +126,22 @@ comptes, et un suivi permanent de leurs versions.
 
 Cet avis repose sur la documentation de SQLPage, pas sur une lecture de son code.
 
-## L'essai
+## Où sont les Suites
 
-Trois composants (`table`, `chart`, `text`), des liens avec paramètres, et des pages
-d'exemple livrées avec le front : une liste, puis ses détails.
+Une Suite est enregistrée dans **une vue classique valide**, dont un panneau HTML porte le
+texte dans un `CDATA`. Elle a donc les droits et la sauvegarde d'une vue, et Splunk n'a rien à
+installer. Splunk Web montre ce texte et dit où l'ouvrir.
 
-Il est concluant si, pour un même besoin, une page est nettement plus simple à écrire et à
-relire que le tableau classique équivalent. Sinon il se retire sans toucher au reste.
-
-## Où ranger les pages
-
-Elles sont livrées avec le front, donc communes à tous et non modifiables. Pour les
-enregistrer, la réponse proposée est **une vue XML qui contient la page** : un petit tableau
-classique valide, dont un panneau HTML porte le texte de la page.
-
-| | Splunk | urbex |
-|---|---|---|
-| **Vue XML** (`data/ui/views`) | droits et partage par page (`/acl`) ; rien à installer | lecture et écriture faites ; `/acl` manque, donc page privée, ou commune par un administrateur (`nobody`) |
-| Fichier de configuration (`configs/conf-suites`) | droits par page ; textes de plusieurs lignes à échapper | route absente |
-| KV Store | droits par collection, pas par page ; collection à créer d'abord | absent (tables CSV seulement) |
-
-- Le front sait déjà lire, créer et modifier des vues ; elles se sauvegardent avec leur application.
-- Dans Splunk Web, la vue s'ouvre et peut dire où lire la page. Le texte va dans un `CDATA`,
-  pas dans un commentaire XML, où `--` est interdit.
-- À faire : la route `/acl` dans urbex, écarter ces vues de la liste des tableaux, et
-  vérifier sur Splunk qu'une telle vue est enregistrée telle quelle. Une page reçue
-  d'autrui se traite comme un tableau importé.
+- « Nouveau » crée une Suite privée de trois pages reliées, dans l'application `search`.
+- Le front reconnaît ces vues à leur contenu et les écarte de la liste des tableaux.
+- Essayé sur urbex. Sur Splunk, seule la recherche des vues par leur contenu a été vérifiée :
+  l'enregistrement d'une Suite et son affichage dans Splunk Web restent à essayer.
+- Partager une Suite se fait encore dans Splunk Web ; urbex n'a pas la route `/acl`.
 
 ## À décider ensuite
 
 - **Formulaires** : filtrer se fait par l'adresse. Écrire des données (`outputlookup`,
   `collect`) demande une confirmation et une protection contre les liens piégés.
-- **Période** : elle est fixée par page et ne suit pas les liens.
+- **Partage** : la route `/acl` dans urbex, et un bouton dans le front.
 - **Composants** : carte, valeur unique, liste, onglets, page incluse dans une autre.
 - **Éditeur** : texte seul, ou aperçu à côté du texte.

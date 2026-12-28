@@ -4,11 +4,10 @@
   import Classic from './simplexml/Classic.svelte';
   import { blank, slug } from './simplexml/edit.js';
   import { parse } from './simplexml/parse.js';
-  import { pageHash } from './suite/page.js';
-  import { hasPage } from './suite/pages.js';
+  import { suiteHash } from './suite/page.js';
 
   // `current` : « application/nom » du tableau ouvert.
-  let { current = $bindable(''), params = $bindable(new URLSearchParams()), onexpired, onsearch, onpage } = $props();
+  let { current = $bindable(''), params = $bindable(new URLSearchParams()), onexpired, onsearch, onsuite } = $props();
 
   let views = $state.raw([]);
   let loaded = $state(false);
@@ -77,13 +76,6 @@
     window.open(`${location.pathname}#${hash}`, '_blank');
   }
 
-  /** Le lien d'un tableau nomme une page comme il nommerait une vue ; une vue du même nom passe avant. */
-  function absent() {
-    if (!hasPage(opened.name)) return false;
-    onpage(pageHash(opened.name, params));
-    return true;
-  }
-
   function createNew() {
     const title = prompt(tr('Dashboard name'))?.trim();
     if (!title) return;
@@ -99,7 +91,7 @@
 
 {#if opened}
   {#key `${current} ${visit}`}
-    <Classic {...opened} {params} {start} {onexpired} {onsearch} onparams={(p) => (params = p)} onnavigate={navigate} onabsent={absent} onback={() => { current = ''; params = new URLSearchParams(); guard(reload); }} />
+    <Classic {...opened} {params} {start} {onexpired} {onsearch} onparams={(p) => (params = p)} onnavigate={navigate} onsuite={() => onsuite(suiteHash(opened.app, opened.name, params))} onback={() => { current = ''; params = new URLSearchParams(); guard(reload); }} />
   {/key}
 {:else}
   <div class="toolbar">
@@ -130,6 +122,5 @@
     {:else}
       <p class="muted">{tr('No dashboards. Install an app in etc/apps, or import a Simple XML file.')}</p>
     {/each}
-    <p class="muted">{tr('Trial:')} <a href="#p=">{tr('Suites')}</a></p>
   {/if}
 {/if}

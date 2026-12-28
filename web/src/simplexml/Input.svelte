@@ -1,7 +1,7 @@
 <script>
   import { tr } from '../i18n.js';
   import { untrack } from 'svelte';
-  import { RANGES } from '../ranges.js';
+  import TimeRange from '../TimeRange.svelte';
   import { createSearch, useBoard } from './board.svelte.js';
   import { namedRange } from './format.js';
 
@@ -118,24 +118,13 @@
     commit(next);
   };
 
-  let custom = $state(false);
-  let preset = $derived(type === 'time' && !custom ? (RANGES.find(([v]) => value.latest === 'now' && v.replace('@h', '') === value.earliest.replace(/@[hms]$/, ''))?.[0] ?? 'custom') : 'custom');
   let shownChoices = $derived(typed ? choices.filter((c) => c.label.toLowerCase().includes(typed.toLowerCase())) : choices);
 </script>
 
 {#if board.shown(def)}
   <div class={['sx-input', type]}>
     {#if type === 'time'}
-      <label>{label || tr('Time range')}
-        <select value={preset} onchange={(e) => { const v = e.currentTarget.value; custom = v === 'custom'; if (!custom) commit({ earliest: v, latest: 'now' }); }}>
-          {#each RANGES as [v, l]}<option value={v}>{l}</option>{/each}
-          <option value="custom">{tr('Other…')}</option>
-        </select>
-      </label>
-      {#if preset === 'custom'}
-        <input aria-label={tr('Start')} title="-4h@h, @d, 1767225600…" value={value.earliest} onchange={(e) => commit({ ...value, earliest: e.currentTarget.value.trim() })} />
-        <input aria-label={tr('End')} title="now, @d…" value={value.latest} onchange={(e) => commit({ ...value, latest: e.currentTarget.value.trim() })} />
-      {/if}
+      <TimeRange {value} {label} onchange={commit} />
     {:else if type === 'text'}
       <label>{label}<input value={value ?? ''} onchange={(e) => commit(e.currentTarget.value)} /></label>
     {:else if type === 'dropdown'}

@@ -4,7 +4,7 @@
   import Search from './Search.svelte';
   import Dashboards from './Dashboards.svelte';
   import Alerts from './Alerts.svelte';
-  import Pages from './suite/Pages.svelte';
+  import Suites from './suite/Suites.svelte';
   import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
   import { untrack } from 'svelte';
 
@@ -20,18 +20,18 @@
   let password = $state('');
   let loginError = $state('');
 
-  let page = $state(initial.has('p') ? 'pages' : initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : 'search');
+  let page = $state(initial.has('p') ? 'suites' : initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : 'search');
   let dashboard = $state(initial.get('d') ?? '');
   let params = $state.raw(new URLSearchParams([...initial].filter(([k]) => k !== 'd')));
   let searchHash = $state(initial.has('q') ? location.hash.slice(1) : '');
   let request = $state.raw(null);
-  let pageHash = $state(initial.has('p') ? location.hash.slice(1) : 'p=');
+  let suiteAddress = $state(initial.has('p') ? location.hash.slice(1) : 'p=');
   // La recherche reste montée une fois visitée, pour garder ses résultats.
   let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('alerts'));
 
   // Retours du navigateur : chacun rouvre le tableau de son adresse.
   let trip = $state(0);
-  let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', pages: pageHash }[page]);
+  let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', suites: suiteAddress }[page]);
   $effect(() => history.replaceState(null, '', shownHash ? `#${shownHash}` : location.pathname));
 
   $effect(() => {
@@ -76,8 +76,8 @@
       return void history.pushState(null, '', `#${shownHash}`);
     }
     if (next.has('p')) {
-      pageHash = hash;
-      show('pages');
+      suiteAddress = hash;
+      show('suites');
     } else if (next.has('d')) {
       dashboard = next.get('d');
       next.delete('d');
@@ -124,6 +124,7 @@
     <nav class="tabs">
       <button aria-current={page === 'search' ? 'page' : undefined} onclick={() => show('search')}>{tr('Search')}</button>
       <button aria-current={page === 'dashboards' ? 'page' : undefined} onclick={() => show('dashboards')}>{tr('Dashboards')}</button>
+      <button aria-current={page === 'suites' ? 'page' : undefined} onclick={() => show('suites')}>{tr('Suites')}</button>
       <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>{tr('Alerts')}{#if unseen.count} <span class="badge" aria-label={trn(unseen.count, '{n} new trigger', '{n} new triggers')}>{unseen.count}</span>{/if}</button>
     </nav>
     <div class="account">{@render languages()}<button onclick={() => expired()}>{tr('Sign out')}</button></div>
@@ -136,12 +137,12 @@
     {/if}
     {#if page === 'dashboards'}
       {#key trip}
-        <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} onpage={(hash) => { pageHash = hash; show('pages'); }} />
+        <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} onsuite={(hash) => { suiteAddress = hash; show('suites'); }} />
       {/key}
     {/if}
-    {#if page === 'pages'}
+    {#if page === 'suites'}
       <!-- Une entrée d'historique de plus : le retour revient à la page. -->
-      <Pages hash={pageHash} onexpired={expired} onsearch={(r) => { history.pushState(null, ''); openSearch(r); }} />
+      <Suites hash={suiteAddress} onexpired={expired} onsearch={(r) => { history.pushState(null, ''); openSearch(r); }} />
     {/if}
     {#if page === 'alerts'}
       <Alerts onexpired={expired} onsearch={openSearch} />
