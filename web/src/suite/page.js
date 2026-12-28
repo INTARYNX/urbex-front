@@ -218,7 +218,7 @@ function checkLink(target, line) {
 const checkRange = (range, line) => MODIFIER.test(range) || fail(line, tr('“{value}” is not a period. Use -7d or @d, for example.', { value: range }));
 
 // Écriture de Splunk ; une recherche en temps réel (« rt ») ne finirait pas.
-const MODIFIER = /^(?!rt)[-+@\w.]{1,40}$/;
+export const MODIFIER = /^(?!rt)[-+@\w.]{1,40}$/;
 
 /** Période d'une page : celle de l'adresse, sinon la sienne. */
 export function period(page, get) {

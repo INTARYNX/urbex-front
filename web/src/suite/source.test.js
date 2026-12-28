@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parse } from './page.js';
-import { columns, paint, sections, suggest } from './source.js';
+import { columns, paint, sampleOf, sections, seenIn, suggest } from './source.js';
 
 const STARTER = readFileSync(new URL('./starter.upl', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const kinds = (text) => paint(text).filter(([k]) => k);
@@ -71,6 +71,45 @@ test('une recherche propose commandes, champs, valeurs et paramètres', () => {
   assert.deepEqual(labels(body('index=web us¦')), ['user']);
   assert.deepEqual(labels('=== p\n--- text\nst¦'), null);
   assert.deepEqual(labels('=== p\n--- text\n$¦\n--- table\nx=$ab$'), ['$ab$']);
+});
+
+test('la recherche d’essai garde ce qui filtre sûrement', () => {
+  const at = (text, head = '=== p range=-7d\n--- table\n') => {
+    const source = `title=x range=-1h\n${head}${text}`;
+    const found = sampleOf(source.replace('¦', ''), source.indexOf('¦'));
+    return found && [found.earliest, found.search.replace(/^search (.*) \| head 500 \| fieldsummary maxvals=10$/, '$1')];
+  };
+  for (const [text, base] of [
+    ['index=web us¦', 'index=web'], ['index=web st¦ user=a', 'index=web * user=a'], ['index=web NOT us¦', 'index=web'], ['index=web OR us¦', 'index=web OR *'],
+    ['index=web host=$h$ NOT user = $u$ x IN (a, $l$) | stats count by ¦', 'index=web'],
+    ['index=web [search index=b [x] | fields u] ```note | x``` "a | b" | where ¦', 'index=web * "a | b"'],
+    ['(index=web OR index=$i$) cost="$$5"\n| stats ¦', '(index=web OR *) cost="$5"'],
+  ]) assert.deepEqual(at(text), ['-7d', base], text);
+  // Rien à regarder, ou rien de sûr.
+  for (const text of ['¦', 'us¦', 'host=$h$ | stats ¦', '| tstats count by ¦', 'index=web "a b¦', '* OR * | x ¦']) assert.equal(at(text), null, text);
+  assert.equal(at('index=web ¦', '=== p\n--- text\n'), null);
+  assert.deepEqual(at('index=a | stats ¦', '=== p range=$x$\n--- input name=i\n'), ['-24h', 'index=a']);
+  assert.deepEqual(at('=¦"" \nindex=a', '=== p\n--- table link'), ['-1h', 'index=a']);
+});
+
+test('les champs vus dans les données se proposent avec leurs valeurs', () => {
+  const seen = seenIn([
+    { field: 'date_hour', count: '9', values: '[]' }, { field: 'uri', count: '3', values: '[{"value":"/a","count":2}]' }, { field: 'uid', count: '0', values: '[]' },
+    { field: 'user_id', count: '8', values: `[{"value":"${'x'.repeat(99)}","count":1},{"value":7,"count":1}]` }, { field: 'bad name', count: '9', values: '' }, { field: 'ua', count: '1', values: '' },
+  ]);
+  assert.deepEqual(Object.keys(seen), ['user_id', 'uri', 'ua']);
+  const p = '=== p\n--- table\nindex=web ';
+  const ask = (text) => suggest(text, text.length, {}, [], false, seen);
+  const names = (text) => ask(text)?.items.map((i) => i.label);
+  assert.deepEqual(names(`${p}u`), ['user_id', 'uri', 'ua']);
+  assert.deepEqual(ask(`${p}uri=`).items, [{ label: '/a', insert: 'uri="/a" ' }]);
+  assert.deepEqual(names(`${p}user_id=`), [7]);
+  assert.deepEqual(names(`${p}| stats count by us`), ['user_id']);
+  // Une fois transformés, les événements n'ont plus leurs champs.
+  assert.equal(names(`${p}| stats count by host | sort us`), undefined);
+  const link = (query) => { const s = `=== p\n--- table link="host?n=$row.\n${query}`; return suggest(s, s.indexOf('row.') + 4, {}, pages, false, seen)?.items.map((i) => i.label); };
+  assert.deepEqual(link('index=web'), ['$row.user_id$', '$row.uri$', '$row.ua$']);
+  assert.deepEqual(link('index=web | stats count by host'), ['$row.host$', '$row.count$']);
 });
 
 test('demandées au clavier, les propositions viennent sans mot commencé', () => {

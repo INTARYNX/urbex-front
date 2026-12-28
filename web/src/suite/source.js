@@ -1,7 +1,8 @@
 // Le texte d'une Suite pendant qu'on l'écrit : ses couleurs, et ce qui peut suivre le curseur.
 // Il est souvent incomplet ou faux : rien ici n'échoue, contrairement à la lecture de page.js.
 import { complete } from '../complete.js';
-import { ATTRIBUTES, CHARTS, EVERY, WIDTHS } from './page.js';
+import { splitPipe } from '../requete.js';
+import { ATTRIBUTES, CHARTS, EVERY, MODIFIER, WIDTHS } from './page.js';
 
 const COMPONENTS = Object.keys(ATTRIBUTES).filter((c) => c !== 'suite' && c !== 'page');
 
@@ -66,12 +67,59 @@ export function columns(query) {
   return unique([...lists, ...names, ...(/\b(count|top|rare)\b(?!\s*\(?\w*\)?\s+as\b)/i.test(query) ? ['count'] : [])]).filter((n) => /^[a-z_][\w.]*$/i.test(n) && !/^(as|by|over|limit|count\(.*)$/i.test(n));
 }
 
+// Après ces commandes, les champs des événements n'existent plus.
+const TRANSFORMS = /\|\s*(stats|chart|timechart|geostats|top|rare|table|xyseries|transpose)\b/i;
+const searches = (kind) => !['suite', 'page', 'text', 'tab'].includes(kind);
+
+/**
+ * Recherche qui dit quels champs ont les événements visés au curseur, et sa période ; null s'il n'y a
+ * rien à regarder. Le mot en cours d'écriture, les paramètres et les sous-recherches n'y filtrent pas.
+ */
+export function sampleOf(source, cursor) {
+  const all = sections(source);
+  const index = all.findLastIndex((s) => s.from <= cursor);
+  const here = all[index];
+  if (!searches(here.kind)) return null;
+  let body = source.slice(here.body, here.to);
+  if (cursor >= here.body) {
+    const at = cursor - here.body;
+    const start = at - body.slice(0, at).match(/(\bNOT\s+)?[^\s|()[\]]*$/i)[0].length;
+    const end = at + body.slice(at).match(/^[^\s|()[\]]*/)[0].length;
+    if (end > start) body = `${body.slice(0, start)}*${body.slice(end)}`;
+  }
+  let base = body.replace(/```[\s\S]*?(```|$)/g, ' ');
+  for (let before; before !== base;) { before = base; base = base.replace(/\[[^[\]]*\]/g, '*'); }
+  base = splitPipe(base)[0]
+    .replace(/(\bNOT\s+)?[\w.]+\s+IN\s*\([^()]*\$\w+\$[^()]*\)/gi, '*')
+    .replace(/(\bNOT\s+)?([\w.]+\s*(!=|[<>]=?|=)\s*)?\$\w+\$/gi, '*')
+    .replace(/\$\$/g, () => '$').replace(/\s+/g, ' ')
+    // Une étoile finale ne change rien, mais ferait une autre recherche.
+    .replace(/(?<!\b(OR|AND|NOT))( \*)+ ?$/i, '').trimEnd();
+  if (!base.replace(/\b(AND|OR|NOT)\b|[\s*()]/g, '') || base.split('"').length % 2 === 0) return null;
+  const page = all.findLast((s, i) => i <= index && s.kind === 'page');
+  const range = [page, all[0]].map((s) => s && source.slice(s.from, s.kind === 'page' ? s.body : s.to).match(/\brange="?([^\s"]+)/)?.[1]).find(Boolean);
+  return { search: `search ${base} | head 500 | fieldsummary maxvals=10`, earliest: MODIFIER.test(range ?? '') ? range : '-24h' };
+}
+
+// Champs que Splunk ajoute à tout événement.
+const OWN = /^(_.*|date_.*|punct|linecount|timestartpos|timeendpos|splunk_server(_group)?|eventtype|tag(::.*)?)$/;
+
+/** Champs vus par cette recherche, les plus fréquents d'abord, avec leurs valeurs courantes. */
+export function seenIn(rows) {
+  const kept = rows.filter((r) => /^[a-z][\w.]*$/i.test(r.field) && !OWN.test(r.field) && Number(r.count) > 0).sort((a, b) => b.count - a.count);
+  return Object.fromEntries(kept.map((r) => {
+    let modes = [];
+    try { modes = JSON.parse(r.values).filter((v) => String(v.value).length <= 80); } catch { /* sans valeurs */ }
+    return [r.field, { modes }];
+  }));
+}
+
 const RANGES = ['-15m', '-1h', '-24h', '-7d', '-30d', '@d'];
 // Écriture d'un attribut : sans guillemets quand sa valeur se choisit dans une liste.
 const BARE = { type: 'type=', range: 'range=', name: 'name=', multiple: 'multiple=yes ', width: 'width=' };
 
-/** Propositions au curseur : { start, items: [{ label, insert, back }] }, `back` : recul du curseur après l'ajout. `pages` : celles de la dernière version juste ; `asked` : demandé au clavier. */
-export function suggest(source, cursor, known = {}, pages = [], asked = false) {
+/** Propositions au curseur : { start, items: [{ label, insert, back }] }, `back` : recul du curseur après l'ajout. `pages` : celles de la dernière version juste ; `asked` : demandé au clavier ; `seen` : les champs des données. */
+export function suggest(source, cursor, known = {}, pages = [], asked = false, seen = {}) {
   const all = sections(source);
   const index = all.findLastIndex((s) => s.from <= cursor);
   const here = all[index];
@@ -96,6 +144,11 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false) {
   // Un « $ » sans son pareil sur la ligne ouvre un paramètre.
   const opened = line.split('$').length % 2 === 0 && line.match(/\$[\w.]*$/)?.[0];
 
+  const rowFields = () => {
+    const query = source.slice(here.body, here.to);
+    return unique([...columns(query), ...(TRANSFORMS.test(query) ? [] : Object.keys(seen))]);
+  };
+
   if (here.kind === 'suite' || cursor < here.body) {
     const quoted = line.split('"').length % 2 === 0;
     const [, name, value] = line.match(quoted ? /(\w+)="([^"]*)$/ : /(\w+)=([^\s"]*)$/) ?? [];
@@ -106,7 +159,7 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false) {
       const pair = query.slice(query.lastIndexOf('&') + 1);
       if (!pair.includes('=')) return offer(pair, (pages.find((p) => p.name === target) ? names(pages.find((p) => p.name === target)) : []).map((n) => ({ label: n, insert: `${n}=` })));
       const typed = pair.slice(pair.indexOf('=') + 1);
-      return typed === '' || opened ? offer(typed, [...(here.kind === 'text' ? [] : columns(source.slice(here.body, here.to)).map((c) => `$row.${c}$`)), ...parameters]) : null;
+      return typed === '' || opened ? offer(typed, [...(here.kind === 'text' ? [] : rowFields().map((c) => `$row.${c}$`)), ...parameters]) : null;
     }
     if (name) {
       if (opened) return offer(opened, parameters);
@@ -120,9 +173,13 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false) {
   }
 
   if (opened) return offer(opened, parameters);
-  if (here.kind === 'text' || here.kind === 'page' || here.kind === 'tab') return null;
-  const bodies = all.filter((s) => !['suite', 'page', 'text', 'tab'].includes(s.kind)).map((s) => source.slice(s.body, s.to));
+  if (!searches(here.kind)) return null;
+  const bodies = all.filter((s) => searches(s.kind)).map((s) => source.slice(s.body, s.to));
   const fields = unique(bodies.flatMap((b) => [...columns(b), ...[...b.matchAll(/\b([a-z_][\w.]*)\s*!?=/gi)].map((m) => m[1])]));
-  const found = complete(source.slice(here.body, here.to), cursor - here.body, known, Object.fromEntries(fields.map((f) => [f, {}])), asked);
+  const before = source.slice(here.body, cursor);
+  // Rien n'est encore transformé par la commande en cours d'écriture.
+  const raw = !TRANSFORMS.test(before.slice(0, before.lastIndexOf('|') + 1));
+  const summary = { ...Object.fromEntries(fields.map((f) => [f, {}])), ...(raw && seen) };
+  const found = complete(source.slice(here.body, here.to), cursor - here.body, known, summary, asked);
   return found && { ...found, start: found.start + here.body };
 }

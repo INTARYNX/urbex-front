@@ -28,8 +28,10 @@ export function complete(text, cursor, known, summary = {}, asked = false) {
     items = COMMANDS.map((c) => ({ label: c, insert: `${c} ` }));
   } else {
     if (!word && !asked) return null;
-    const fields = [...new Set([...BASE_FIELDS, ...Object.keys(summary).filter((f) => !f.startsWith('date_'))])];
     const [, pipes] = splitPipe(before);
+    const seen = Object.keys(summary).filter((f) => !f.startsWith('date_'));
+    // Dans une commande, les champs vus passent avant les champs généraux.
+    const fields = [...new Set(pipes ? [...seen, ...BASE_FIELDS] : [...BASE_FIELDS, ...seen])];
     items = fields.map((f) => ({ label: f, insert: pipes ? f : `${f}=` }));
     if (/\b(stats|timechart|chart)\b[^|]*$/.test(head)) items.push(...FUNCTIONS.map((f) => ({ label: f, insert: f })));
   }
