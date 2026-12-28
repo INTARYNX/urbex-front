@@ -92,6 +92,14 @@
     show('dashboards');
   }
 
+  // Le tableau demandé était une Suite : l'onglet des tableaux revient à sa liste.
+  function openSuite(hash) {
+    suiteAddress = hash;
+    dashboard = '';
+    params = new URLSearchParams();
+    show('suites');
+  }
+
   function openSearch(next) {
     request = next;
     show('search');
@@ -137,7 +145,7 @@
     {/if}
     {#if page === 'dashboards'}
       {#key trip}
-        <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} onsuite={(hash) => { suiteAddress = hash; show('suites'); }} />
+        <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} onsuite={openSuite} />
       {/key}
     {/if}
     {#if page === 'suites'}
