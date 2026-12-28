@@ -23,6 +23,9 @@ export function setZone(tz) {
 /** Valeur choisie, même si ce navigateur ne la connaît pas. */
 export const chosenZone = () => globalThis.sessionStorage?.getItem(KEY) ?? '';
 
+/** Fuseaux à proposer ; `current` y est toujours, même inconnu de ce navigateur. */
+export const zoneNames = (current) => [...new Set(['UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? []), current])].filter(Boolean).sort();
+
 /** Écart à l'heure universelle à cet instant, en millisecondes. */
 export function offset(ms) {
   if (!timeZone) return -new Date(ms).getTimezoneOffset() * 60000;
