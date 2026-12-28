@@ -442,6 +442,12 @@ i:is(.icon-x, .icon-error, .icon-x-circle):empty::before { content: '✕'; }
 .admin-buckets .admin-facts { margin-top: 12px; }
 .admin-buckets > :is(.admin-facts, .scroll) { margin-bottom: 12px; }
 .admin-buckets summary { cursor: pointer; }
+.admin-app { display: grid; gap: 12px; margin-bottom: 14px; }
+.admin-app > * { margin: 0; }
+.admin-warnings { padding-left: 20px; display: grid; gap: 4px; }
+.admin-warnings:empty { display: none; }
+.admin-drop { border: 1px dashed var(--axis); border-radius: 8px; padding: 18px; margin-bottom: 14px; text-align: center; color: var(--ink-soft); }
+.admin-drop.over { border-color: var(--accent); color: var(--ink); }
 .admin-list { max-height: none; }
 .admin-list tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
 .admin-list .link { font-size: inherit; font-weight: 600; }

@@ -77,11 +77,12 @@ Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selo
 
 ## Administration
 
-L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des comptes ou des rôles, sur urbex comme sur Splunk :
+L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des applications, des comptes ou des rôles, sur urbex comme sur Splunk :
 
 - **Serveur** : version, démarrage, taille des index, place sur les disques.
 - **Index** : événements, taille, dates ; créer, supprimer, régler la durée et la taille gardées, le dossier d'archive ; « Buckets » montre les fichiers de l'index par état (hot, warm, cold) et ferme ceux en écriture.
 - **Entrées** : fichiers surveillés, ports TCP et UDP, jetons HTTP et port de la collecte ; créer, régler, couper, supprimer.
+- **Applications** : version, état ; activer, désactiver, supprimer. Avec urbex, déposer une archive montre ce qu'elle contient avant de l'installer ; avec Splunk, l'installation passe par Splunk Web.
 - **Comptes** : créer, modifier, supprimer ; rôles, mot de passe, fuseau.
 - **Rôles** : héritage, index lisibles, filtre d'événements, capacités.
 
@@ -112,6 +113,8 @@ Splunk sert ces fichiers sur son port web, pas sur celui de l'API : `SPLUNK_WEB_
 ### Extensions
 
 Un affichage à soi est un seul fichier HTML posé dans une application. Il reçoit les résultats d'une recherche, dans un cadre isolé : ni session, ni réseau, ni accord à demander. `<viz type="app.nom">` le montre dans un tableau, `--- extension name=app.nom` dans une Suite. Le guide, lisible par une IA : [docs/extensions.md](docs/extensions.md) ; une application à copier : [examples/urbex_examples](examples/urbex_examples).
+
+Créer une application, l'empaqueter et l'installer, pas à pas : [docs/apps.md](docs/apps.md).
 
 ### JavaScript des tableaux
 

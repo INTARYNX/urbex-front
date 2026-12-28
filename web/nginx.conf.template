@@ -7,6 +7,8 @@ server {
 
     # API REST de Splunk (certificat auto-signé sur le réseau interne).
     location ~ ^/services(NS)?/ {
+        # L'archive d'une application passe par ici.
+        client_max_body_size 128m;
         set $splunk ${SPLUNK_URL};
         proxy_pass $splunk;
         proxy_ssl_verify off;

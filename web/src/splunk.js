@@ -13,14 +13,16 @@ export const logout = () => {
   sessionStorage.removeItem(KEY);
 };
 
-export async function call(path, { method = 'GET', params = {}, signal } = {}) {
+/** `file` : un fichier, envoyé tel quel comme corps de l'appel. */
+export async function call(path, { method = 'GET', params = {}, signal, file } = {}) {
   const data = new URLSearchParams({ output_mode: 'json' });
   for (const [k, v] of Object.entries(params)) for (const one of [v].flat()) data.append(k, one);
-  const inUrl = method === 'GET' || method === 'DELETE';
+  const inUrl = method === 'GET' || method === 'DELETE' || !!file;
   const headers = {};
   const key = sessionStorage.getItem(KEY);
+  if (file) headers['Content-Type'] = 'application/octet-stream';
   if (key) headers.Authorization = `Splunk ${key}`;
-  const res = await fetch(inUrl ? `${path}?${data}` : path, { method, headers, body: inUrl ? undefined : data, signal });
+  const res = await fetch(inUrl ? `${path}?${data}` : path, { method, headers, body: file ?? (inUrl ? undefined : data), signal });
   const text = await res.text();
   let json = {};
   try { json = text ? JSON.parse(text) : {}; } catch { /* réponse non JSON */ }

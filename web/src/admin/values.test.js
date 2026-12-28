@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bucketsByState, changed, inputDraft, inputSearch, limits, patterns, tighter } from './values.js';
+import { appContents, bucketsByState, changed, inputDraft, inputSearch, limits, patterns, tighter } from './values.js';
 
 const old = { frozenTimePeriodInSecs: 188697600, maxTotalDataSizeMB: 500000 };
 
@@ -37,4 +37,8 @@ test('une entrée se lit et se retrouve dans une recherche', () => {
   assert.equal(inputSearch('http', { name: 'http://appli', index: 'web' }), 'index=web source="http:appli"');
   assert.equal(inputSearch('monitor', { name: '/var/log/' }), 'index=main (source="/var/log/" OR source="/var/log/*")');
   assert.equal(inputSearch('monitor', { name: 'C:\\logs\\*.log' }), 'index=main (source="C:\\\\logs\\\\*.log" OR source="C:\\\\logs\\\\*.log\\\\*")');
+});
+
+test('le contenu d’une application tait ce qui manque et coupe ce qui est long', () => {
+  assert.deepEqual(appContents({ views: ['a', 'b', 'c'], inputs: [], roles: ['x'], files: 3 }, 2), [['views', ['a', 'b', '… (3)']], ['roles', ['x']]]);
 });
