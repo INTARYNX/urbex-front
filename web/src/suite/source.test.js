@@ -54,6 +54,13 @@ test('l’en-tête propose ses composants, ses attributs et leurs valeurs', () =
   assert.deepEqual([labels('ti¦'), labels('=== p ra¦'), labels('=== p¦'), labels(`${p}--- nul ¦`), labels(`${p}--- chart title="ti¦"`)], [['title'], ['range'], null, null, null]);
 });
 
+test('un bloc qui écrit propose ses champs et outputlookup', () => {
+  const p = '=== p\n--- write fields="note,owner"\n| makeresults ';
+  assert.deepEqual(labels(`${p}| eval a=$¦`), ['$note$', '$owner$']);
+  assert.deepEqual(labels(`${p}| outp¦`), ['outputlookup']);
+  assert.deepEqual(labels('=== p\n--- table\n| makeresults | outp¦'), null);
+});
+
 test('un lien propose les pages, leurs paramètres et les colonnes', () => {
   const link = (value) => `=== p\n--- input name=q\n--- table link="${value}¦"\nindex=web | stats count as n dc(x) as "y" by host, status | sort - n`;
   assert.deepEqual(labels(link('ho')), ['hosts', 'host']);

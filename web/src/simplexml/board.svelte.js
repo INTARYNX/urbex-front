@@ -2,6 +2,7 @@
 import { locale, tr } from '../i18n.js';
 import { getContext, setContext, untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { RISKY } from '../requete.js';
 import * as splunk from '../splunk.js';
 import { evaluate, matches } from './evaluate.js';
 import { names, substitute } from './tokens.js';
@@ -9,8 +10,6 @@ import { names, substitute } from './tokens.js';
 const KEY = Symbol('board');
 export const useBoard = () => getContext(KEY);
 
-// Commandes qui écrivent ou agissent : un tableau reçu de l'extérieur ne les lance pas sans accord.
-export const RISKY = /\|\s*(delete|outputlookup|outputcsv|outputtext|collect|mcollect|meventcollect|tscollect|sendemail|sendalert|script|run|runshellscript|dump|dbxoutput|crawl|createrss)\b/i;
 const ROWS = 1000;
 
 // Splunk limite les recherches simultanées d'un compte.

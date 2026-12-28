@@ -316,6 +316,14 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 .up-asked { margin: 12px 0 0; }
 @media (max-width: 900px) { .up-split { grid-template-columns: minmax(0, 1fr); } .up-source { height: 45vh; } .up-preview { height: auto; } }
 .up-title:focus { outline: none; }
+.up-write { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.up-write label { display: grid; gap: 4px; flex: 1 1 200px; min-width: 0; }
+.up-write input { width: 100%; min-width: 0; }
+.up-confirm { width: min(640px, calc(100vw - 32px)); background: var(--surface); color: inherit; border: 1px solid var(--axis); border-radius: 10px; padding: 16px; }
+.up-confirm::backdrop { background: rgb(0 0 0 / 0.4); }
+.up-confirm h3 { margin: 0; overflow-wrap: anywhere; }
+.up-confirm pre { margin: 0 0 16px; padding: 10px; max-height: 40vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--page); border-radius: 6px; }
+.up-actions { display: flex; justify-content: end; gap: 8px; }
 .up-list { list-style: none; margin: 0; padding: 0; }
 .up-list li { position: relative; display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; padding: 10px 6px; border-top: 1px solid var(--grid); }
 .up-list li:first-child { border-top: 0; }
