@@ -362,12 +362,11 @@ export default {
   'Range colors': 'Couleurs des plages',
   'Events shown': 'Événements affichés',
 
-  // Pages UPL (essai)
+  // Suites (essai)
   'Trial:': 'Essai :',
   'trial': 'essai',
-  'Pages': 'Pages',
-  'Pages written as searches': 'Pages écrites en recherches',
-  'One text file per page: each search feeds a table or a chart, and a click opens another page.': 'Un fichier texte par page : chaque recherche alimente un tableau ou un graphique, et un clic ouvre une autre page.',
+  'Suites': 'Suites',
+  'A Suite is a set of linked pages, one text file each: a search feeds a table or a chart, and a click opens another page.': 'Une Suite est un ensemble de pages reliées, un fichier texte chacune : une recherche alimente un tableau ou un graphique, et un clic ouvre une autre page.',
   'needs: {names}': 'attend : {names}',
   'Page source': 'Source de la page',
   'No page named “{name}”.': 'Aucune page nommée « {name} ».',

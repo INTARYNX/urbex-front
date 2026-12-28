@@ -1,4 +1,4 @@
-# UPLPage : des pages écrites en recherches
+# Suites : des pages écrites en recherches
 
 État : **essai**. Ce document décrit l'idée, ses règles et ce qui reste à décider.
 
@@ -9,7 +9,7 @@ jetons, montrer ou cacher un panneau, ou ouvrir une autre vue. Dès qu'un clic d
 un vrai détail (une page par hôte, par utilisateur, par commande), il faut empiler jetons
 et panneaux cachés, et le tableau devient difficile à lire et à modifier.
 
-UPLPage prend le problème autrement : **un clic ouvre une autre page**, avec ses propres
+Une Suite, un ensemble de pages reliées, prend le problème autrement : **un clic ouvre une autre page**, avec ses propres
 recherches et sa propre mise en forme.
 
 ## Le modèle
@@ -17,7 +17,7 @@ recherches et sa propre mise en forme.
 Il est inspiré de [SQLPage](https://sql-page.com), qui construit des sites avec des
 fichiers SQL :
 
-- un fichier de texte est une page (`web/src/uplpage/pages/<nom>.upl`) ;
+- un fichier de texte est une page (`web/src/suite/pages/<nom>.upl`) ;
 - une page est une suite de blocs : un composant, puis la recherche qui l'alimente ;
 - les paramètres d'une page sont dans son adresse.
 
@@ -59,6 +59,23 @@ l'application. Une page fautive affiche l'erreur et sa ligne.
 L'état étant dans l'adresse, le bouton retour, le rechargement et le partage d'un lien
 fonctionnent sans rien ajouter.
 
+## Depuis un tableau classique
+
+Un tableau classique ouvre une page comme il ouvrirait une autre vue, par un drilldown
+ordinaire ; son XML reste valide dans Splunk :
+
+```xml
+<drilldown>
+  <link>/app/search/host?name=$click.value|u$</link>
+</drilldown>
+```
+
+- La page s'ouvre si aucune vue ne porte ce nom ; une vue du même nom passe avant. Ses
+  paramètres sont ceux du lien, sans `form.`.
+- Le retour du navigateur ramène au tableau, avec ses saisies ; de même entre deux tableaux.
+- Splunk Web répond que la vue n'existe pas, tant que les pages ne sont pas enregistrées
+  dans des vues.
+
 ## Règles
 
 1. **Le langage ne change pas.** Une page contient des recherches ordinaires, qui se
@@ -67,7 +84,7 @@ fonctionnent sans rien ajouter.
 2. **Splunk et urbex.** Les pages passent par l'API REST commune, dans le navigateur, avec
    le compte de l'utilisateur : ses droits s'appliquent, et Splunk n'a rien à installer.
 3. **À côté de Simple XML, pas à la place.** Les tableaux classiques restent le format
-   compatible avec Splunk. Une page UPLPage ne s'ouvre que dans ce front.
+   compatible avec Splunk. Une Suite ne s'ouvre que dans ce front.
 4. **Une valeur reste une valeur.** Voir ci-dessous.
 
 ## Sécurité
@@ -120,7 +137,7 @@ classique valide, dont un panneau HTML porte le texte de la page.
 | | Splunk | urbex |
 |---|---|---|
 | **Vue XML** (`data/ui/views`) | droits et partage par page (`/acl`) ; rien à installer | lecture et écriture faites ; `/acl` manque, donc page privée, ou commune par un administrateur (`nobody`) |
-| Fichier de configuration (`configs/conf-uplpages`) | droits par page ; textes de plusieurs lignes à échapper | route absente |
+| Fichier de configuration (`configs/conf-suites`) | droits par page ; textes de plusieurs lignes à échapper | route absente |
 | KV Store | droits par collection, pas par page ; collection à créer d'abord | absent (tables CSV seulement) |
 
 - Le front sait déjà lire, créer et modifier des vues ; elles se sauvegardent avec leur application.

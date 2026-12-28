@@ -4,7 +4,7 @@
   import Search from './Search.svelte';
   import Dashboards from './Dashboards.svelte';
   import Alerts from './Alerts.svelte';
-  import Pages from './uplpage/Pages.svelte';
+  import Pages from './suite/Pages.svelte';
   import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
   import { untrack } from 'svelte';
 
@@ -29,10 +29,10 @@
   // La recherche reste montée une fois visitée, pour garder ses résultats.
   let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('alerts'));
 
-  $effect(() => {
-    const hash = { search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', pages: pageHash }[page];
-    history.replaceState(null, '', hash ? `#${hash}` : location.pathname);
-  });
+  // Retours du navigateur : chacun rouvre le tableau de son adresse.
+  let trip = $state(0);
+  let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', pages: pageHash }[page]);
+  $effect(() => history.replaceState(null, '', shownHash ? `#${shownHash}` : location.pathname));
 
   $effect(() => {
     if (!logged) return;
@@ -67,14 +67,24 @@
     if (next === 'search') searched = true;
   }
 
-  // Les pages UPL se suivent par de vrais liens : retour, rechargement et copie d'adresse viennent du navigateur.
+  // Retour et avance du navigateur, et liens entre pages d'une Suite.
   function route() {
     const hash = location.hash.slice(1);
     const next = new URLSearchParams(hash);
+    // Un tableau en cours de modification retient la fermeture de l'onglet : le retour aussi.
+    if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true })) && !confirm(tr('Leave without saving your changes?'))) {
+      return void history.pushState(null, '', `#${shownHash}`);
+    }
     if (next.has('p')) {
       pageHash = hash;
       show('pages');
-    } else if (page === 'pages') show(next.has('d') ? 'dashboards' : next.has('alerts') ? 'alerts' : 'search');
+    } else if (next.has('d')) {
+      dashboard = next.get('d');
+      next.delete('d');
+      params = next;
+      trip++;
+      show('dashboards');
+    } else show(next.has('alerts') ? 'alerts' : 'search');
   }
 
   function openDashboard(name) {
@@ -125,7 +135,9 @@
       </div>
     {/if}
     {#if page === 'dashboards'}
-      <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} />
+      {#key trip}
+        <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} onpage={(hash) => { pageHash = hash; show('pages'); }} />
+      {/key}
     {/if}
     {#if page === 'pages'}
       <!-- Une entrée d'historique de plus : le retour revient à la page. -->

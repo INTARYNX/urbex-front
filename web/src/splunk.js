@@ -26,7 +26,7 @@ async function call(path, { method = 'GET', params = {}, signal } = {}) {
     logout();
     throw new Unauthorized(tr('Wrong credentials or expired session.'));
   }
-  if (!res.ok) throw new Error(json.messages?.map((m) => m.text).join(' ') || tr('Splunk returned error {status}', { status: res.status }));
+  if (!res.ok) throw Object.assign(new Error(json.messages?.map((m) => m.text).join(' ') || tr('Splunk returned error {status}', { status: res.status })), { status: res.status });
   return json;
 }
 
