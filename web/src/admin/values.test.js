@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changed, inputDraft, inputSearch, limits, patterns, tighter } from './values.js';
+import { bucketsByState, changed, inputDraft, inputSearch, limits, patterns, tighter } from './values.js';
 
 const old = { frozenTimePeriodInSecs: 188697600, maxTotalDataSizeMB: 500000 };
 
@@ -11,6 +11,15 @@ test('seules les limites changées partent', () => {
   assert.deepEqual(limits({ days: 0.5, gb: 0.0001 }), { frozenTimePeriodInSecs: 43200, maxTotalDataSizeMB: 1 });
   assert.ok(tighter({ maxTotalDataSizeMB: 10 }, old));
   assert.ok(!tighter({ frozenTimePeriodInSecs: 200000000 }, old));
+});
+
+test('les buckets se comptent par état', () => {
+  const row = (state, startEpoch, endEpoch, eventCount) => ({ id: `web~${startEpoch}`, state, startEpoch, endEpoch, eventCount, sizeOnDiskMB: '0.5', path: `/db/${startEpoch}`, splunk_server: 'a' });
+  const { list, states } = bucketsByState([row('cold', '10', '20', '5'), row('warm', '30', '40', '7'), row('hot', '60', '70', '1'), row('warm', '50', '55', '3')]);
+  assert.deepEqual(list.map((b) => b.start), [60, 50, 30, 10]);
+  assert.deepEqual(states.map((s) => s.state), ['hot', 'warm', 'cold']);
+  assert.deepEqual(states[1], { state: 'warm', count: 2, events: 10, mb: 1, start: 30, end: 55 });
+  assert.deepEqual(bucketsByState([]), { list: [], states: [] });
 });
 
 test('un formulaire n’envoie que ses différences', () => {
