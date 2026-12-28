@@ -60,7 +60,7 @@
   $effect(() => {
     if (!logged) return;
     abilities().catch(() => null).then((a) => {
-      can = a && (a.indexes || a.users || a.roles) ? a : null;
+      can = a && (a.indexes || a.inputs || a.users || a.roles) ? a : null;
       if (!can && page === 'admin') show('search');
     });
   });
