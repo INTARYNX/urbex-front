@@ -2,7 +2,7 @@
   import { tr, trn } from './i18n.js';
   import * as splunk from './splunk.js';
   import { fmt, fmtTime } from './format.js';
-  import { FREQUENCIES, WINDOWS, windowSeconds } from './frequencies.js';
+  import { FREQUENCIES, SILENCES, WINDOWS, windowSeconds } from './frequencies.js';
 
   let { onexpired, onsearch } = $props();
 
@@ -14,7 +14,8 @@
   const allow = async () => (permission = await Notification.requestPermission());
 
   const label = (list, value) => list.find(([v]) => v === value)?.[1] ?? value;
-  const disabled = (a) => [true, 1, '1'].includes(a.disabled);
+  const on = (v) => [true, 1, '1', 'true'].includes(v);
+  const disabled = (a) => on(a.disabled);
 
   async function guard(action) {
     try {
@@ -65,7 +66,7 @@
   <progress aria-label={tr('Loading')}></progress>
 {:else}
   <p class="muted">
-    {tr('Triggers are recorded here, no email is sent.')}
+    {tr('Triggers are recorded here.')}
     {#if permission === 'granted'}{tr('A notification appears as long as this site is open in a tab.')}
     {:else if permission === 'default'}<button onclick={allow}>{tr('Turn on notifications')}</button>
     {:else if permission === 'denied'}{tr('Notifications are blocked for this site in the browser.')}
@@ -81,7 +82,9 @@
         <button onclick={() => remove(a)}>{tr('Delete')}</button>
       </div>
       <p><code>{a.search}</code></p>
-      <p class="muted">{tr('More than {n} results', { n: fmt(Number(a.alert_threshold)) })} · {label(WINDOWS, a['dispatch.earliest_time']).toLowerCase()} · {label(FREQUENCIES, a.cron_schedule).toLowerCase()}</p>
+      <p class="muted">{tr('More than {n} results', { n: fmt(Number(a.alert_threshold)) })} · {label(WINDOWS, a['dispatch.earliest_time']).toLowerCase()} · {label(FREQUENCIES, a.cron_schedule).toLowerCase()}
+        {#if on(a['alert.suppress'])} · {tr('silent for {time} after a trigger', { time: label(SILENCES, a['alert.suppress.period']).toLowerCase() })}{/if}
+        {#if on(a['action.email'])} · {tr('email to {address}', { address: a['action.email.to'] })}{/if}</p>
       {#if a.fired.length}
         <details>
           <summary>{trn(a.fired.length, 'Triggered once, on {time}', 'Triggered {n} times, last on {time}', { n: fmt(a.fired.length), time: fmtTime(a.fired[0] * 1000) })}</summary>
