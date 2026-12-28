@@ -1,7 +1,7 @@
 // Le texte d'une Suite pendant qu'on l'écrit : ses couleurs, et ce qui peut suivre le curseur.
 // Il est souvent incomplet ou faux : rien ici n'échoue, contrairement à la lecture de page.js.
 import { complete } from '../complete.js';
-import { ATTRIBUTES, CHARTS, EVERY } from './page.js';
+import { ATTRIBUTES, CHARTS, EVERY, WIDTHS } from './page.js';
 
 const COMPONENTS = Object.keys(ATTRIBUTES).filter((c) => c !== 'suite' && c !== 'page');
 
@@ -68,7 +68,7 @@ export function columns(query) {
 
 const RANGES = ['-15m', '-1h', '-24h', '-7d', '-30d', '@d'];
 // Écriture d'un attribut : sans guillemets quand sa valeur se choisit dans une liste.
-const BARE = { type: 'type=', range: 'range=', name: 'name=', multiple: 'multiple=yes ' };
+const BARE = { type: 'type=', range: 'range=', name: 'name=', multiple: 'multiple=yes ', width: 'width=' };
 
 /** Propositions au curseur : { start, items: [{ label, insert, back }] }, `back` : recul du curseur après l'ajout. `pages` : celles de la dernière version juste ; `asked` : demandé au clavier. */
 export function suggest(source, cursor, known = {}, pages = [], asked = false) {
@@ -110,7 +110,7 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false) {
     }
     if (name) {
       if (opened) return offer(opened, parameters);
-      return offer(value, { type: CHARTS, multiple: ['yes'], default: [EVERY], range: RANGES }[name] ?? []);
+      return offer(value, { type: CHARTS, multiple: ['yes'], default: [EVERY], range: RANGES, width: Object.keys(WIDTHS) }[name] ?? []);
     }
     if (quoted || !(here.kind === 'suite' ? /(^|\s)\w*$/ : /^(===|---)[ \t]+[\w-]+[ \t](.*[ \t])?\w*$/).test(line)) return null;
     const typed = line.match(/\w*$/)[0];

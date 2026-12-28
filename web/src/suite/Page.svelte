@@ -40,9 +40,13 @@
 </script>
 
 {#snippet stack(blocks)}
-  {#each rows(blocks) as row}
-    {#if row[0].type === 'single'}<div class="sx-row up-singles">{#each row as block}{@render one(block)}{/each}</div>{:else}{@render one(row[0])}{/if}
-  {/each}
+  <!-- Une seule liste : un bloc qui change de ligne ne relance pas sa recherche. -->
+  <div class="up-blocks">
+    {#each rows(blocks).flatMap((row) => row.map((block, i) => ({ block, first: !i }))) as { block, first }}
+      {#if first}<div class="up-break"></div>{/if}
+      <div class="up-block" class:up-single={block.type === 'single' && !block.width} style:--span={block.width}>{@render one(block)}</div>
+    {/each}
+  </div>
 {/snippet}
 {#snippet one(block)}
   {#key state(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} />{/key}

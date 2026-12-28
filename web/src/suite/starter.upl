@@ -16,10 +16,10 @@ index=* sourcetype=$type$ | timechart count by sourcetype
 
 === host title="Host $name$"
 
---- chart type=column title="Events on $name$"
+--- chart type=column width=2/3 title="Events on $name$"
 index=* host=$name$ | timechart count by sourcetype
 
---- table title="Sourcetypes" link="sourcetype?host=$name$&type=$row.sourcetype$"
+--- table width=1/3 title="Sourcetypes" link="sourcetype?host=$name$&type=$row.sourcetype$"
 index=* host=$name$ | stats count as events by sourcetype | sort - events
 
 === sourcetype title="$type$ on $host$"
