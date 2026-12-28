@@ -1,6 +1,7 @@
 # Suites : des pages écrites en recherches
 
-Ce document décrit l'idée, ses règles et ce qui reste à décider.
+Ce document décrit l'idée, ses règles et ce qui reste à décider. Pour savoir quand préférer une
+Suite à un tableau de bord, voir [Suites et tableaux de bord](suites-et-tableaux.md).
 
 ## Pourquoi
 

@@ -77,7 +77,7 @@ Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selo
 
 ## Suites : des pages écrites en recherches
 
-Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique. La période choisie suit d'une page à l'autre. Une Suite s'enregistre dans une vue classique. Voir [docs/suites.md](docs/suites.md).
+Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique. La période choisie suit d'une page à l'autre. Une Suite s'enregistre dans une vue classique. Voir [ce qu'elles apportent par rapport à un tableau de bord](docs/suites-et-tableaux.md) et [leur syntaxe](docs/suites.md).
 
 ## Bases
 
