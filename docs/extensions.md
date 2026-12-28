@@ -51,6 +51,8 @@ Dans une Suite :
 index=web | stats count by host
 ```
 
+Pour créer l'application autour, l'empaqueter et l'installer : [Créer une application](apps.md).
+
 Une application à copier, avec un tableau et une Suite :
 [examples/urbex_examples](../examples/urbex_examples).
 

@@ -4,6 +4,10 @@ import { locale } from '../i18n.js';
 /** Carte ouverte depuis le bas d’une longue liste : l’amener à l’écran. */
 export const reveal = (node) => node.scrollIntoView({ block: 'nearest' });
 
+const CONTENTS = ['views', 'extensions', 'scheduled_searches', 'lookups', 'inputs', 'indexes', 'roles', 'programs', 'configuration'];
+/** Ce qu'une application apporte, sans les listes vides ; une longue liste est coupée. */
+export const appContents = (app, max = 12) => CONTENTS.filter((k) => app[k]?.length).map((k) => [k, app[k].length > max ? [...app[k].slice(0, max), `… (${app[k].length})`] : app[k]]);
+
 const DAY = 86400;
 const UNITS = ['megabyte', 'gigabyte', 'terabyte'];
 

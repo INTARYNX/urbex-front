@@ -13,7 +13,7 @@ export async function abilities() {
   const { username, capabilities = [] } = await currentContext();
   const can = (c) => capabilities.includes(c);
   const inputs = { monitor: can('edit_monitor'), 'tcp/raw': can('edit_tcp'), udp: can('edit_udp'), http: can('edit_token_http') };
-  return { username, indexes: can('indexes_edit'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
+  return { username, indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
 }
 
 export const indexes = async () => (await list('/services/data/indexes', { datatype: 'all' })).map(item);
@@ -53,6 +53,16 @@ export const removeInput = (kind, { name, acl }) => drop(inputPath(kind, acl.app
 /** Port de la collecte HTTP : `disabled`, `port`, `enableSSL`. */
 export const collector = async () => item((await list(`${COLLECTOR}/http`))[0]);
 export const saveCollector = (values) => send(`${COLLECTOR}/http`, values);
+
+const APPS = '/servicesNS/nobody/system/apps/local';
+const UPLOAD = '/services/apps/upload';
+/** Applications, avec dans `links` ce que le serveur permet d'en faire. */
+export const apps = async () => (await list(APPS)).map((e) => ({ ...item(e), links: e.links ?? {} })).sort((a, b) => (a.label || a.name).localeCompare(b.label || b.name));
+/** Ce que contient une archive ; rien n'est installé. */
+export const previewApp = async (file) => item((await call(UPLOAD, { method: 'POST', params: { preview: 1 }, file })).entry[0]);
+export const installApp = (file, update) => call(UPLOAD, { method: 'POST', params: update ? { update: 1 } : {}, file });
+export const switchApp = ({ name, disabled }) => send(`${one(APPS, name)}/${disabled ? 'enable' : 'disable'}`, {});
+export const removeApp = ({ name }) => drop(one(APPS, name));
 
 export async function server() {
   const [info] = (await list('/services/server/info')).map(item);
