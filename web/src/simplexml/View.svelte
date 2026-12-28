@@ -25,8 +25,10 @@
     if (!model.submitButton || model.autoRun || eager) board.submit();
   });
 
+  // Les autres jetons reçus par l'adresse y restent : un retour ou un rechargement les retrouve.
+  const given = untrack(() => [...params].filter(([k]) => !k.startsWith('form.')));
   $effect(() => {
-    const out = new URLSearchParams();
+    const out = new URLSearchParams(given);
     for (const [k, v] of Object.entries(board.draft)) if (k.startsWith('form.')) out.append(k, v);
     untrack(() => onparams(out));
   });

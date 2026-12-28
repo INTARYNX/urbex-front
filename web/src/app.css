@@ -270,7 +270,7 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 .sx-items > .ed-part:has(> div > .is-single) { flex: 1 1 150px; }
 @media (max-width: 800px) { .ed-part.panel { flex-basis: 100%; } }
 
-/* Pages UPL (essai) */
+/* Suites (essai) */
 .up-title { font-size: 18px; margin: 12px 0; overflow-wrap: anywhere; }
 .up-title:focus { outline: none; }
 .up-text > :first-child { margin-top: 0; }

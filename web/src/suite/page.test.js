@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { commands } from '../simplexml/drill.js';
-import { fillSearch, linkTo, parse } from './page.js';
+import { fillSearch, linkTo, pageHash, parse } from './page.js';
 
 const from = (values) => (name) => (Object.hasOwn(values, name) ? values[name] : undefined);
 const table = (query, attributes = '') => parse(`--- table ${attributes}\n${query}`);
@@ -70,6 +70,11 @@ test('un lien ne mène qu’à une page ou à http(s)', () => {
   assert.deepEqual([...new URLSearchParams(hash.slice(1))], [['p', 'host'], ['name', value], ['from', 'z']]);
   assert.equal(linkTo('https://x.example/a?q=$name$', from({ name: 'b/../&c=1' })), 'https://x.example/a?q=b%2F..%2F%26c%3D1');
   assert.equal(linkTo(target, from({ name: 'z' })), undefined);
+});
+
+test('un tableau classique ouvre une page avec ses paramètres', () => {
+  const params = new URLSearchParams([['name', 'a&p=x "é'], ['p', 'autre'], ['d', 'search/x']]);
+  assert.deepEqual([...new URLSearchParams(pageHash('host', params))], [['p', 'host'], ['name', 'a&p=x "é']]);
 });
 
 test('le texte ne devient jamais du HTML ni un lien', () => {

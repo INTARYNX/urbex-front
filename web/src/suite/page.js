@@ -1,4 +1,4 @@
-// Essai « UPLPage » : une page est un texte, une section par composant, une recherche par section.
+// Essai des Suites : une page est un texte, une section par composant, une recherche par section.
 //   title="Host $name$" range=-7d
 //   --- table title="Codes" link="status?code=$row.status$"
 //   index=web host=$name$ | stats count by status
@@ -112,6 +112,9 @@ export function linkTo(target, get) {
   if (missing.length) return undefined;
   return /^https?:/i.test(text) ? text : `#p=${text.replace('?', '&')}`;
 }
+
+/** Adresse d'une page ouverte par le lien d'un tableau classique, `page?nom=valeur`. */
+export const pageHash = (name, params) => String(new URLSearchParams([['p', name], ...[...params].filter(([k]) => !RESERVED.test(k))]));
 
 /** Markdown réduit : titres, listes, gras, code, liens. Rend des nœuds, jamais du HTML. */
 function markdown(text, line) {

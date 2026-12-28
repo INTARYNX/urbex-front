@@ -8,7 +8,7 @@
   import { parse } from './parse.js';
   import View from './View.svelte';
 
-  let { app, name, params, start = false, onparams, onback, onnavigate, onsearch, onexpired } = $props();
+  let { app, name, params, start = false, onparams, onback, onnavigate, onabsent, onsearch, onexpired } = $props();
 
   let xml = $state(null);
   let user = $state('');
@@ -44,7 +44,12 @@
   }
 
   guard(async () => {
-    [xml, user] = await Promise.all([splunk.getView(app, name), splunk.currentUser()]);
+    try {
+      [xml, user] = await Promise.all([splunk.getView(app, name), splunk.currentUser()]);
+    } catch (e) {
+      if (e.status === 404 && onabsent()) return;
+      throw e;
+    }
     if (start) begin();
   });
 

@@ -4,9 +4,11 @@
   import Classic from './simplexml/Classic.svelte';
   import { blank, slug } from './simplexml/edit.js';
   import { parse } from './simplexml/parse.js';
+  import { pageHash } from './suite/page.js';
+  import { hasPage } from './suite/pages.js';
 
   // `current` : « application/nom » du tableau ouvert.
-  let { current = $bindable(''), params = $bindable(new URLSearchParams()), onexpired, onsearch } = $props();
+  let { current = $bindable(''), params = $bindable(new URLSearchParams()), onexpired, onsearch, onpage } = $props();
 
   let views = $state.raw([]);
   let loaded = $state(false);
@@ -65,10 +67,21 @@
   }
 
   function navigate({ app, name, params: next, blank: aside }) {
-    if (!aside) return open(app, name, next);
+    if (!aside) {
+      // Une entrée d'historique de plus : le retour revient à ce tableau.
+      history.pushState(null, '');
+      return open(app, name, next);
+    }
     const hash = new URLSearchParams(next);
     if (name !== 'search') hash.set('d', `${app}/${name}`);
     window.open(`${location.pathname}#${hash}`, '_blank');
+  }
+
+  /** Le lien d'un tableau nomme une page comme il nommerait une vue ; une vue du même nom passe avant. */
+  function absent() {
+    if (!hasPage(opened.name)) return false;
+    onpage(pageHash(opened.name, params));
+    return true;
   }
 
   function createNew() {
@@ -86,7 +99,7 @@
 
 {#if opened}
   {#key `${current} ${visit}`}
-    <Classic {...opened} {params} {start} {onexpired} {onsearch} onparams={(p) => (params = p)} onnavigate={navigate} onback={() => { current = ''; params = new URLSearchParams(); guard(reload); }} />
+    <Classic {...opened} {params} {start} {onexpired} {onsearch} onparams={(p) => (params = p)} onnavigate={navigate} onabsent={absent} onback={() => { current = ''; params = new URLSearchParams(); guard(reload); }} />
   {/key}
 {:else}
   <div class="toolbar">
@@ -117,6 +130,6 @@
     {:else}
       <p class="muted">{tr('No dashboards. Install an app in etc/apps, or import a Simple XML file.')}</p>
     {/each}
-    <p class="muted">{tr('Trial:')} <a href="#p=">{tr('Pages written as searches')}</a></p>
+    <p class="muted">{tr('Trial:')} <a href="#p=">{tr('Suites')}</a></p>
   {/if}
 {/if}
