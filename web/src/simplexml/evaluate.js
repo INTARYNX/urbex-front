@@ -89,7 +89,7 @@ export function relativeTime(from, spec) {
   if (/^\d+(\.\d+)?$/.test(spec)) return Number(spec);
   let t = from * 1000;
   const parts = spec.replace(/^(rt|now)/, '').match(/[+-]\d*[a-z]+|@[a-z]+\d*/g) ?? [];
-  for (const part of parts) {
+  for (const [i, part] of parts.entries()) {
     if (part[0] === '@') {
       const [, u, day] = part.match(/^@([a-z]+)(\d*)$/);
       const k = unit(u);
@@ -115,6 +115,8 @@ export function relativeTime(from, spec) {
       if (FIXED[k]) t += n * FIXED[k];
       else if (UNITS[k]) {
         const d = toWall(t);
+        // Calé ensuite sur le mois, le 30 mars moins un mois est en février.
+        if (k !== 'd' && /^@(mon|q|y)/.test(parts[i + 1] ?? '')) d.setUTCDate(1);
         d[`setUTC${UNITS[k]}`](d[`getUTC${UNITS[k]}`]() + n);
         t = fromWall(d);
       }

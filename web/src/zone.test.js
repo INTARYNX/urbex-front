@@ -17,7 +17,7 @@ test('les heures murales suivent le fuseau du compte', () => {
     assert.equal(fromInput('2026-10-26T08:33:20'), at('2026-10-26T07:33:20Z'));
     assert.equal(fromInput('2026-10-26T08:33'), at('2026-10-26T07:33:00Z'));
     // 2 h 30 existe deux fois le 25 octobre, et n'existe pas le 29 mars.
-    assert.equal(fromInput('2026-10-25T02:30'), at('2026-10-25T00:30:00Z'));
+    assert.equal(fromInput('2026-10-25T02:30'), at('2026-10-25T01:30:00Z'));
     assert.equal(fromInput('2026-03-29T02:30'), at('2026-03-29T01:30:00Z'));
   });
   inZone('Asia/Kolkata', () => assert.equal(toInput(0), '1970-01-01T05:30:00'));
@@ -43,6 +43,9 @@ test('les tableaux de bord calculent dans le fuseau du compte', () => {
     const twice = at('2026-10-25T01:30:00Z') / 1000;
     assert.equal(relativeTime(twice, 'now'), twice);
     assert.equal(relativeTime(twice, '@h'), twice - 1800);
+    const late = at('2026-03-30T10:00:00Z') / 1000;
+    assert.equal(strftime(relativeTime(late, '-1mon'), '%F'), '2026-03-02');
+    assert.equal(strftime(relativeTime(late, '-1mon@mon'), '%F'), '2026-02-01');
     assert.equal(shown('@w1'), '2026-10-26 00:00:00 +0100');
   });
 });

@@ -34,11 +34,11 @@ export function offset(ms) {
 /** Date dont les champs UTC portent l'heure murale de l'instant. */
 export const toWall = (ms) => new Date(ms + offset(ms));
 
-/** Instant d'une heure murale : le premier si elle existe deux fois ; décalée d'autant si elle n'existe pas. */
+/** Instant d'une heure murale : le second si elle existe deux fois, comme Splunk ; décalée d'autant si elle n'existe pas. */
 export function fromWall(wall) {
   const w = Number(wall);
   const [before, after] = [w - offset(w - 86400e3), w - offset(w + 86400e3)];
-  return [before, after].find((t) => t + offset(t) === w) ?? before;
+  return [after, before].find((t) => t + offset(t) === w) ?? before;
 }
 
 /** Heure murale pour un champ `datetime-local`, et retour. */
