@@ -110,10 +110,37 @@ async function viewsWhere(content) {
   return entry.map((e) => ({ name: e.name, app: e.acl?.app ?? 'search', owner: e.acl?.owner, mine: e.acl?.sharing === 'user', writable: !!e.acl?.can_write && e.content.version !== '2', title: e.content.label || e.name }));
 }
 
-const viewPath = async (app, name) => inApp(app, `/services/data/ui/views/${encodeURIComponent(name)}`);
-export const getView = async (app, name) => (await call(await viewPath(app, name))).entry[0].content['eai:data'];
-export const saveView = async (app, name, xml) => call(await viewPath(app, name), { method: 'POST', params: { 'eai:data': xml } });
-export const removeView = async (app, name) => call(await viewPath(app, name), { method: 'DELETE' });
+// Une vue partagée se modifie dans l'espace « nobody » de son application, une privée dans celui de son compte.
+const viewPath = ({ name, acl }) =>
+  `/servicesNS/${encodeURIComponent(acl.sharing === 'user' ? acl.owner : 'nobody')}/${encodeURIComponent(acl.app)}/data/ui/views/${encodeURIComponent(name)}`;
+
+/** Une vue : son nom, son texte et ses droits. Les fonctions suivantes la prennent telle quelle. */
+export async function getView(app, name) {
+  const { entry: [e] } = await call(await inApp(app, `/services/data/ui/views/${encodeURIComponent(name)}`));
+  return { name: e.name, xml: e.content['eai:data'], acl: e.acl };
+}
+export async function saveView(view, xml) {
+  await call(viewPath(view), { method: 'POST', params: { 'eai:data': xml } });
+  return { ...view, xml };
+}
+export const removeView = (view) => call(viewPath(view), { method: 'DELETE' });
+
+/** `sharing` : user, app ou global. Rend la vue avec ses nouveaux droits. */
+export async function shareView(view, sharing, { read, write }) {
+  const perms = sharing === 'user' ? {} : { 'perms.read': read.join(','), 'perms.write': write.join(',') };
+  const { entry: [e] } = await call(`${viewPath(view)}/acl`, { method: 'POST', params: { owner: view.acl.owner, sharing, ...perms } });
+  return { ...view, acl: e.acl };
+}
+
+/** Rôles du serveur, ou ceux du compte s'il ne peut pas les lister. */
+export async function listRoles() {
+  try {
+    return (await call('/services/authorization/roles', { params: { count: 0 } })).entry.map((e) => e.name);
+  } catch (e) {
+    if (e instanceof Unauthorized) throw e;
+    return (await call('/services/authentication/current-context')).entry[0].content.roles;
+  }
+}
 export const getPanel = async (app, name) => (await call(await inApp(app, `/services/data/ui/panels/${encodeURIComponent(name)}`))).entry[0].content['eai:data'];
 
 export async function savedSearch(app, name, signal) {

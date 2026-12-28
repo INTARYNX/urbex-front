@@ -2,13 +2,16 @@
   // Une Suite ouverte : sa page en cours, ou son texte à modifier.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
+  import Share from '../Share.svelte';
   import Page from './Page.svelte';
   import { parse, suiteHash } from './page.js';
   import { unwrap, wrap } from './view.js';
 
   let { app, name, params, onexpired, onsearch } = $props();
 
-  let source = $state(null);
+  let view = $state.raw(null);
+  let sharing = $state(false);
+  let source = $derived(view && unwrap(view.xml));
   let draft = $state(null);
   let error = $state('');
   let saving = $state(false);
@@ -32,20 +35,19 @@
   }
 
   guard(async () => {
-    const text = unwrap(await splunk.getView(app, name));
-    if (text === null) throw new Error(tr('“{name}” is a dashboard, not a Suite.', { name }));
-    source = text;
+    const read = await splunk.getView(app, name);
+    if (unwrap(read.xml) === null) throw new Error(tr('“{name}” is a dashboard, not a Suite.', { name }));
+    view = read;
   });
 
   const save = () => guard(async () => {
     saving = true;
-    try { await splunk.saveView(app, name, wrap(checked.suite.title || name, draft)); } finally { saving = false; }
-    source = draft;
+    try { view = await splunk.saveView(view, wrap(checked.suite.title || name, draft)); } finally { saving = false; }
     draft = null;
   });
   const cancel = () => (!dirty || confirm(tr('Leave without saving your changes?'))) && (draft = null);
   const remove = () => confirm(tr('Permanently delete “{name}”?', { name: opened.suite?.title || name })) && guard(async () => {
-    await splunk.removeView(app, name);
+    await splunk.removeView(view);
     draft = null;
     location.hash = 'p=';
   });
@@ -59,14 +61,16 @@
   <span class="muted">{app}</span>
   <span class="spacer"></span>
   {#if draft !== null}
-    <button onclick={remove}>{tr('Delete')}</button>
+    {#if view.acl.removable}<button onclick={remove}>{tr('Delete')}</button>{/if}
     <button onclick={cancel}>{tr('Cancel')}</button>
     <button class="primary" onclick={save} disabled={saving || !dirty || !checked.suite}>{saving ? tr('Saving…') : tr('Save')}</button>
   {:else}
-    <button disabled={source === null} onclick={() => (draft = source)}>{tr('Edit')}</button>
+    {#if view?.acl.can_change_perms}<button aria-pressed={sharing} onclick={() => (sharing = !sharing)}>{tr('Share')}</button>{/if}
+    {#if view?.acl.can_write}<button onclick={() => { sharing = false; draft = source; }}>{tr('Edit')}</button>{/if}
   {/if}
 </div>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if sharing}<Share {view} {onexpired} onclose={() => (sharing = false)} onshared={(v) => { view = v; sharing = false; }} />{/if}
 
 {#if draft !== null}
   {#if checked.failure}<p class="error" role="alert">{checked.failure}</p>{/if}

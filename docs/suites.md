@@ -135,12 +135,24 @@ installer. Splunk Web montre ce texte et dit où l'ouvrir.
 - « Nouveau » crée une Suite privée de trois pages reliées, dans l'application `search`.
 - Le front reconnaît ces vues à leur contenu et les écarte de la liste des tableaux.
 - Essayé sur urbex et sur Splunk 10.9, qui rend le texte enregistré à l'identique.
-- Partager une Suite se fait encore dans Splunk Web ; urbex n'a pas la route `/acl`.
+
+## Partage
+
+« Partager » ouvre une Suite à d'autres comptes, avec les droits ordinaires d'une vue. Les
+tableaux classiques ont le même bouton.
+
+- Elle est visible par son propriétaire seul, par les utilisateurs de son application, ou
+  par ceux de toutes les applications.
+- Chaque rôle peut l'ouvrir, ou aussi la modifier. Une Suite partagée se modifie sur place,
+  pour tout le monde.
+- Seul un rôle qui écrit dans l'application peut y partager (`admin` et `power` dans `search`).
+- Partager une Suite ne donne pas accès aux données : les recherches gardent les droits de
+  la personne qui ouvre la page.
+- Essayé sur urbex avec trois comptes. Le partage par ce bouton reste à essayer sur Splunk.
 
 ## À décider ensuite
 
 - **Formulaires** : filtrer se fait par l'adresse. Écrire des données (`outputlookup`,
   `collect`) demande une confirmation et une protection contre les liens piégés.
-- **Partage** : la route `/acl` dans urbex, et un bouton dans le front.
 - **Composants** : carte, valeur unique, liste, onglets, page incluse dans une autre.
 - **Éditeur** : texte seul, ou aperçu à côté du texte.

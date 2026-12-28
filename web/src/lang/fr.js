@@ -362,6 +362,23 @@ export default {
   'Range colors': 'Couleurs des plages',
   'Events shown': 'Événements affichés',
 
+  // Partage
+  'Share': 'Partager',
+  'Visible to': 'Visible par',
+  'Only {name}': '{name} seulement',
+  'Users of the app “{name}”': 'Les utilisateurs de l’application « {name} »',
+  'Users of all apps': 'Les utilisateurs de toutes les applications',
+  'Your role cannot share in the app “{name}”.': 'Votre rôle ne permet pas de partager dans l’application « {name} ».',
+  'Role': 'Rôle',
+  'All roles': 'Tous les rôles',
+  'Can open': 'Peut ouvrir',
+  'Can edit': 'Peut modifier',
+  '{name}: can open': '{name} : peut ouvrir',
+  '{name}: can edit': '{name} : peut modifier',
+  'A role that can edit can also open. Each search still runs with the rights of the person who opens the page.': 'Un rôle qui peut modifier peut aussi ouvrir. Chaque recherche garde les droits de la personne qui ouvre la page.',
+  'shared': 'partagée',
+  'shared by {name}': 'partagée par {name}',
+
   // Suites
   'Suites': 'Suites',
   'A Suite is a set of linked pages: each search feeds a table or a chart, and a click opens another page.': 'Une Suite est un ensemble de pages reliées : chaque recherche alimente un tableau ou un graphique, et un clic ouvre une autre page.',
