@@ -80,7 +80,7 @@ Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selo
 L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des applications, des comptes ou des rôles, sur urbex comme sur Splunk :
 
 - **Serveur** : version, démarrage, taille des index, place sur les disques.
-- **Index** : événements, taille, dates ; créer, supprimer, régler la durée et la taille gardées, le dossier d'archive ; « Buckets » montre les fichiers de l'index par état (hot, warm, cold) et ferme ceux en écriture.
+- **Index** : événements, taille, dates ; créer, supprimer, régler la durée et les tailles gardées, le dossier d'archive ; « Buckets » montre les fichiers de l'index par état (hot, warm, cold) et ferme ceux en écriture.
 - **Entrées** : fichiers surveillés, ports TCP et UDP, jetons HTTP et port de la collecte ; créer, régler, couper, supprimer.
 - **Applications** : version, état ; activer, désactiver, supprimer. Avec urbex, déposer une archive montre ce qu'elle contient avant de l'installer ; avec Splunk, l'installation passe par Splunk Web.
 - **Comptes** : créer, modifier, supprimer ; rôles, mot de passe, fuseau.

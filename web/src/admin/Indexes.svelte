@@ -25,14 +25,14 @@
     opened = null;
     edited = index;
     draft = index.name
-      ? { days: toDays(index.frozenTimePeriodInSecs), gb: toGb(index.maxTotalDataSizeMB), archive: index.coldToFrozenDir ?? '' }
-      : { name: '', datatype: 'event', days: null, gb: null, archive: '' };
+      ? { days: toDays(index.frozenTimePeriodInSecs), gb: toGb(index.maxTotalDataSizeMB), home: toGb(index['homePath.maxDataSizeMB'] ?? 0) || null, cold: toGb(index['coldPath.maxDataSizeMB'] ?? 0) || null, archive: index.coldToFrozenDir ?? '' }
+      : { name: '', datatype: 'event', days: null, gb: null, home: null, cold: null, archive: '' };
   }
 
   async function submit(event) {
     event.preventDefault();
     const values = { ...limits(draft, edited), ...changed({ coldToFrozenDir: draft.archive.trim() }, edited) };
-    if (values.coldToFrozenDir === '' && !confirm(tr('Without an archive folder, the oldest events of “{name}” will be deleted instead of kept. Continue?', { name: edited.name }))) return;
+    if (values.coldToFrozenDir === '' && !edited.coldToFrozenScript && !confirm(tr('Without an archive folder, the oldest events of “{name}” will be deleted instead of kept. Continue?', { name: edited.name }))) return;
     if (edited.totalEventCount > 0 && tighter(values, edited) && !confirm(tr('A lower limit removes the oldest events from “{name}”, usually within minutes. Continue?', { name: edited.name }))) return;
     busy = true;
     const done = await guard(async () => {
@@ -74,12 +74,14 @@
         {/if}
         <label>{tr('Keep events for (days)')} <input type="number" min="0.01" step="any" bind:value={draft.days} placeholder={edited.name ? '' : '2184'} /></label>
         <label>{tr('Maximum size (GB)')} <input type="number" min="0.01" step="any" bind:value={draft.gb} placeholder={edited.name ? '' : '488.28'} /></label>
-        <label class="full">{tr('Archive folder on the server')} <input bind:value={draft.archive} placeholder={tr('None: the oldest events are deleted')} autocomplete="off" spellcheck="false" /></label>
+        <label>{tr('Hot and warm buckets, at most (GB)')} <input type="number" min="0" step="any" bind:value={draft.home} placeholder={tr('No limit')} /></label>
+        <label>{tr('Cold buckets, at most (GB)')} <input type="number" min="0" step="any" bind:value={draft.cold} placeholder={tr('No limit')} /></label>
+        <label class="full">{tr('Archive folder on the server')} <input bind:value={draft.archive} placeholder={edited.coldToFrozenScript ? tr('By a script on the server') : tr('None: the oldest events are deleted')} autocomplete="off" spellcheck="false" /></label>
         <p class="muted full">
-          {tr('Beyond either limit, the oldest events leave the index.')}
-          {#if edited.coldToFrozenScript}{tr('A script on the server archives them.')}
-          {:else if draft.archive.trim()}{tr('They move to the archive folder and can no longer be searched.')}
-          {:else}{tr('They are deleted.')}{/if}
+          {tr('Beyond the age, the total size or the size of the cold buckets, the oldest events leave the index. Beyond the size of the hot and warm buckets, they only become cold.')}
+          {#if draft.archive.trim()}{tr('Those that leave move to the archive folder and can no longer be searched.')}
+          {:else if edited.coldToFrozenScript}{tr('A script on the server archives those that leave.')}
+          {:else}{tr('Those that leave are deleted.')}{/if}
         </p>
         <div class="ed-buttons">
           <button class="primary" disabled={busy}>{busy ? tr('Saving…') : tr('Save')}</button>
