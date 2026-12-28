@@ -1,12 +1,12 @@
 <script>
   import { tr } from './i18n.js';
   import * as splunk from './splunk.js';
-  import { chosenZone } from './zone.js';
+  import { chosenZone, zoneNames } from './zone.js';
 
   let { languages, onexpired } = $props();
 
   const current = chosenZone();
-  const zones = [...new Set(['UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? []), current])].filter(Boolean).sort();
+  const zones = zoneNames(current);
 
   let open = $state(false);
   let zone = $state(current);

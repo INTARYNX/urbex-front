@@ -1,6 +1,7 @@
 <script>
   // Une connexion et, au besoin, son compte.
   import { tr } from '../i18n.js';
+  import { zoneNames } from '../zone.js';
   import { save } from './api.js';
 
   let { connection, identities, guard, onsaved, onclose } = $props();
@@ -20,6 +21,9 @@
   let password = $state('');
   let ssl = $state(on(old?.jdbcUseSSL));
   let readonly = $state(old ? on(old.readonly) : true);
+  let timezone = $state(old?.timezone ?? '');
+  const zones = zoneNames(old?.timezone);
+  let convert = $state(on(old?.localTimezoneConversionEnabled));
   let busy = $state(false);
 
   async function submit(event) {
@@ -32,7 +36,7 @@
         identities = [...identities, { name: account.trim() }];
         identity = account.trim();
       }
-      const values = { connection_type: type, host: host.trim(), port: String(port ?? '').trim(), database: database.trim(), identity, jdbcUseSSL: ssl, readonly };
+      const values = { connection_type: type, host: host.trim(), port: String(port ?? '').trim(), database: database.trim(), identity, jdbcUseSSL: ssl, readonly, timezone, localTimezoneConversionEnabled: !!timezone && convert };
       await save('db_connections', old?.name, old ? values : { name: name.trim(), ...values });
       await onsaved(old?.name ?? name.trim());
     });
@@ -64,6 +68,13 @@
     <label>{tr('User')} <input bind:value={username} required autocomplete="off" /></label>
     <label>{tr('Password')} <input type="password" bind:value={password} required autocomplete="new-password" /></label>
   {/if}
+  <label title={tr('For dates that do not carry their own time zone')}>{tr('Time zone of the dates')}
+    <select bind:value={timezone}>
+      <option value="">{tr('Server time zone')}</option>
+      {#each zones as z}<option value={z}>{z.replaceAll('_', ' ')}</option>{/each}
+    </select>
+  </label>
+  {#if timezone}<label class="check"><input type="checkbox" bind:checked={convert} /> {tr('Also show these dates in server time in searches')}</label>{/if}
   <label class="check"><input type="checkbox" bind:checked={ssl} /> {tr('Encrypt, and check the certificate of the database')}</label>
   <label class="check"><input type="checkbox" bind:checked={readonly} /> {tr('Read only: no search can write to this database')}</label>
   <div class="ed-buttons">
