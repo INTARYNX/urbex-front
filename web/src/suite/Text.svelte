@@ -3,13 +3,13 @@
   import { substitute } from '../simplexml/tokens.js';
   import { linkTo } from './page.js';
 
-  let { nodes, get } = $props();
+  let { nodes, get, say } = $props();
   const outside = (target) => (/^https?:/i.test(target) ? { target: '_blank', rel: 'noopener noreferrer' } : {});
 </script>
 
 {#snippet inline(parts)}
   {#each parts as { tag, text, target }}
-    {@const shown = substitute(text, get).text}
+    {@const shown = substitute(text, say).text}
     {#if tag === 'a'}<a href={linkTo(target, get)} {...outside(target)}>{shown}</a>
     {:else if tag}<svelte:element this={tag}>{shown}</svelte:element>
     {:else}{shown}{/if}

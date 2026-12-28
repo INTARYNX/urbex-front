@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { commands } from '../simplexml/drill.js';
-import { fillSearch, linkTo, parse as parseSuite, period, suiteHash } from './page.js';
+import { choices, choose, fillSearch, linkTo, parse as parseSuite, period, suiteHash } from './page.js';
 import { unwrap, wrap } from './view.js';
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser;
@@ -122,4 +122,42 @@ test('la Suite de départ est juste et ses liens donnent les paramètres attendu
     const [name, query] = link.split('?');
     assert.deepEqual([...new URLSearchParams(query).keys()].sort(), pages.find((p) => p.name === name).names.toSorted(), link);
   }
+});
+
+test('un champ se lit, avec sa liste et sa valeur par défaut', () => {
+  const page = parse('--- input name=status title="Status" default="*" values="200, 500"\n--- input name=user\n--- input name=host\nindex=x user=$user$ | stats count by host\n--- table\nindex=x status=$status$ user=$user$ host=$host$');
+  assert.deepEqual(page.inputs.map((i) => [i.name, i.values, i.uses]), [['status', ['200', '500'], []], ['user', undefined, []], ['host', undefined, ['user']]]);
+  assert.deepEqual([page.names, page.blocks.length, [...page.defaults]], [['user', 'host'], 1, [['status', '*']]]);
+  for (const wrong of ['', 'name=page', 'name=a.b', 'name=a type=x', 'name=a\nindex=x a=$a$', 'name=a values=1\nindex=x', 'name=a\n--- input name=a', 'name=a\nindex=x host="$b$"', 'name=a\n$b$ x | $c$'])
+    assert.throws(() => parse(`--- input ${wrong}`), /\d/, wrong);
+});
+
+test('seule la valeur par défaut de l’auteur peut tout prendre', () => {
+  const defaults = new Map([['status', '*']]);
+  assert.equal(fillSearch('a=$status$', from({ status: '*' }), defaults), 'a="*"');
+  assert.throws(() => fillSearch('a=$status$', from({ status: '5*' }), defaults), /status/);
+  assert.throws(() => fillSearch('a=$user$', from({ user: '*' }), defaults), /user/);
+});
+
+test('un champ sur « tous » ne suit pas un lien', () => {
+  const here = (status) => from({ p: 'a/b', status, 'row.host': '*' });
+  const sent = (status) => Object.fromEntries(new URLSearchParams(linkTo('host?status=$status$&name=$row.host$', here(status)).slice(1)));
+  assert.deepEqual(sent('*'), { p: 'a/b', page: 'host', name: '*' });
+  assert.deepEqual(sent('500'), { p: 'a/b', page: 'host', status: '500', name: '*' });
+  assert.equal(linkTo('host?status=$status$', from({ p: 'a/b', status: '*' })), '#p=a%2Fb&page=host');
+});
+
+test('les choix d’une liste viennent de la première colonne', () => {
+  const found = { fields: ['_time', 'label', 'id', 'count'], rows: [{ id: '1', label: 'Un', count: '9' }, { id: '2' }, { id: '1', label: 'Bis' }, { label: 'Vide' }, { id: ['3', '4'], label: 'Trois' }] };
+  assert.deepEqual(choices({}, { fields: ['host', 'count'], rows: [{ host: 'a', count: '4' }] }), [{ value: 'a', label: 'a' }]);
+  assert.deepEqual(choices({}, found), [{ value: '1', label: 'Un' }, { value: '2', label: '2' }, { value: '3', label: 'Trois' }]);
+  assert.deepEqual(choices({ default: '*', values: ['a'] }, null).map((c) => c.value), ['*', 'a']);
+  assert.deepEqual(choices({ default: 'a' }, null), []);
+});
+
+test('un choix va dans l’adresse et vide les listes qui en dépendent', () => {
+  const page = { inputs: [{ name: 'a', default: 'x', uses: ['c'] }, { name: 'b', uses: ['a'] }, { name: 'c', uses: ['b'] }, { name: 'd', uses: [] }] };
+  const after = (name, value) => choose(page, new URLSearchParams('p=s/t&a=1&b=2&c=3&d=4&earliest=-1h'), page.inputs.find((i) => i.name === name), value);
+  assert.equal(after('d', 'é &'), 'p=s%2Ft&a=1&b=2&c=3&earliest=-1h&d=%C3%A9+%26');
+  assert.equal(after('a', 'x'), 'p=s%2Ft&d=4&earliest=-1h');
 });
