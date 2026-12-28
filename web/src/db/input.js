@@ -61,10 +61,14 @@ export function restarts(form, conf) {
 
 const quote = (text) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
+/** `dbxquery` avec ses options : `params`, `maxrows`. */
+export const dbxquery = (connection, query, { params, maxrows } = {}) =>
+  `| dbxquery connection=${quote(connection)} query=${quote(query)}${params === undefined ? '' : ` params=${quote(params)}`}${maxrows ? ` maxrows=${maxrows}` : ''}`;
+
 /** Recherche qui montre les premières lignes. */
 export function previewSearch({ connection, query, rising, start }, rows = 10) {
   const value = /[,"]/.test(start) ? `"${start.replaceAll('"', '')}"` : start;
-  return `| dbxquery connection=${quote(connection)} query=${quote(query.trim())}${rising ? ` params=${quote(value)}` : ''} maxrows=${rows}`;
+  return dbxquery(connection, query.trim(), { params: rising ? value : undefined, maxrows: rows });
 }
 
 /** Ses événements : la source est le nom de l'entrée, sauf mention contraire. */
