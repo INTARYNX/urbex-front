@@ -4,6 +4,7 @@
 //   --- table title="Codes" link="status?code=$row.status$"
 //   index=web host=$name$ | stats count by status
 import { tr } from '../i18n.js';
+import { extensionOf } from '../extension/frame.js';
 import { RISKY } from '../requete.js';
 import { commands } from '../simplexml/drill.js';
 import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
@@ -11,6 +12,7 @@ import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 export const ATTRIBUTES = {
   suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], include: ['page'], input: ['name', 'title', 'default', 'values', 'multiple'],
   write: ['title', 'fields', 'button', 'width'], field: ['name', 'title', 'default', 'values'], text: ['title', 'width'], table: ['title', 'link', 'width'], list: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
+  extension: ['name', 'title', 'link', 'options', 'sets', 'height', 'width'],
 };
 export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Largeurs d'un bloc, en douzièmes de la page.
@@ -43,7 +45,7 @@ export function parse(source) {
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, list, chart, single, map, text, input, write, field, tab or include.', { name: type }));
+    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, list, chart, single, map, extension, text, input, write, field, tab or include.', { name: type }));
     if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
     sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
@@ -86,6 +88,7 @@ export function parse(source) {
       blocks = page.blocks;
       page.places = places = [];
       page.writes = [];
+      page.sets = [];
       suite.pages.push(page);
       use(page.title, line);
       checkRange(page.range, line);
@@ -168,6 +171,18 @@ export function parse(source) {
         block.chart = given.type ?? 'line';
         if (!CHARTS.includes(block.chart)) fail(line, tr('unknown chart type “{name}”.', { name: block.chart }));
       }
+      if (type === 'extension') {
+        if (!extensionOf(given.name)) fail(line, tr('an extension is named after its app: --- extension name=app.name'));
+        if (given.height && !/^\d{2,4}$/.test(given.height)) fail(line, tr('height is a number of pixels.'));
+        block.options = (given.options ?? '').split(',').map((o) => o.trim()).filter(Boolean).map((o) => {
+          const [, key, value] = o.match(/^([\w.-]+)=(.*)$/) ?? fail(line, tr('options are pairs: options="max=100,unit=ms".'));
+          use(value, line);
+          return [key, value];
+        });
+        block.uses = [...uses];
+        Object.assign(block, { extension: given.name, height: Number(given.height) || undefined, sets: (given.sets ?? '').split(',').map((s) => s.trim()).filter(Boolean) });
+        page.sets.push(...block.sets.map((name) => ({ name, line })));
+      }
       if (type === 'single') Object.assign(block, { unit: given.unit, caption: given.caption, levels: levels(given.levels, line) });
       if (given.link) {
         use(given.link, line, true);
@@ -191,6 +206,9 @@ export function parse(source) {
       const twice = fields.find((f) => p.inputs.some((i) => i.name === f));
       if (twice) fail(line, tr('the input “{name}” is written twice.', { name: twice }));
     }
+    const unknown = p.sets.find((s) => !p.inputs.some((i) => i.name === s.name));
+    if (unknown) fail(unknown.line, tr('“{name}” is not an input of this page.', { name: unknown.name }));
+    delete p.sets;
     delete p.places;
     delete p.writes;
   }

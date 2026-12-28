@@ -1,0 +1,23 @@
+<form>
+  <label>Status of the hosts</label>
+  <fieldset submitButton="false">
+    <input type="text" token="critical"><label>Critical above</label><default>1000</default></input>
+  </fieldset>
+  <row>
+    <panel>
+      <viz type="urbex_examples.status_grid">
+        <title>Events by host</title>
+        <search><query>index=* | stats count by host</query><earliest>-7d</earliest><latest>now</latest></search>
+        <option name="urbex_examples.status_grid.warn">100</option>
+        <option name="urbex_examples.status_grid.critical">$critical$</option>
+        <drilldown><set token="host">$row.host$</set></drilldown>
+      </viz>
+    </panel>
+    <panel depends="$host$">
+      <table>
+        <title>Sourcetypes of $host$</title>
+        <search><query>index=* host=$host|s$ | stats count by sourcetype</query><earliest>-7d</earliest><latest>now</latest></search>
+      </table>
+    </panel>
+  </row>
+</form>

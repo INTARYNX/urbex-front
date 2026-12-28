@@ -3,6 +3,7 @@
   import { tr } from '../i18n.js';
   import { onDestroy, untrack } from 'svelte';
   import * as splunk from '../splunk.js';
+  import Extension from '../extension/Extension.svelte';
   import Chart from '../simplexml/Chart.svelte';
   import MapView from '../simplexml/Map.svelte';
   import Single from '../simplexml/Single.svelte';
@@ -14,7 +15,7 @@
   import Text from './Text.svelte';
   import Write from './Write.svelte';
 
-  let { block, range, get, say, defaults, onexpired, onsearch, written, onwritten } = $props();
+  let { block, range, get, say, defaults, onexpired, onsearch, written, onwritten, onset } = $props();
 
   let query = $state('');
   let progress = $state(0);
@@ -43,6 +44,14 @@
     of: (row) => linkTo(block.link, (name) => (name.startsWith('row.') ? row[name.slice(4)] : get(name))),
   });
 
+  // Une extension suit le lien de la ligne choisie.
+  function follow(row) {
+    const to = href?.of(row);
+    if (!to) return;
+    if (href.outside) window.open(to, '_blank', 'noopener,noreferrer');
+    else location.hash = to;
+  }
+
   let single = $derived.by(() => {
     const { levels, unit, caption } = block;
     return {
@@ -66,6 +75,12 @@
   {:else if block.type === 'chart'}<Chart {data} options={{ 'charting.chart': block.chart, 'charting.legend.placement': 'bottom' }} />
   {:else if block.type === 'single'}<Single {data} options={single} link={href} />
   {:else if block.type === 'map'}<MapView {data} link={href} />
+  {:else if block.type === 'extension'}
+    <Extension id={block.extension} title={block.title} {data} height={block.height} onpick={follow} {onset}
+      options={Object.fromEntries(block.options.map(([k, v]) => [k, substitute(v, (n) => [get(n) ?? ''].flat().join(',')).text]))}
+      tokens={Object.fromEntries(block.sets.map((n) => [n, [get(n) ?? ''].flat().join(',')]))}>
+      {#snippet missing()}<p class="error" role="alert">{tr('No extension “{name}” on this server.', { name: block.extension })}</p><Table {data} options={{ count: '20' }} formats={[]} total={data.total} {href} />{/snippet}
+    </Extension>
   {:else if block.type === 'list'}<List {data} total={data.total} {href} />
   {:else}<Table {data} options={{ count: '20' }} formats={[]} total={data.total} {href} />{/if}
 </section>

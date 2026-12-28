@@ -409,6 +409,9 @@ main a { color: var(--accent); }
 .sx-table td > a:focus-visible { outline: none; }
 .sx-table td > a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+/* Extensions */
+iframe.extension { display: block; width: 100%; border: 0; background: transparent; color-scheme: light dark; }
+
 /* Ce que les scripts d'un tableau attendent de la page */
 .modal { display: none; position: fixed; z-index: 1050; left: 50%; top: 10%; translate: -50% 0; width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; background: var(--surface); border: 1px solid var(--axis); border-radius: 10px; padding: 16px; }
 .modal-backdrop { position: fixed; z-index: 1040; inset: 0; background: rgb(0 0 0 / 0.4); }

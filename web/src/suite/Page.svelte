@@ -51,7 +51,8 @@
   </div>
 {/snippet}
 {#snippet one(block)}
-  {#key source(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} {written} onwritten={() => written++} />{/key}
+  {#key source(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} {written} onwritten={() => written++}
+    onset={(name, value) => { const input = page.inputs.find((i) => i.name === name); onnavigate(choose(page, params, input, input.multiple ? (value ?? '').split(',') : value ?? '')); }} />{/key}
 {/snippet}
 
 {#key place}
