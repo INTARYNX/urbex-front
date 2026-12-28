@@ -115,8 +115,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 .panel-head input { flex: 1 1 200px; }
 .panel-head .link { margin-left: auto; }
 .panel-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.single { display: grid; justify-items: center; margin: 24px 0; }
-.single strong { font-size: 48px; font-weight: 600; line-height: 1.1; }
 .grid-panels .scroll { max-height: 320px; }
 .account { display: flex; gap: 8px; }
 .settings { position: relative; }
@@ -167,8 +165,12 @@ main > .card code { overflow-wrap: anywhere; }
 .sx-multi .card { position: absolute; z-index: 6; top: calc(100% + 2px); min-width: 100%; max-width: min(420px, 90vw); max-height: 320px; overflow: auto; display: grid; gap: 6px; margin: 0; box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
 .sx-links { display: flex; flex-wrap: wrap; gap: 4px; }
 .sx-links [aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.sx-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
-.sx-row > .card { flex: 1 1 0; min-width: 0; margin: 0; }
+/* Le CSS d'un tableau ne sort pas de ce cadre, même avec `position: fixed`. */
+.sx-frame { contain: layout; }
+.sx-row { display: flex; gap: 12px; margin-bottom: 12px; }
+/* Comme sur Splunk, la largeur est celle de la cellule : le CSS d'un tableau la change souvent. */
+.sx-row > .dashboard-cell { flex: 0 1 auto; min-width: 0; display: grid; }
+.sx-row > .dashboard-cell > .card { margin: 0; }
 .sx-items { display: flex; flex-wrap: wrap; gap: 12px; }
 .sx-items > * { flex: 1 1 100%; min-width: 0; }
 .sx-items > .is-single { flex: 1 1 150px; }
@@ -230,9 +232,23 @@ h2 + .sx-items > .sx-item:first-child > .sx-title > .link:only-child { top: -28p
 .sx-trellis h4 { font-size: 12px; margin: 0 0 4px; }
 .sx-map { display: block; background: var(--page); border-radius: 6px; }
 .sx-map .land { fill: var(--grid); stroke: var(--axis); stroke-width: 0.5px; vector-effect: non-scaling-stroke; }
+/* Panneaux <html> : les bases que Splunk Web leur donne. */
+.sx-html { overflow-wrap: anywhere; }
+:where(.sx-html) a { color: var(--accent); cursor: pointer; }
+:where(.sx-html) :is(h1, h2, h3, h4, h5) { margin: 0.6em 0 0.3em; line-height: 1.25; font-size: 14px; }
+:where(.sx-html) h1 { font-size: 22px; }
+:where(.sx-html) h2 { font-size: 18px; }
+:where(.sx-html) h3 { font-size: 16px; }
+:where(.sx-html) table { width: auto; }
+:where(.sx-html) :is(td, th) { padding: 4px 8px; text-align: left; vertical-align: top; }
+:where(.sx-html) img { max-width: 100%; }
+:where(.sx-html) :is(pre, code) { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; }
+:where(.sx-html) .btn { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 10px; text-decoration: none; display: inline-block; cursor: pointer; }
+:where(.sx-html) .btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+:where(.sx-html) hr { border: 0; border-top: 1px solid var(--grid); }
 .sx-source { font-variant-ligatures: none; width: 100%; min-height: 70vh; }
 .dash-list h3 { margin: 0; }
-@media (max-width: 800px) { .sx-row > .card { flex-basis: 100%; } }
+@media (max-width: 800px) { .sx-row { flex-wrap: wrap; } .sx-row > .dashboard-cell { min-width: 100%; } }
 label.button { cursor: pointer; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 7px 10px; }
 label.button:focus-within { outline: 2px solid var(--accent); }
 label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; padding: 0; border: 0; }
@@ -269,7 +285,7 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 .ed-part.on { outline: 2px solid var(--accent); }
 .ed-part.panel { flex: 1 1 0; display: grid; }
 .ed-part.panel > div { display: grid; }
-.ed-part.panel > div > .card { margin: 0; padding-top: 24px; }
+.ed-part.panel > div > .card { margin: 0; padding-top: 24px; min-width: 100%; }
 .ed-part.drop-before { box-shadow: -6px 0 0 var(--accent); }
 .ed-part.drop-after { box-shadow: 6px 0 0 var(--accent); }
 .ed-part:not(.panel) { padding-top: 12px; }

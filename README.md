@@ -65,7 +65,7 @@ Les tableaux sont ceux de Splunk, au format classique (Simple XML) : on ouvre ce
 - Recherches de base et leurs suites, rapports enregistrés, actualisation.
 - Clics : `$click.…$`, `$row.…$`, `$trellis.…$`, `$earliest$`/`$latest$` ont les valeurs relevées sur Splunk 10.9. Sans `<drilldown>`, un clic ouvre la recherche des événements concernés, comme dans Splunk.
 
-Ne s'affichent pas : Dashboard Studio, le JavaScript et les images des applications, les visualisations ajoutées et les cartes choroplèthes (leurs données apparaissent en tableau).
+Ne s'affichent pas : Dashboard Studio, le JavaScript des applications, les visualisations ajoutées et les cartes choroplèthes (leurs données apparaissent en tableau).
 Un tableau dont les recherches écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) attend votre accord avant de les lancer.
 
 ### Éditeur visuel
@@ -94,6 +94,20 @@ Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherch
 ## Bases
 
 Avec urbex, l'onglet « Bases » déclare des connexions à PostgreSQL et SQL Server, les teste, et planifie des lectures : les lignes d'une requête deviennent des événements d'un index. Le bouton « Tables » montre ce que le compte de la connexion peut lire, avec les colonnes et les premières lignes ; de là, un clic ouvre la recherche ou prépare une lecture planifiée. « Ajouter à des événements » écrit la recherche `dbxlookup` qui complète des événements avec une table, par exemple le nom du client à partir de `client_id`, et compte ceux qui ont trouvé leur ligne. Un changement vaut tout de suite. L'onglet n'apparaît que pour les comptes qui ont droit aux bases ; il n'existe pas avec Splunk, où DB Connect a son propre écran.
+
+## CSS des tableaux classiques
+
+Le CSS écrit pour Splunk s'applique, dans le même ordre :
+
+1. `dashboard.css` de l'application, d'office ;
+2. les fichiers de `stylesheet="a.css, autre_app:b.css"` ;
+3. les `<style>` des panneaux `<html>`, même cachés, avec leurs jetons.
+
+Les noms que vise ce CSS sont ceux de Splunk : `.dashboard-row`, `.dashboard-cell`, `.dashboard-panel`, `.panel-title`, `.dashboard-element`, `.panel-body`, `.input`, `.single-result`, et `#row1`, `#panel1`, `#element1`, `#input1`, `#content1` pour ce qui n'a pas d'`id`. L'intérieur d'un graphique, d'une table ou d'une saisie diffère de Splunk. Les images des applications et `<html src="page.html">` s'affichent aussi.
+
+Deux limites voulues : ce CSS ne change rien hors du tableau (`body` y désigne le tableau), et il ne charge aucun fichier d'un autre site.
+
+Splunk sert ces fichiers sur son port web, pas sur celui de l'API : `SPLUNK_WEB_URL` en donne l'adresse au front (`http://splunk-local:8000` dans le container, `http://localhost:8000` en développement). Avec urbex, c'est la même adresse que `SPLUNK_URL`.
 
 ## Alertes
 

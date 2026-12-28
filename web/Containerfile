@@ -7,7 +7,7 @@ RUN npm run build
 
 FROM docker.io/library/nginx:1.27-alpine
 # Résolveur DNS du réseau Podman, pour suivre Splunk s'il change d'adresse.
-ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 SPLUNK_URL=https://splunk-local:8089
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 SPLUNK_URL=https://splunk-local:8089 SPLUNK_WEB_URL=http://splunk-local:8000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

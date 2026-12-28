@@ -9,6 +9,7 @@
   import Table from './Table.svelte';
   import { createSearch, useBoard } from './board.svelte.js';
   import { drill } from './drill.js';
+  import { loadHtml, staticFile } from './style.js';
   import { clickContext, isNumber, on } from './format.js';
 
   let { item, onsearch, editing = false } = $props();
@@ -77,6 +78,11 @@
     if (!acts) return onsearch({ query: drill(search.query, { name, name2: name, value2: value }), earliest: search.range[0] || '0', latest: search.range[1] || 'now' });
     select({ ...click, span: [at.toFixed(3), String(+(at + 1).toFixed(3))] }, [name]);
   }
+  async function page() {
+    const { source, styles } = await loadHtml(board.app, def.html.src);
+    board.styles = [...board.styles, ...styles];
+    return source;
+  }
   const custom = !['chart', 'table', 'single', 'event', 'list', 'map', 'html'].includes(type);
 </script>
 
@@ -86,17 +92,22 @@
 {/snippet}
 
 {#if editing || board.shown(def)}
-  <div class={['sx-item', `is-${type}`]} id={def.id || undefined}>
+  <div class={['sx-item dashboard-element', `is-${type}`, type]} id={def.id || undefined}>
     {#if def.title || (search.query && type !== 'html')}
-      <div class="sx-title">
-        {#if def.title}<h3>{board.text(def.title)}</h3>{/if}
+      <div class="sx-title panel-head">
+        {#if def.title}<h3 class="dashboard-element-title">{board.text(def.title)}</h3>{/if}
         {#if search.query && ['done', 'error', 'blocked'].includes(search.status)}
           <button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query: search.query, earliest: search.earliest || '0', latest: search.latest || 'now' })}>⌕</button>
         {/if}
       </div>
     {/if}
+    <div class={['panel-body', { html: type === 'html' }]}>
     {#if type === 'html'}
-      {#if def.html.src}<p class="muted">{tr('External content not loaded: {url}', { url: def.html.src })}</p>{:else}<Html html={def.html} />{/if}
+      {#if def.html.src}
+        {#await page()}<progress aria-label={tr('Loading')}></progress>
+        {:then source}<Html {source} base={staticFile(board.app, def.html.src)} />
+        {:catch e}<p class="error">{e.message}</p>{/await}
+      {:else}<Html source={def.html.source} />{/if}
     {:else if search.status === 'waiting'}
       <p class="muted">{search.missing.length ? tr('Waiting for an input ({names}).', { names: search.missing.map((m) => `$${m}$`).join(', ') }) : tr('Waiting for the form to be submitted.')}</p>
     {:else if search.status === 'blocked'}
@@ -120,5 +131,6 @@
         {#each search.messages as m}<p class="muted">{m.text}</p>{/each}
       {/if}
     {/if}
+    </div>
   </div>
 {/if}
