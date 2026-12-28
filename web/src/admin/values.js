@@ -38,15 +38,20 @@ export function bucketsByState(rows) {
 }
 
 /** Limites à envoyer : celles que l'on a changées, un champ vide gardant la valeur en place. */
-export function limits({ days, gb }, old = {}) {
+export function limits({ days, gb, home, cold }, old = {}) {
   const out = {};
   if (days && days !== toDays(old.frozenTimePeriodInSecs)) out.frozenTimePeriodInSecs = Math.max(1, Math.round(days * DAY));
   if (gb && gb !== toGb(old.maxTotalDataSizeMB)) out.maxTotalDataSizeMB = Math.max(1, Math.round(gb * 1024));
+  // Tailles par emplacement : un champ vide ou nul veut dire « sans limite ».
+  for (const [size, key] of [[home, 'homePath.maxDataSizeMB'], [cold, COLD]]) {
+    if ((size || 0) !== toGb(old[key] || 0)) out[key] = size ? Math.max(1, Math.round(size * 1024)) : 0;
+  }
   return out;
 }
 
+const COLD = 'coldPath.maxDataSizeMB';
 /** Vrai si ces limites peuvent retirer des événements déjà gardés. */
-export const tighter = (next, old) => next.frozenTimePeriodInSecs < old.frozenTimePeriodInSecs || next.maxTotalDataSizeMB < old.maxTotalDataSizeMB;
+export const tighter = (next, old) => next.frozenTimePeriodInSecs < old.frozenTimePeriodInSecs || next.maxTotalDataSizeMB < old.maxTotalDataSizeMB || (next[COLD] > 0 && !(old[COLD] > 0 && next[COLD] >= old[COLD]));
 
 /** Valeur d'un champ d'entrée : `default` et `$decideOnStartup` veulent dire « rien de choisi ». */
 const chosen = (v) => (['default', '$decideOnStartup'].includes(v) ? '' : v ?? '');

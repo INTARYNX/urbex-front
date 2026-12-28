@@ -42,3 +42,12 @@ test('une entrée se lit et se retrouve dans une recherche', () => {
 test('le contenu d’une application tait ce qui manque et coupe ce qui est long', () => {
   assert.deepEqual(appContents({ views: ['a', 'b', 'c'], inputs: [], roles: ['x'], files: 3 }, 2), [['views', ['a', 'b', '… (3)']], ['roles', ['x']]]);
 });
+
+test('les tailles par emplacement : vide veut dire sans limite', () => {
+  const old = { 'homePath.maxDataSizeMB': 2048, 'coldPath.maxDataSizeMB': 0 };
+  assert.deepEqual(limits({ home: 2, cold: null }, old), {});
+  assert.deepEqual(limits({ home: null, cold: 1.5 }, old), { 'homePath.maxDataSizeMB': 0, 'coldPath.maxDataSizeMB': 1536 });
+  assert.equal(tighter({ 'coldPath.maxDataSizeMB': 1536 }, old), true);
+  assert.equal(tighter({ 'homePath.maxDataSizeMB': 1 }, old), false);
+  assert.equal(tighter({ 'coldPath.maxDataSizeMB': 0 }, { 'coldPath.maxDataSizeMB': 5 }), false);
+});
