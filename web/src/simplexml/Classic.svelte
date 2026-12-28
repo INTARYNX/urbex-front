@@ -6,12 +6,15 @@
   import Inspector from './Inspector.svelte';
   import { INPUT_TYPES, TYPES } from './options.js';
   import { parse } from './parse.js';
+  import Share from '../Share.svelte';
   import { unwrap } from '../suite/view.js';
   import View from './View.svelte';
 
   let { app, name, params, start = false, onparams, onback, onnavigate, onsuite, onsearch, onexpired } = $props();
 
-  let xml = $state(null);
+  let source = $state.raw(null);
+  let sharing = $state(false);
+  let xml = $derived(source?.xml ?? null);
   let user = $state('');
   let error = $state('');
   let view = $state();
@@ -45,13 +48,14 @@
   }
 
   guard(async () => {
-    const [text, me] = await Promise.all([splunk.getView(app, name), splunk.currentUser()]);
-    if (unwrap(text) !== null) return onsuite();
-    [xml, user] = [text, me];
+    const [read, me] = await Promise.all([splunk.getView(app, name), splunk.currentUser()]);
+    if (unwrap(read.xml) !== null) return onsuite();
+    [source, user] = [read, me];
     if (start) begin();
   });
 
   function begin() {
+    sharing = false;
     draft = xml;
     past = future = [];
     path = null;
@@ -115,13 +119,12 @@
   const save = () => guard(async () => {
     parse(draft);
     saving = true;
-    try { await splunk.saveView(app, name, draft); } finally { saving = false; }
-    xml = draft;
+    try { source = await splunk.saveView(source, draft); } finally { saving = false; }
     draft = null;
     sourced = false;
   });
   const remove = () => confirm(tr('Permanently delete “{name}”?', { name: opened.model?.title || name })) && guard(async () => {
-    await splunk.removeView(app, name);
+    await splunk.removeView(source);
     onback();
   });
 
@@ -152,15 +155,17 @@
       <button onclick={redo} disabled={!future.length}>{tr('Redo')}</button>
     {/if}
     <button aria-pressed={sourced} disabled={sourced && !opened.model} onclick={() => { sourced = !sourced; path = null; }}>{sourced ? tr('Visual editor') : tr('Source')}</button>
-    <button onclick={remove}>{tr('Delete')}</button>
+    {#if source.acl.removable}<button onclick={remove}>{tr('Delete')}</button>{/if}
     <button onclick={leave}>{tr('Cancel')}</button>
     <button class="primary" onclick={save} disabled={saving || !dirty}>{saving ? tr('Saving…') : tr('Save')}</button>
   {:else}
     {#if opened.model}<button onclick={refresh}>{tr('Refresh')}</button>{/if}
-    <button disabled={xml === null} onclick={begin}>{tr('Edit')}</button>
+    {#if source?.acl.can_change_perms}<button aria-pressed={sharing} onclick={() => (sharing = !sharing)}>{tr('Share')}</button>{/if}
+    {#if source?.acl.can_write}<button onclick={begin}>{tr('Edit')}</button>{/if}
   {/if}
 </div>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if sharing}<Share view={source} {onexpired} onclose={() => (sharing = false)} onshared={(v) => { source = v; sharing = false; }} />{/if}
 
 {#snippet board()}
   {#key opened.model}

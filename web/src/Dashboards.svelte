@@ -102,7 +102,7 @@
     {#if !error}<progress aria-label={tr('Loading')}></progress>{/if}
   {:else}
     <ul class="dash-list">
-      {#each mine as v (`${v.app}/${v.name}`)}
+      {#each mine as v (`${v.owner}/${v.app}/${v.name}`)}
         <li><button class="card" onclick={() => open(v.app, v.name)}><strong>{v.title}</strong><span class="muted">{v.app}</span></button></li>
       {:else}
         <li class="muted">{tr('No dashboards of yours. Create one, or add a result to one from the search page.')}</li>

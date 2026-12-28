@@ -49,8 +49,8 @@
   {:else if !suites}<progress aria-label={tr('Loading')}></progress>
   {:else}
     <ul class="dash-list">
-      {#each suites as s (`${s.owner}/${s.app}/${s.name}`)}
-        <li><a class="card" href="#{suiteHash(s.app, s.name)}"><strong>{s.title}</strong><span class="muted">{s.app}</span></a></li>
+      {#each suites as s (`${s.owner}/${s.app}/${s.name}/${s.mine}`)}
+        <li><a class="card" href="#{suiteHash(s.app, s.name)}"><strong>{s.title}</strong><span class="muted">{s.app}{s.mine ? '' : ` · ${s.owner && s.owner !== 'nobody' ? tr('shared by {name}', { name: s.owner }) : tr('shared')}`}</span></a></li>
       {:else}
         <li class="muted">{tr('No Suites yet. A new one starts with three linked pages to adapt.')}</li>
       {/each}

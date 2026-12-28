@@ -47,7 +47,8 @@
     try {
       if (target) {
         const { app, name, title: label } = list.find((v) => key(v) === target);
-        await splunk.saveView(app, name, withPanel(await splunk.getView(app, name), type, settings, beside));
+        const view = await splunk.getView(app, name);
+        await splunk.saveView(view, withPanel(view.xml, type, settings, beside));
         saved = { name: target, title: label };
       } else {
         const name = slug(newTitle);
