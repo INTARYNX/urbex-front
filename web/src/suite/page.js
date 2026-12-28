@@ -4,11 +4,13 @@
 //   --- table title="Codes" link="status?code=$row.status$"
 //   index=web host=$name$ | stats count by status
 import { tr } from '../i18n.js';
+import { RISKY } from '../requete.js';
+import { commands } from '../simplexml/drill.js';
 import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 
 export const ATTRIBUTES = {
   suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], include: ['page'], input: ['name', 'title', 'default', 'values', 'multiple'],
-  text: ['title', 'width'], table: ['title', 'link', 'width'], list: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
+  write: ['title', 'fields', 'button', 'width'], text: ['title', 'width'], table: ['title', 'link', 'width'], list: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
 };
 export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Largeurs d'un bloc, en douzièmes de la page.
@@ -41,7 +43,7 @@ export function parse(source) {
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, list, chart, single, map, text, input, tab or include.', { name: type }));
+    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, list, chart, single, map, text, input, write, tab or include.', { name: type }));
     if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
     sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
@@ -51,6 +53,8 @@ export function parse(source) {
   let page;
   let blocks;
   let places;
+  // Champs propres au bloc lu : ils ne viennent pas de l'adresse.
+  let own = [];
   const links = [];
   const link = (target, line) => { checkLink(target, line); links.push([target, line]); };
 
@@ -58,13 +62,14 @@ export function parse(source) {
   const use = (text, line, row = false) => [...(text ?? '').matchAll(TOKEN)].filter((m) => m[1]).map((m) => {
     if (row && m[1].startsWith('row.') && !m[2]) return m;
     if (m[2] || !plain(m[1])) fail(line, tr('“{token}” cannot be used here. A parameter is a plain name, always escaped, without a filter; write $$ for a dollar sign.', { token: m[0] }));
-    names.add(m[1]);
+    if (!own.includes(m[1])) names.add(m[1]);
     uses.add(m[1]);
     return m;
   });
 
   for (const { type, name, line, body, given } of included(sections)) {
     uses = new Set();
+    own = [];
     const text = body.join('\n').trim();
     if (type === 'suite') {
       Object.assign(suite, attributes('suite', text.replace(/\n/g, ' '), 1));
@@ -77,6 +82,7 @@ export function parse(source) {
       page = { name, title: given.title ?? '', range: given.range ?? suite.range, blocks: [], tabs: [], inputs: [], defaults: new Map() };
       blocks = page.blocks;
       page.places = places = [];
+      page.writes = [];
       suite.pages.push(page);
       use(page.title, line);
       checkRange(page.range, line);
@@ -127,8 +133,19 @@ export function parse(source) {
       block.nodes = markdown(text, (target) => link(target, line));
     } else {
       if (!text) fail(line, tr('the search is missing.'));
+      if (type === 'write') {
+        own = (given.fields ?? '').split(',').map((f) => f.trim()).filter(Boolean);
+        const bad = own.find((f, i) => !plain(f) || own.indexOf(f) !== i);
+        if (bad) fail(line, tr('fields takes plain names, each written once: fields="note,owner".'));
+      }
       block.query = search();
       block.uses = [...uses];
+      if (type === 'write') {
+        const unused = own.find((f) => !uses.has(f));
+        if (unused) fail(line, tr('the search does not use the field “{name}”. Write ${name}$ in it.', { name: unused }));
+        Object.assign(block, { fields: own, button: given.button, uses: block.uses.filter((n) => !own.includes(n)), ...destination(text, line) });
+        page.writes.push({ line, fields: own });
+      }
       if (type === 'chart') {
         block.chart = given.type ?? 'line';
         if (!CHARTS.includes(block.chart)) fail(line, tr('unknown chart type “{name}”.', { name: block.chart }));
@@ -152,7 +169,12 @@ export function parse(source) {
     const several = p.inputs.filter((i) => i.multiple).map((i) => i.name);
     const wrong = p.places.find((u) => several.includes(u.name) && !u.listed);
     if (wrong) fail(wrong.line, tr('“{name}” takes several values. Write host IN ({token}).', { name: wrong.name, token: wrong.token }));
+    for (const { line, fields } of p.writes) {
+      const twice = fields.find((f) => p.inputs.some((i) => i.name === f));
+      if (twice) fail(line, tr('the input “{name}” is written twice.', { name: twice }));
+    }
     delete p.places;
+    delete p.writes;
   }
   for (const p of suite.pages) p.names = [...p.names].filter((n) => !p.defaults.has(n));
   return suite;
@@ -218,6 +240,18 @@ function alone(query, { 0: token, index }) {
 
 const listed = (query, { 0: token, index }) => /\bIN\s*\(([^()]*,)?\s*$/i.test(query.slice(0, index)) && /^\s*[,)]/.test(query.slice(index + token.length));
 
+// La table est écrite dans la page, jamais tirée d'un paramètre, et rien d'autre n'agit. Une macro
+// ou un commentaire (`) cacherait une commande à la confirmation.
+const OUTPUT = /^outputlookup\s+((?:\w+=\w+\s+)*)("?)([\w.-]+)\2((?:\s+\w+=\w+)*)$/i;
+
+/** Table qu'écrit une recherche : { table, append }. */
+function destination(query, line) {
+  if (query.includes('`')) fail(line, tr('a search that writes takes no macro and no comment.'));
+  const [, before, , table, after] = commands(query).at(-1).match(OUTPUT) ?? [];
+  if (!table || [...query.matchAll(new RegExp(RISKY, 'gi'))].length !== 1) fail(line, tr('end the search with a single outputlookup, its table written here: | outputlookup append=true notes.csv'));
+  return { table, append: /\bappend=(t|true|1)\b/i.test(`${before}${after}`) };
+}
+
 /** Seuils d'une valeur unique : du vert au rouge, ou l'inverse s'ils décroissent. */
 function levels(text, line) {
   if (!text) return undefined;
@@ -233,12 +267,19 @@ function levels(text, line) {
 // urbex retire aussi les commentaires ``` écrits dans une chaîne.
 const WIDE = /\*|```|(^|\s)([\d.]+|[\da-f:]*:[\da-f:.]*)\/\d+(\s|$)/i;
 
+// Dans un `eval`, une chaîne n'est qu'une valeur : elle n'élargit rien.
+const harmless = (query, name) => {
+  const token = `$${name}$`;
+  const [first, ...rest] = commands(query);
+  return !first.includes(token) && rest.every((c) => !c.includes(token) || (/^eval\s/i.test(c) && !c.includes('[')));
+};
+
 /** Pose les paramètres dans une recherche, entre guillemets et échappés. `defaults` : écrites par l'auteur, ces valeurs peuvent tout prendre. */
 export function fillSearch(query, get, defaults) {
   const { text, missing } = substitute(query, (name) => {
     const value = get(name);
     const given = [defaults?.get(name)].flat();
-    if ([value ?? ''].flat().some((v) => WIDE.test(v) && !given.includes(v))) throw new Error(tr('Search not run: the value of “{name}” would match more than itself (*, address range or ```).', { name }));
+    if ([value ?? ''].flat().some((v) => WIDE.test(v) && !given.includes(v) && (v.includes('```') || !harmless(query, name)))) throw new Error(tr('Search not run: the value of “{name}” would match more than itself (*, address range or ```).', { name }));
     return value;
   }, { filter: (value) => [value].flat().map((v) => quote(String(v))).join(', ') });
   if (missing.length) throw new Error(tr('Search not run, missing: {names}.', { names: missing.join(', ') }));

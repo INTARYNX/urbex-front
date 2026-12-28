@@ -1,7 +1,7 @@
 // Recherche d'une page : paramètres posés, commandes dangereuses refusées, résultats lus.
 import { tr } from '../i18n.js';
 import * as splunk from '../splunk.js';
-import { RISKY } from '../simplexml/board.svelte.js';
+import { RISKY } from '../requete.js';
 import { fillSearch } from './page.js';
 
 /** Recherche prête à partir, ou une erreur qui dit pourquoi elle ne part pas. */

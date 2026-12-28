@@ -6,7 +6,7 @@
   import { choices, EVERY } from './page.js';
   import { prepare, results } from './run.js';
 
-  let { input, range, get, defaults, onchoose, onexpired } = $props();
+  let { input, range, get, written, defaults, onchoose, onexpired } = $props();
 
   let found = $state.raw(null);
   let error = $state('');
@@ -24,6 +24,8 @@
   let latest = $derived(range.latest);
 
   $effect(() => {
+    // Une écriture a pu changer la liste.
+    void written;
     found = null;
     error = '';
     if (!text) return;

@@ -12,8 +12,9 @@
   import { linkTo } from './page.js';
   import { prepare, results } from './run.js';
   import Text from './Text.svelte';
+  import Write from './Write.svelte';
 
-  let { block, range, get, say, defaults, onexpired, onsearch } = $props();
+  let { block, range, get, say, defaults, onexpired, onsearch, onwritten } = $props();
 
   let query = $state('');
   let progress = $state(0);
@@ -33,7 +34,7 @@
       else error = e.message;
     }
   }
-  if (untrack(() => block.query)) run();
+  if (untrack(() => block.query && block.type !== 'write')) run();
 
   // Le lien se pose sur la première colonne qu'il cite.
   let href = $derived(block.link && {
@@ -59,6 +60,7 @@
     </div>
   {/if}
   {#if block.type === 'text'}<div class="up-text"><Text nodes={block.nodes} {get} {say} /></div>
+  {:else if block.type === 'write'}<Write {block} {range} {get} {defaults} {onexpired} {onwritten} />
   {:else if error}<p class="error" role="alert">{error}</p>
   {:else if !data}<progress aria-label={tr('Loading')} value={progress || undefined}></progress>
   {:else if block.type === 'chart'}<Chart {data} options={{ 'charting.chart': block.chart, 'charting.legend.placement': 'bottom' }} />

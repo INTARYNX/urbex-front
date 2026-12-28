@@ -55,6 +55,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `--- map` | `title`, `link` : une carte des colonnes `latitude` et `longitude` (`geostats`) |
 | `--- tab` | `name`, `title` : les blocs qui suivent vont dans cet onglet |
 | `--- include` | `page` : les blocs d'une autre page, voir [Pages incluses](#pages-incluses) |
+| `--- write` | `title`, `fields`, `button` : écrit dans une table, voir [Écriture](#écriture) |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
 | `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
 
@@ -195,6 +196,31 @@ index=web | iplocation clientip | geostats count
   ouvre la page sur cet onglet.
 - Essayé sur urbex et sur Splunk 10.9, comme le choix multiple.
 
+## Écriture
+
+```
+=== host title="Host $name$"
+
+--- write title="Add a note" fields="note" button="Add"
+| makeresults | eval host=$name$, note=$note$, at=now()
+| table host note at | outputlookup append=true notes.csv
+
+--- table title="Notes"
+| inputlookup notes.csv | search host=$name$
+```
+
+- `fields` nomme les textes à saisir. Ils sont tous obligatoires, propres au bloc, et ne vont pas
+  dans l'adresse.
+- **Rien ne s'écrit à l'ouverture d'une page ou d'un lien.** Le bouton ouvre une confirmation, qui
+  montre la recherche exacte et dit si elle ajoute des lignes ou remplace toute la table.
+- La recherche finit par un seul `outputlookup`, dont la table est écrite dans la page. Aucune
+  autre commande qui agit n'est admise, ni macro, ni commentaire : la confirmation doit tout montrer.
+- Une fois l'écriture faite, les autres blocs de la page relisent leurs données.
+  Avant la première écriture, une recherche qui lit la table dit qu'elle n'existe pas.
+- Les droits sont ceux du compte : Splunk et urbex demandent la capacité `output_file`.
+- Une valeur saisie peut contenir `*` ou une plage d'adresses si elle ne sert que dans `eval`.
+- Essayé sur urbex seulement.
+
 ## Depuis un tableau classique
 
 Un tableau classique ouvre une Suite comme il ouvrirait une autre vue, par un drilldown
@@ -241,7 +267,8 @@ lien piégé pourrait y ajouter une commande.
 - Un lien ne mène qu'à une autre page ou à une adresse `http(s)`, dont le serveur est écrit
   dans la page.
 - Un paramètre absent ou vide est signalé, et aucune recherche n'est lancée.
-- Les commandes qui écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) sont refusées.
+- Les commandes qui écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) sont refusées,
+  sauf `outputlookup` dans un bloc `write`, après confirmation.
 
 Restent à la charge de l'auteur : un paramètre utilisé comme motif (`like`, `match`) ou
 comme nom de table (`inputlookup $nom$`) laisse le lien choisir ce motif ou cette table.
@@ -291,4 +318,4 @@ tableaux classiques ont le même bouton.
 
 ## À décider ensuite
 
-- **Écriture** : enregistrer des données depuis une page (`outputlookup`, `collect`) demande une confirmation et une protection contre les liens piégés.
+- **Écriture dans un index** (`collect`), sous les mêmes règles que `outputlookup`.

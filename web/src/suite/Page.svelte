@@ -23,8 +23,10 @@
   let toFill = $derived(page.inputs.filter((i) => missing.includes(i.name)));
   // Même page et mêmes paramètres : seuls la période, l'onglet ou un champ ont changé.
   let place = $derived(String(new URLSearchParams([...params].filter(([k]) => !['earliest', 'latest', 'tab'].includes(k) && !page.inputs.some((i) => i.name === k)))));
+  // Écritures faites ici : les blocs relisent, ceux qui écrivent restent en place.
+  let written = $state(0);
   // Un bloc ne repart que si sa recherche, la période ou l'un de ses paramètres change.
-  const state = (block) => JSON.stringify([block.type, block.query, range, ...(block.uses ?? []).map(get)]);
+  const source = (block) => JSON.stringify([block.type, block.query, ...(block.type === 'write' ? [] : [range, written]), ...(block.uses ?? []).map(get)]);
 
   function tabHash(name) {
     const next = new URLSearchParams(params);
@@ -49,7 +51,7 @@
   </div>
 {/snippet}
 {#snippet one(block)}
-  {#key state(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} />{/key}
+  {#key source(block)}<Block {block} {range} {get} {say} defaults={page.defaults} {onexpired} {onsearch} onwritten={() => written++} />{/key}
 {/snippet}
 
 {#key place}
@@ -63,7 +65,7 @@
 {#if page.inputs.length}
   {#key page.name}
     <div class="sx-inputs">
-      {#each page.inputs as input}<Input {input} {range} {get} defaults={page.defaults} {onexpired} onchoose={(i, v) => onnavigate(choose(page, params, i, v))} />{/each}
+      {#each page.inputs as input}<Input {input} {range} {get} {written} defaults={page.defaults} {onexpired} onchoose={(i, v) => onnavigate(choose(page, params, i, v))} />{/each}
     </div>
   {/key}
 {/if}

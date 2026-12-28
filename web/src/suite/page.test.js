@@ -252,6 +252,28 @@ test('une liste prend ses colonnes par leur nom, sinon dans l’ordre', () => {
   assert.throws(() => parse('--- list'), /2/);
 });
 
+test('un bloc qui écrit dit sa table et n’en laisse pas le choix', () => {
+  const add = '| makeresults | eval host=$name$, note=$note$ | outputlookup append=true notes.csv';
+  const page = parse(`--- write fields="note" button="Add"\n${add}`);
+  const [block] = page.blocks;
+  assert.deepEqual([block.fields, block.uses, block.table, block.append, page.names], [['note'], ['name'], 'notes.csv', true, ['name']]);
+  assert.equal(parse('--- write\n| inputlookup a | outputlookup "a.csv" append=f').blocks[0].append, false);
+  for (const [head, query] of [
+    ['', '| makeresults'], ['', '| makeresults | outputlookup'], ['', '| makeresults | outputlookup $t$'], ['', '| makeresults | outputlookup a.csv | table x'],
+    ['', '| makeresults | outputlookup a.csv | outputlookup b.csv'], ['', '| makeresults | delete | outputlookup b.csv'], ['', '| append [| makeresults | outputlookup a.csv] | outputlookup b.csv'],
+    ['', '`m` | outputlookup a.csv'], ['', '| makeresults ```x``` | outputlookup a.csv'], ['', '| makeresults | collect index=a'], ['', '| makeresults | outputlookup append=$a$ a.csv'],
+    ['fields=note', '| makeresults | outputlookup a.csv'], ['fields="note,note"', add], ['fields="page"', add], ['fields=note link=x', add], ['', ''],
+  ]) assert.throws(() => parse(`--- write ${head}\n${query}`), /\d/, `${head} ${query}`);
+  assert.throws(() => parse(`--- write fields=note\n${add}\n--- input name=note`), /note/);
+});
+
+test('une valeur écrite par eval peut contenir une étoile', () => {
+  const get = from({ note: '10.0.0.0/8 * "x"' });
+  assert.equal(fillSearch('| makeresults | eval note=$note$ | outputlookup a', get), '| makeresults | eval note="10.0.0.0/8 * \\"x\\"" | outputlookup a');
+  for (const query of ['eval note=$note$', '| makeresults | eval a=$note$ | search b=$note$', '| makeresults | eval a=[search b=$note$]']) assert.throws(() => fillSearch(query, get), /note/, query);
+  assert.throws(() => fillSearch('| makeresults | eval note=$note$', from({ note: 'a```b' })), /note/);
+});
+
 test('les seuils vont du vert au rouge, ou l’inverse', () => {
   const levels = (text) => parse(`--- single levels="${text}"\nx`).blocks[0].levels;
   assert.deepEqual(levels('10,50'), { steps: [10, 50], colors: ['0x53a051', '0xf8be34', '0xdc4e41'], down: false });

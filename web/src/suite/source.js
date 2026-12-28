@@ -139,11 +139,12 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
   const next = all.findIndex((s, i) => i > first && s.kind === 'page');
   const page = first < 0 ? [] : all.slice(first, next < 0 ? undefined : next);
   const inputs = page.filter((s) => s.kind === 'input').map((s) => source.slice(s.from, s.body).match(/\bname="?(\w+)/)?.[1]).filter(Boolean);
+  const typedHere = here.kind === 'write' ? (source.slice(here.from, here.body).match(/\bfields="?([^"\n]*)/)?.[1] ?? '').split(',').map((f) => f.trim()).filter(Boolean) : [];
   const used = page.length ? [...source.slice(page[0].from, page.at(-1).to).matchAll(/\$([a-z_]\w*)\$/gi)].map((m) => m[1]) : [];
   // Ceux des pages incluses ne sont pas écrits ici.
   const read = pages.find((p) => p.name === page[0]?.name);
   const given = read ? [...read.inputs.map((i) => i.name), ...read.names] : [];
-  const parameters = unique([...inputs, ...used, ...given]).map((n) => `$${n}$`);
+  const parameters = unique([...typedHere, ...inputs, ...used, ...given]).map((n) => `$${n}$`);
   // Un « $ » sans son pareil sur la ligne ouvre un paramètre.
   const opened = line.split('$').length % 2 === 0 && line.match(/\$[\w.]*$/)?.[0];
 
@@ -184,5 +185,7 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
   const raw = !TRANSFORMS.test(before.slice(0, before.lastIndexOf('|') + 1));
   const summary = { ...Object.fromEntries(fields.map((f) => [f, {}])), ...(raw && seen) };
   const found = complete(source.slice(here.body, here.to), cursor - here.body, known, summary, asked);
-  return found && { ...found, start: found.start + here.body };
+  // Seul un bloc qui écrit accepte cette commande.
+  const items = found?.items.filter((i) => here.kind === 'write' || i.label !== 'outputlookup');
+  return items?.length ? { ...found, items, start: found.start + here.body } : null;
 }

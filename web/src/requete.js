@@ -1,3 +1,6 @@
+// Commandes qui écrivent ou agissent : un tableau reçu de l'extérieur ne les lance pas sans accord.
+export const RISKY = /\|\s*(delete|outputlookup|outputcsv|outputtext|collect|mcollect|meventcollect|tscollect|sendemail|sendalert|script|run|runshellscript|dump|dbxoutput|crawl|createrss)\b/i;
+
 /** Sépare la recherche de base de la suite, au premier « | » hors guillemets et sous-recherches. */
 export function splitPipe(query) {
   let quoted = false;
