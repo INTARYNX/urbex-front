@@ -128,6 +128,7 @@ index=web | iplocation clientip | geostats count
 - Les blocs écrits avant le premier onglet restent toujours visibles. **Seul l'onglet ouvert
   lance ses recherches.** Il est dans l'adresse : `link="host?name=$row.host$&tab=errors"`
   ouvre la page sur cet onglet.
+- Essayé sur urbex et sur Splunk 10.9, comme le choix multiple.
 
 ## Depuis un tableau classique
 
