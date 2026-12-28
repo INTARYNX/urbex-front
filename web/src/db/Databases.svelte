@@ -11,7 +11,8 @@
   import ConnectionForm from './ConnectionForm.svelte';
   import InputForm from './InputForm.svelte';
 
-  let { onexpired, onsearch } = $props();
+  /** `last` : la dernière recherche faite, { query, range }. */
+  let { last, onexpired, onsearch } = $props();
 
   let data = $state.raw(null);
   let indexes = $state.raw([]);
@@ -154,8 +155,8 @@
         {:else if t?.error}<p class="error" role="status">{t.error}</p>
         {:else if t}<p class="db-ok" role="status">{tr('Connected in {ms} ms', { ms: fmt(t.ms) })}</p>{/if}
         {#if browsed === c.name && !paused(c)}
-          <Browse connection={c} creator={data.creator} {onexpired} onclose={() => (browsed = '')}
-            onsearch={(query) => onsearch({ query, earliest: '-24h', latest: 'now' })} onread={(draft) => edit('input', undefined, draft)} />
+          <Browse connection={c} {last} creator={data.creator} {onexpired} onclose={() => (browsed = '')}
+            onsearch={(query, earliest = '-24h') => onsearch({ query, earliest, latest: 'now' })} onread={(draft) => edit('input', undefined, draft)} />
         {/if}
       </section>
     {/if}

@@ -81,7 +81,7 @@ Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherch
 
 ## Bases
 
-Avec urbex, l'onglet « Bases » déclare des connexions à PostgreSQL et SQL Server, les teste, et planifie des lectures : les lignes d'une requête deviennent des événements d'un index. Le bouton « Tables » montre ce que le compte de la connexion peut lire, avec les colonnes et les premières lignes ; de là, un clic ouvre la recherche ou prépare une lecture planifiée. Un changement vaut tout de suite. L'onglet n'apparaît que pour les comptes qui ont droit aux bases ; il n'existe pas avec Splunk, où DB Connect a son propre écran.
+Avec urbex, l'onglet « Bases » déclare des connexions à PostgreSQL et SQL Server, les teste, et planifie des lectures : les lignes d'une requête deviennent des événements d'un index. Le bouton « Tables » montre ce que le compte de la connexion peut lire, avec les colonnes et les premières lignes ; de là, un clic ouvre la recherche ou prépare une lecture planifiée. « Ajouter à des événements » écrit la recherche `dbxlookup` qui complète des événements avec une table, par exemple le nom du client à partir de `client_id`, et compte ceux qui ont trouvé leur ligne. Un changement vaut tout de suite. L'onglet n'apparaît que pour les comptes qui ont droit aux bases ; il n'existe pas avec Splunk, où DB Connect a son propre écran.
 
 ## Alertes
 

@@ -3,10 +3,11 @@
   import { tr, trn } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import { fmt } from '../format.js';
+  import Enrich from './Enrich.svelte';
   import ResultTable from '../ResultTable.svelte';
   import { MOST_TABLES, draftRead, firstRows, listColumns, listTables, tableSearch } from './catalog.js';
 
-  let { connection, creator, onexpired, onsearch, onread, onclose } = $props();
+  let { connection, creator, last, onexpired, onsearch, onread, onclose } = $props();
 
   let tables = $state.raw(null);
   let filter = $state('');
@@ -15,6 +16,7 @@
   let sample = $state.raw(null);
   let error = $state('');
   let sampleError = $state('');
+  let enriching = $state(false);
 
   let schemas = $derived(Object.entries(Object.groupBy(
     (tables ?? []).filter((t) => `${t.schema}.${t.name}`.toLowerCase().includes(filter.trim().toLowerCase())),
@@ -38,6 +40,7 @@
     reading = new AbortController();
     const { signal } = reading;
     table = t;
+    enriching = false;
     columns = sample = null;
     error = sampleError = '';
     listColumns(connection, t, signal).then((l) => !signal.aborted && (columns = l), (e) => !signal.aborted && (error = explain(e, signal)));
@@ -79,6 +82,7 @@
         {#if columns}<span class="muted">{trn(columns.length, '{n} column', '{n} columns')}</span>{/if}
         <span class="spacer"></span>
         <button onclick={() => onsearch(tableSearch(connection, table))}>{tr('Search')}</button>
+        <button aria-expanded={enriching} disabled={!columns} onclick={() => (enriching = !enriching)}>{tr('Add to events')}</button>
         {#if creator}<button disabled={!columns} onclick={() => onread(draftRead(connection, table, columns))}>{tr('Schedule a read')}</button>{/if}
       </div>
       {#if columns}
@@ -86,7 +90,9 @@
           {#each columns as c (c.name)}<li><strong>{c.name}</strong> <span class="muted">{c.type}{c.key ? ` · ${tr('key')}` : c.nullable ? '' : ` · ${tr('required')}`}</span></li>{/each}
         </ul>
       {/if}
-      {#if sampleError}<p class="error">{sampleError}</p>
+      {#if enriching && columns}
+        <Enrich {connection} {table} {columns} {last} {onexpired} {onsearch} onclose={() => (enriching = false)} />
+      {:else if sampleError}<p class="error">{sampleError}</p>
       {:else if !sample}<progress aria-label={tr('Loading')}></progress>
       {:else if sample.rows.length}<ResultTable fields={sample.fields} rows={sample.rows} />
       {:else}<p class="muted">{tr('No rows.')}</p>{/if}

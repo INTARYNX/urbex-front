@@ -59,7 +59,7 @@ export function restarts(form, conf) {
   return ['connection', 'rising', 'column', 'start'].some((k) => old[k] !== form[k]);
 }
 
-const quote = (text) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+export const quote = (text) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /** `dbxquery` avec ses options : `params`, `maxrows`. */
 export const dbxquery = (connection, query, { params, maxrows } = {}) =>
