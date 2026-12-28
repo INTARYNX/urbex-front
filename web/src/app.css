@@ -405,6 +405,11 @@ main a { color: var(--accent); }
 .admin-list tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
 .admin-list .link { font-size: inherit; font-weight: 600; }
 .admin-actions { white-space: nowrap; text-align: right; }
+.admin-list .admin-path { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
+.admin-list tr.off th, .admin-list tr.off td { color: var(--ink-soft); }
+.admin-collector { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+.admin-token summary { cursor: pointer; }
+.admin-token code { overflow-wrap: anywhere; }
 .db-form .admin-find { width: min(260px, 100%); }
 .admin-abilities { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 4px 16px; max-height: 260px; overflow: auto; }
 .admin-abilities span { overflow-wrap: anywhere; }

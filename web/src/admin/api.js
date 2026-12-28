@@ -12,7 +12,8 @@ const one = (path, name) => `${path}/${encodeURIComponent(name)}`;
 export async function abilities() {
   const { username, capabilities = [] } = await currentContext();
   const can = (c) => capabilities.includes(c);
-  return { username, indexes: can('indexes_edit'), users: can('edit_user'), roles: can('edit_roles') };
+  const inputs = { monitor: can('edit_monitor'), 'tcp/raw': can('edit_tcp'), udp: can('edit_udp'), http: can('edit_token_http') };
+  return { username, indexes: can('indexes_edit'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
 }
 
 export const indexes = async () => (await list('/services/data/indexes', { datatype: 'all' })).map(item);
@@ -34,6 +35,18 @@ export const saveUser = (name, values) => send(name ? one(USERS, name) : USERS, 
 export const removeUser = (name) => drop(one(USERS, name));
 export const saveRole = (name, values) => send(name ? one(ROLES, name) : ROLES, values);
 export const removeRole = (name) => drop(one(ROLES, name));
+
+// Entrées : une route par sorte (`monitor`, `tcp/raw`, `udp`, `http`). Dans un nom, Splunk attend des `/` codés deux fois.
+const inputPath = (kind, app, name) => `/servicesNS/nobody/${encodeURIComponent(app || 'search')}/data/inputs/${kind}${name ? `/${encodeURIComponent(name).replaceAll('%2F', '%252F')}` : ''}`;
+const COLLECTOR = '/servicesNS/nobody/splunk_httpinput/data/inputs/http';
+export const inputs = async (kind) => (await list(`/servicesNS/-/-/data/inputs/${kind}`)).map(item);
+/** Sans objet d'origine, crée l'entrée : son nom est dans `values`. */
+export const saveInput = (kind, old, values) => send(old.name ? inputPath(kind, old.acl.app, old.name) : kind === 'http' ? COLLECTOR : inputPath(kind), values);
+export const switchInput = (kind, { name, acl, disabled }) => send(`${inputPath(kind, acl.app, name)}/${disabled ? 'enable' : 'disable'}`, {});
+export const removeInput = (kind, { name, acl }) => drop(inputPath(kind, acl.app, name));
+/** Port de la collecte HTTP : `disabled`, `port`, `enableSSL`. */
+export const collector = async () => item((await list(`${COLLECTOR}/http`))[0]);
+export const saveCollector = (values) => send(`${COLLECTOR}/http`, values);
 
 export async function server() {
   const [info] = (await list('/services/server/info')).map(item);

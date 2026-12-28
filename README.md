@@ -77,10 +77,11 @@ Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selo
 
 ## Administration
 
-L'onglet apparaît aux comptes qui peuvent gérer des index, des comptes ou des rôles, sur urbex comme sur Splunk :
+L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des comptes ou des rôles, sur urbex comme sur Splunk :
 
 - **Serveur** : version, démarrage, taille des index, place sur les disques.
 - **Index** : événements, taille, dates ; créer, supprimer, régler la durée et la taille gardées.
+- **Entrées** : fichiers surveillés, ports TCP et UDP, jetons HTTP et port de la collecte ; créer, régler, couper, supprimer.
 - **Comptes** : créer, modifier, supprimer ; rôles, mot de passe, fuseau.
 - **Rôles** : héritage, index lisibles, filtre d'événements, capacités.
 

@@ -26,6 +26,22 @@ export function limits({ days, gb }, old = {}) {
 /** Vrai si ces limites peuvent retirer des événements déjà gardés. */
 export const tighter = (next, old) => next.frozenTimePeriodInSecs < old.frozenTimePeriodInSecs || next.maxTotalDataSizeMB < old.maxTotalDataSizeMB;
 
+/** Valeur d'un champ d'entrée : `default` et `$decideOnStartup` veulent dire « rien de choisi ». */
+const chosen = (v) => (['default', '$decideOnStartup'].includes(v) ? '' : v ?? '');
+
+/** Champs d'un formulaire d'entrée, lus dans l'objet du serveur ; `fields` : nom du paramètre → clé lue. */
+export const inputDraft = (fields, old) => Object.fromEntries(Object.entries(fields).map(([param, name]) => [param, chosen(old[name])]));
+
+/** Recherche des événements qu'une entrée a apportés. */
+export function inputSearch(kind, { name, source, index }) {
+  const from = chosen(source) || { monitor: name, http: `http:${name.replace(/^http:\/\//, '')}` }[kind] || `${kind.slice(0, 3)}:${name.split(':').pop()}`;
+  const quote = (text) => `source="${text.replaceAll('...', '*').replaceAll('\\', '\\\\')}"`;
+  // Un dossier surveillé donne à chaque événement le nom de son fichier ; `...` vaut pour toute suite de dossiers.
+  const slash = name.includes('\\') ? '\\' : '/';
+  const where = kind === 'monitor' && !chosen(source) ? `(${quote(from)} OR ${quote(`${from.replace(/[\\/]$/, '')}${slash}*`)})` : quote(from);
+  return `index=${chosen(index) || 'main'} ${where}`;
+}
+
 const key = (v) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v ?? '');
 
 /** Champs différents de l'objet d'origine ; une liste vidée s'envoie vide. */

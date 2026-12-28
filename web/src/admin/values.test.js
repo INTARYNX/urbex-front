@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changed, limits, patterns, tighter } from './values.js';
+import { changed, inputDraft, inputSearch, limits, patterns, tighter } from './values.js';
 
 const old = { frozenTimePeriodInSecs: 188697600, maxTotalDataSizeMB: 500000 };
 
@@ -18,4 +18,14 @@ test('un formulaire n’envoie que ses différences', () => {
   assert.deepEqual(changed({ imported_roles: ['power', 'user'], srchFilter: '', capabilities: [] }, role), { capabilities: '' });
   assert.deepEqual(changed({ name: 'x', srchFilter: '', capabilities: [] }), { name: 'x' });
   assert.deepEqual(patterns(['web', 'main'], ['old*', '*']), ['*', '_*', 'main', 'old*', 'web']);
+});
+
+test('une entrée se lit et se retrouve dans une recherche', () => {
+  const old = { index: 'default', host: '$decideOnStartup', sourcetype: 'app' };
+  assert.deepEqual(inputDraft({ index: 'index', host: 'host', 'rename-source': 'source', sourcetype: 'sourcetype' }, old), { index: '', host: '', 'rename-source': '', sourcetype: 'app' });
+  assert.equal(inputSearch('tcp/raw', { name: 'web1:9514', index: 'default' }), 'index=main source="tcp:9514"');
+  assert.equal(inputSearch('udp', { name: '514', index: 'reseau', source: 'syslog' }), 'index=reseau source="syslog"');
+  assert.equal(inputSearch('http', { name: 'http://appli', index: 'web' }), 'index=web source="http:appli"');
+  assert.equal(inputSearch('monitor', { name: '/var/log/' }), 'index=main (source="/var/log/" OR source="/var/log/*")');
+  assert.equal(inputSearch('monitor', { name: 'C:\\logs\\*.log' }), 'index=main (source="C:\\\\logs\\\\*.log" OR source="C:\\\\logs\\\\*.log\\\\*")');
 });
