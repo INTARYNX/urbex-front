@@ -93,6 +93,7 @@ les recherches qui l'utilisent repartent. Les champs s'affichent en haut de la p
   comparerait à une étoile, et `host=*` écarte les événements sans champ `host`.
 - Une liste peut dépendre d'un autre champ. Changer ce dernier la ramène à sa valeur par défaut.
 - Un lien vers une autre page ne transmet pas un champ resté sur « Tous ».
+- Essayé sur urbex et sur Splunk 10.9.
 
 ## Depuis un tableau classique
 
