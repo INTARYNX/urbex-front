@@ -196,6 +196,44 @@ test('les blocs vont dans leur onglet, les valeurs uniques côte à côte', () =
   for (const wrong of ['tab', 'tab name="a b"', 'tab name=a\nindex=x', 'tab name=a\n--- tab name=a', 'suite\nx', 'page\nx', 'constructor\nx']) assert.throws(() => parse(`--- ${wrong}`), /\d/, wrong);
 });
 
+test('une page incluse apporte ses blocs, ses champs et ses paramètres', () => {
+  const suite = parseSuite(`=== a title="A"
+--- text
+t
+--- include page=head
+--- tab name=one
+--- include page=foot
+--- table
+index=x
+=== head title="ignored $z$"
+--- input name=host default="*"
+--- single
+index=x host=$host$ user=$user$
+--- include page=foot
+=== foot
+--- text
+[a](a)`);
+  const [a, head, foot] = suite.pages;
+  assert.deepEqual(a.blocks.map((b) => b.type), ['text', 'single', 'text']);
+  assert.deepEqual(a.tabs[0].blocks.map((b) => b.type), ['text', 'table']);
+  assert.deepEqual([a.title, a.names, a.inputs.map((i) => i.name), a.defaults.get('host')], ['A', ['user'], ['host'], '*']);
+  assert.deepEqual([head.blocks.length, head.names, foot.blocks.length], [2, ['z', 'user'], 1]);
+  const wrong = (text, line) => assert.throws(() => parseSuite(text), (e) => e.line === line, text);
+  wrong('=== a\n--- include page=a', 2);
+  wrong('=== a\n--- include page=b\n=== b\n--- include page=a', 4);
+  wrong('=== a\n--- include page=c\n=== b', 2);
+  wrong('=== a\n--- include\n=== b', 2);
+  wrong('=== a\n--- include page=b\nindex=x\n=== b', 2);
+  wrong('=== a\n--- include page=b\n=== b\n--- tab name=t', 2);
+  // Une faute dans la page incluse garde sa ligne ; un champ venu deux fois aussi.
+  wrong('=== a\n--- include page=b\n=== b\n--- table', 4);
+  wrong('=== a\n--- include page=b\n--- include page=b\n=== b\n--- input name=i', 5);
+  // Des inclusions en cascade ne débordent pas.
+  const twice = Array.from({ length: 40 }, (_, i) => `=== p${i}\n--- include page=p${i + 1}\n--- include page=p${i + 1}`).join('\n');
+  assert.throws(() => parseSuite(`${twice}\n=== p40\n--- text\nx`), /blocks/);
+  assert.equal(parseSuite(`${twice}\n=== p40`).pages[0].blocks.length, 0);
+});
+
 test('les blocs qui ont une largeur se suivent tant qu’ils tiennent', () => {
   const lines = (...widths) => rows(parse(widths.map((w) => `--- ${w.startsWith('single') ? w : `table ${w && `width=${w}`}`}\nx`).join('\n')).blocks).map((r) => r.map((b) => b.width ?? 0));
   assert.deepEqual(lines('1/3', '1/3', '1/3', '1/2', '2/3'), [[4, 4, 4], [6], [8]]);

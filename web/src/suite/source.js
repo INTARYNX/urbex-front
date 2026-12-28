@@ -69,7 +69,7 @@ export function columns(query) {
 
 // Après ces commandes, les champs des événements n'existent plus.
 const TRANSFORMS = /\|\s*(stats|chart|timechart|geostats|top|rare|table|xyseries|transpose)\b/i;
-const searches = (kind) => !['suite', 'page', 'text', 'tab'].includes(kind);
+const searches = (kind) => !['suite', 'page', 'text', 'tab', 'include'].includes(kind);
 
 /**
  * Recherche qui dit quels champs ont les événements visés au curseur, et sa période ; null s'il n'y a
@@ -116,7 +116,7 @@ export function seenIn(rows) {
 
 const RANGES = ['-15m', '-1h', '-24h', '-7d', '-30d', '@d'];
 // Écriture d'un attribut : sans guillemets quand sa valeur se choisit dans une liste.
-const BARE = { type: 'type=', range: 'range=', name: 'name=', multiple: 'multiple=yes ', width: 'width=' };
+const BARE = { type: 'type=', range: 'range=', name: 'name=', multiple: 'multiple=yes ', width: 'width=', page: 'page=' };
 
 /** Propositions au curseur : { start, items: [{ label, insert, back }] }, `back` : recul du curseur après l'ajout. `pages` : celles de la dernière version juste ; `asked` : demandé au clavier ; `seen` : les champs des données. */
 export function suggest(source, cursor, known = {}, pages = [], asked = false, seen = {}) {
@@ -140,7 +140,10 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
   const page = first < 0 ? [] : all.slice(first, next < 0 ? undefined : next);
   const inputs = page.filter((s) => s.kind === 'input').map((s) => source.slice(s.from, s.body).match(/\bname="?(\w+)/)?.[1]).filter(Boolean);
   const used = page.length ? [...source.slice(page[0].from, page.at(-1).to).matchAll(/\$([a-z_]\w*)\$/gi)].map((m) => m[1]) : [];
-  const parameters = unique([...inputs, ...used]).map((n) => `$${n}$`);
+  // Ceux des pages incluses ne sont pas écrits ici.
+  const read = pages.find((p) => p.name === page[0]?.name);
+  const given = read ? [...read.inputs.map((i) => i.name), ...read.names] : [];
+  const parameters = unique([...inputs, ...used, ...given]).map((n) => `$${n}$`);
   // Un « $ » sans son pareil sur la ligne ouvre un paramètre.
   const opened = line.split('$').length % 2 === 0 && line.match(/\$[\w.]*$/)?.[0];
 
@@ -163,12 +166,12 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
     }
     if (name) {
       if (opened) return offer(opened, parameters);
-      return offer(value, { type: CHARTS, multiple: ['yes'], default: [EVERY], range: RANGES, width: Object.keys(WIDTHS) }[name] ?? []);
+      return offer(value, { type: CHARTS, multiple: ['yes'], default: [EVERY], range: RANGES, width: Object.keys(WIDTHS), page: pages.map((p) => p.name).filter((n) => n !== page[0]?.name) }[name] ?? []);
     }
     if (quoted || !(here.kind === 'suite' ? /(^|\s)\w*$/ : /^(===|---)[ \t]+[\w-]+[ \t](.*[ \t])?\w*$/).test(line)) return null;
     const typed = line.match(/\w*$/)[0];
-    const given = [...source.slice(here.from, here.kind === 'suite' ? here.to : here.body).matchAll(/(\w+)=/g)].map((m) => m[1]);
-    const left = (Object.hasOwn(ATTRIBUTES, here.kind) ? ATTRIBUTES[here.kind] : []).filter((a) => !given.includes(a));
+    const written = [...source.slice(here.from, here.kind === 'suite' ? here.to : here.body).matchAll(/(\w+)=/g)].map((m) => m[1]);
+    const left = (Object.hasOwn(ATTRIBUTES, here.kind) ? ATTRIBUTES[here.kind] : []).filter((a) => !written.includes(a));
     return offer(typed, left.map((a) => (BARE[a] ? { label: a, insert: BARE[a] } : { label: a, insert: `${a}=""`, back: 1 })));
   }
 
