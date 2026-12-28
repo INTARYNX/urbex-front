@@ -10,6 +10,10 @@ test('une vue partagée garde ses droits, même pour un rôle inconnu', () => {
   assert.deepEqual(rights({ perms: { read: ['ventes'], write: [] } }, ['user']), { roles: ['user', 'ventes'], read: ['ventes'], write: [] });
 });
 
+test('une liste vide de Splunk n’est pas un rôle sans nom', () => {
+  assert.deepEqual(rights({ perms: { read: ['', 'user'], write: [''] } }, ['user']), { roles: ['user'], read: ['user'], write: [] });
+});
+
 test('qui modifie lit aussi', () => {
   assert.deepEqual(permissions(['user'], ['power']), { read: ['power', 'user'], write: ['power'] });
   assert.deepEqual(permissions(['*', 'user'], []), { read: ['*'], write: [] });

@@ -148,7 +148,7 @@ tableaux classiques ont le même bouton.
 - Seul un rôle qui écrit dans l'application peut y partager (`admin` et `power` dans `search`).
 - Partager une Suite ne donne pas accès aux données : les recherches gardent les droits de
   la personne qui ouvre la page.
-- Essayé sur urbex avec trois comptes. Le partage par ce bouton reste à essayer sur Splunk.
+- Essayé sur urbex avec deux comptes, et sur Splunk 10.9 avec le compte `admin` seul.
 
 ## À décider ensuite
 

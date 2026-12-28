@@ -2,9 +2,11 @@
 
 /** Rôles proposés, ceux de la vue compris, et rôles cochés au départ. */
 export function rights({ perms }, known) {
-  const read = perms?.read ?? ['*'];
+  // Splunk rend une liste vide sous la forme [""].
+  const listed = (list) => list?.filter(Boolean);
+  const read = listed(perms?.read) ?? ['*'];
   // Les rôles qui écrivent d'office dans l'application de recherche de Splunk.
-  const write = perms?.write ?? known.filter((r) => r === 'admin' || r === 'power');
+  const write = listed(perms?.write) ?? known.filter((r) => r === 'admin' || r === 'power');
   const roles = [...new Set([...known, ...read, ...write])].filter((r) => r !== '*').sort();
   return { roles, read, write };
 }
