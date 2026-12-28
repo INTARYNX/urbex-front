@@ -82,6 +82,8 @@ Un fichier texte par page, où chaque recherche alimente un tableau ou un graphi
 ## Alertes
 
 « Créer une alerte » planifie la dernière recherche dans Splunk : déclenchement au-delà d'un nombre de résultats sur une fenêtre donnée.
+Une alerte peut se taire un temps après un déclenchement et envoyer un courriel, avec les vingt premiers résultats ; le serveur de courrier se règle dans Splunk ou urbex.
+Pour que les liens du message mènent à ce front, donner son adresse au réglage `hostname` de `[email]` (`alert_actions.conf`).
 La page « Alertes » montre les déclenchements (conservés 7 jours), permet de suspendre et supprimer.
 Tant qu'un onglet du front est ouvert, un compteur signale les nouveaux déclenchements, et le navigateur les notifie si on l'a autorisé. Aucun courriel n'est envoyé.
 Cette surveillance entretient la session Splunk : se déconnecter sur un poste partagé.

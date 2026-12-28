@@ -127,7 +127,7 @@ export async function listAlerts() {
   return entry.filter((e) => e.content.description === MARK).map((e) => ({ name: e.name, ...e.content }));
 }
 
-export async function createAlert({ name, search, earliest, cron, threshold }) {
+export async function createAlert({ name, search, earliest, cron, threshold, silence, email }) {
   await call(await savedPath(), {
     method: 'POST',
     params: {
@@ -135,6 +135,8 @@ export async function createAlert({ name, search, earliest, cron, threshold }) {
       is_scheduled: 1, cron_schedule: cron, 'dispatch.earliest_time': earliest, 'dispatch.latest_time': 'now',
       alert_type: 'number of events', alert_comparator: 'greater than', alert_threshold: threshold,
       'alert.track': 1, 'alert.severity': 4, 'alert.expires': '7d',
+      ...(silence && { 'alert.suppress': 1, 'alert.suppress.period': silence }),
+      ...(email && { actions: 'email', 'action.email.to': email, 'action.email.sendresults': 1, 'action.email.inline': 1, 'action.email.maxresults': 20 }),
     },
   });
 }

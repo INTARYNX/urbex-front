@@ -8,6 +8,11 @@
   import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
   import { untrack } from 'svelte';
 
+  // Liens d'un message d'alerte, dans la forme de Splunk Web : /app/<app>/@go?sid=… et /app/<app>/alert?s=…
+  const sid = /^\/app\/[^/]+\/@go$/.test(location.pathname) && new URLSearchParams(location.search).get('sid');
+  if (sid && /^[\w.@-]+$/.test(sid)) history.replaceState(null, '', `/#${new URLSearchParams({ q: `| loadjob ${sid}` })}`);
+  else if (/^\/app\/[^/]+\/alert$/.test(location.pathname)) history.replaceState(null, '', '/#alerts');
+
   const initial = new URLSearchParams(location.hash.slice(1));
 
   let logged = $state(splunk.hasSession());
