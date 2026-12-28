@@ -1,6 +1,5 @@
 export default {
   // Général
-  'Log explorer': 'Exploration des journaux',
   'Sign in with a Splunk account': 'Connexion avec un compte Splunk',
   'User': 'Utilisateur',
   'Password': 'Mot de passe',

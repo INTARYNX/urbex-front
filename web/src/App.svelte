@@ -134,7 +134,7 @@
 {#if !logged}
   <main class="login">
     <form onsubmit={signIn}>
-      <h1>{tr('Log explorer')}</h1>
+      <h1 class="brand">URBEX</h1>
       <p class="muted">{tr('Sign in with a Splunk account')}</p>
       <label>{tr('User')} <input bind:value={username} autocomplete="username" required /></label>
       <label>{tr('Password')} <input type="password" bind:value={password} autocomplete="current-password" required /></label>
@@ -145,7 +145,7 @@
   </main>
 {:else}
   <header>
-    <h1>{tr('Log explorer')}</h1>
+    <h1 class="brand">URBEX</h1>
     <nav class="tabs">
       <button aria-current={page === 'search' ? 'page' : undefined} onclick={() => show('search')}>{tr('Search')}</button>
       <button aria-current={page === 'dashboards' ? 'page' : undefined} onclick={() => show('dashboards')}>{tr('Dashboards')}</button>
