@@ -56,6 +56,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `--- tab` | `name`, `title` : les blocs qui suivent vont dans cet onglet |
 | `--- include` | `page` : les blocs d'une autre page, voir [Pages incluses](#pages-incluses) |
 | `--- write` | `title`, `fields`, `button` : écrit dans une table ou un index, voir [Écriture](#écriture) |
+| `--- field` | `name`, `title`, `default`, `values` : décrit un champ du bloc `write` qui précède |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
 | `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
 
@@ -211,6 +212,21 @@ index=web | iplocation clientip | geostats count
 
 - `fields` nomme les textes à saisir. Ils sont tous obligatoires, propres au bloc, et ne vont pas
   dans l'adresse.
+- `--- field`, juste après le bloc, décrit un de ces champs : son titre, sa valeur de départ, et sa
+  liste de choix, prise dans `values` ou dans une recherche, comme pour un champ de page :
+
+  ```
+  --- write title="Follow up" fields="status,owner,note" button="Save"
+  | makeresults | eval host=$name$, status=$status$, owner=$owner$, note=$note$
+  | table host status owner note | outputlookup append=true follow.csv
+
+  --- field name=status title="Status" values="open,handled" default=open
+
+  --- field name=owner title="Owner"
+  | inputlookup team.csv | table user
+  ```
+
+  Cette recherche peut utiliser les paramètres de la page, pas les autres champs du bloc.
 - **Rien ne s'écrit à l'ouverture d'une page ou d'un lien.** Le bouton ouvre une confirmation, qui
   montre la recherche exacte et dit si elle ajoute des lignes ou remplace toute la table.
 - La recherche finit par un seul `outputlookup` ou `collect`, dont la destination est écrite dans la page. Aucune
@@ -333,4 +349,3 @@ tableaux classiques ont le même bouton.
 
 ## À décider ensuite
 
-- **Listes de choix** dans les champs d'un bloc `write`.

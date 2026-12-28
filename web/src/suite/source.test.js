@@ -59,6 +59,7 @@ test('un bloc qui écrit propose ses champs et outputlookup', () => {
   assert.deepEqual(labels(`${p}| eval a=$¦`), ['$note$', '$owner$']);
   assert.deepEqual(labels(`${p}| outp¦`), ['outputlookup']);
   assert.deepEqual(labels('=== p\n--- table\n| makeresults | outp¦'), null);
+  assert.deepEqual(labels(`${p}\n--- field name=¦`), ['note', 'owner']);
 });
 
 test('un lien propose les pages, leurs paramètres et les colonnes', () => {

@@ -10,7 +10,7 @@ import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 
 export const ATTRIBUTES = {
   suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], include: ['page'], input: ['name', 'title', 'default', 'values', 'multiple'],
-  write: ['title', 'fields', 'button', 'width'], text: ['title', 'width'], table: ['title', 'link', 'width'], list: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
+  write: ['title', 'fields', 'button', 'width'], field: ['name', 'title', 'default', 'values'], text: ['title', 'width'], table: ['title', 'link', 'width'], list: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
 };
 export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Largeurs d'un bloc, en douzièmes de la page.
@@ -43,7 +43,7 @@ export function parse(source) {
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, list, chart, single, map, text, input, write, tab or include.', { name: type }));
+    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, list, chart, single, map, text, input, write, field, tab or include.', { name: type }));
     if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
     sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
@@ -55,6 +55,8 @@ export function parse(source) {
   let places;
   // Champs propres au bloc lu : ils ne viennent pas de l'adresse.
   let own = [];
+  // Bloc qui écrit, tant que ne le suivent que des descriptions de ses champs.
+  let writer;
   const links = [];
   const link = (target, line) => { checkLink(target, line); links.push([target, line]); };
 
@@ -70,6 +72,7 @@ export function parse(source) {
   for (const { type, name, line, body, given } of included(sections)) {
     uses = new Set();
     own = [];
+    if (type !== 'field') writer = undefined;
     const text = body.join('\n').trim();
     if (type === 'suite') {
       Object.assign(suite, attributes('suite', text.replace(/\n/g, ' '), 1));
@@ -122,6 +125,20 @@ export function parse(source) {
       page.inputs.push(input);
       continue;
     }
+    if (type === 'field') {
+      const field = writer?.fields.find((f) => f.name === given.name);
+      if (!field) fail(line, tr('a field follows the block that writes it: --- write fields="status"'));
+      if (field.described) fail(line, tr('the field “{name}” is written twice.', { name: field.name }));
+      const values = given.values?.split(',').map((v) => v.trim()).filter(Boolean);
+      if (values && text) fail(line, tr('an input takes its list from values or from a search, not both.'));
+      const query = search();
+      const other = writer.fields.find((f) => uses.has(f.name));
+      if (other) fail(line, tr('the list of “{name}” cannot depend on a field of the same form.', { name: field.name }));
+      if (given.default === EVERY || (values && given.default && !values.includes(given.default))) fail(line, tr('the default value of “{name}” is not in its list.', { name: field.name }));
+      Object.assign(field, { title: given.title, default: given.default, values, query, uses: [...uses], described: true });
+      writer.uses.push(...uses);
+      continue;
+    }
     const block = { type, title: given.title };
     use(block.title, line);
     if (given.width) {
@@ -143,8 +160,9 @@ export function parse(source) {
       if (type === 'write') {
         const unused = own.find((f) => !uses.has(f));
         if (unused) fail(line, tr('the search does not use the field “{name}”. Write ${name}$ in it.', { name: unused }));
-        Object.assign(block, { fields: own, button: given.button, uses: block.uses.filter((n) => !own.includes(n)), ...destination(text, line) });
+        Object.assign(block, { fields: own.map((name) => ({ name, uses: [] })), button: given.button, uses: block.uses.filter((n) => !own.includes(n)), ...destination(text, line) });
         page.writes.push({ line, fields: own });
+        writer = block;
       }
       if (type === 'chart') {
         block.chart = given.type ?? 'line';

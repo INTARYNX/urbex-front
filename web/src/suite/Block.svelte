@@ -14,7 +14,7 @@
   import Text from './Text.svelte';
   import Write from './Write.svelte';
 
-  let { block, range, get, say, defaults, onexpired, onsearch, onwritten } = $props();
+  let { block, range, get, say, defaults, onexpired, onsearch, written, onwritten } = $props();
 
   let query = $state('');
   let progress = $state(0);
@@ -60,7 +60,7 @@
     </div>
   {/if}
   {#if block.type === 'text'}<div class="up-text"><Text nodes={block.nodes} {get} {say} /></div>
-  {:else if block.type === 'write'}<Write {block} {range} {get} {defaults} {onexpired} {onwritten} />
+  {:else if block.type === 'write'}<Write {block} {range} {get} {defaults} {written} {onexpired} {onwritten} />
   {:else if error}<p class="error" role="alert">{error}</p>
   {:else if !data}<progress aria-label={tr('Loading')} value={progress || undefined}></progress>
   {:else if block.type === 'chart'}<Chart {data} options={{ 'charting.chart': block.chart, 'charting.legend.placement': 'bottom' }} />

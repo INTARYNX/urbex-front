@@ -3,13 +3,15 @@
   import { untrack } from 'svelte';
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
+  import Field from './Field.svelte';
   import { fillSearch } from './page.js';
 
-  let { block, range, get, defaults, onexpired, onwritten } = $props();
+  let { block, range, get, defaults, written, onexpired, onwritten } = $props();
 
   const LATER = 5000;
   const id = $props.id();
-  let typed = $state({});
+  const start = () => Object.fromEntries(block.fields.map((f) => [f.name, f.default ?? '']));
+  let typed = $state(untrack(start));
   // Ce que la confirmation montre, et rien d'autre, sera lancé.
   let asked = $state.raw(null);
   let running = $state(false);
@@ -31,7 +33,7 @@
     if (running) return;
     [error, done] = ['', ''];
     try {
-      const value = (name) => (block.fields.includes(name) ? typed[name]?.trim() || undefined : get(name));
+      const value = (name) => (name in typed ? typed[name].trim() || undefined : get(name));
       asked = { query: fillSearch(block.query, value, defaults), range };
       dialog.showModal();
     } catch (e) {
@@ -47,7 +49,7 @@
       // Sans annulation : une écriture commencée va à son terme.
       const { job } = await splunk.runSearch(splunk.normalize(asked.query), asked.range);
       done = tr('Written to {target}, rows: {count}.', { target, count: job.resultCount });
-      typed = {};
+      typed = start();
       onwritten();
       // Un événement n'est pas trouvable aussitôt écrit.
       if (mode === 'index') setTimeout(onwritten, LATER);
@@ -61,7 +63,7 @@
 </script>
 
 <form class="up-write" onsubmit={ask}>
-  {#each block.fields as name}<label>{name}<input bind:value={typed[name]} required autocomplete="off" disabled={running} /></label>{/each}
+  {#each block.fields as field}<Field {field} bind:value={typed[field.name]} {range} {get} {defaults} {written} disabled={running} {onexpired} />{/each}
   <button class="primary" disabled={running}>{block.button || tr('Save')}</button>
 </form>
 {#if running}<progress aria-label={tr('Loading')}></progress>{/if}

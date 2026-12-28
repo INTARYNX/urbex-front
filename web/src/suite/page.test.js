@@ -256,7 +256,7 @@ test('un bloc qui écrit dit sa table et n’en laisse pas le choix', () => {
   const add = '| makeresults | eval host=$name$, note=$note$ | outputlookup append=true notes.csv';
   const page = parse(`--- write fields="note" button="Add"\n${add}`);
   const [block] = page.blocks;
-  assert.deepEqual([block.fields, block.uses, block.target, block.mode, page.names], [['note'], ['name'], 'notes.csv', 'add', ['name']]);
+  assert.deepEqual([block.fields.map((f) => f.name), block.uses, block.target, block.mode, page.names], [['note'], ['name'], 'notes.csv', 'add', ['name']]);
   assert.equal(parse('--- write\n| inputlookup a | outputlookup "a.csv" append=f').blocks[0].mode, 'replace');
   const collect = parse('--- write\n| makeresults | collect sourcetype="my notes" index="notes" marker=a').blocks[0];
   assert.deepEqual([collect.target, collect.mode], ['notes', 'index']);
@@ -269,6 +269,19 @@ test('un bloc qui écrit dit sa table et n’en laisse pas le choix', () => {
     ['fields=note', '| makeresults | outputlookup a.csv'], ['fields="note,note"', add], ['fields="page"', add], ['fields=note link=x', add], ['', ''],
   ]) assert.throws(() => parse(`--- write ${head}\n${query}`), /\d/, `${head} ${query}`);
   assert.throws(() => parse(`--- write fields=note\n${add}\n--- input name=note`), /note/);
+});
+
+test('un champ écrit peut se choisir dans une liste', () => {
+  const write = '--- write fields="status,owner,note"\n| makeresults | eval s=$status$, o=$owner$, n=$note$ | outputlookup a.csv\n';
+  const page = parse(`${write}--- field name=status title="Status" values="open, handled" default=open\n--- field name=owner\n| inputlookup team.csv | search region=$region$ | fields user`);
+  const [{ fields, uses }] = page.blocks;
+  assert.equal(page.blocks.length, 1);
+  assert.deepEqual(choices(fields[0]).map((c) => c.value), ['open', 'handled']);
+  assert.deepEqual([fields[0].default, fields[1].uses, fields[2].query, uses, page.names], ['open', ['region'], undefined, ['region'], ['region']]);
+  for (const wrong of [
+    '--- field name=status values=a', `${write}--- field name=absent`, `${write}--- field`, `${write}--- text\nx\n--- field name=status`, `${write}--- field name=note\n--- field name=note`,
+    `${write}--- field name=status values=a\nindex=x`, `${write}--- field name=status values=a default=b`, `${write}--- field name=status default="*"\nindex=x`, `${write}--- field name=owner\nindex=x a=$status$`,
+  ]) assert.throws(() => parse(wrong), /\d/, wrong);
 });
 
 test('une valeur écrite par eval peut contenir une étoile', () => {
