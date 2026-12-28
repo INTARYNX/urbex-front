@@ -1,5 +1,5 @@
 // Administration : index, comptes, rôles et état du serveur, par les routes communes à Splunk et à urbex.
-import { call, currentContext, Unauthorized } from '../splunk.js';
+import { call, currentContext, getResults, runSearch, Unauthorized } from '../splunk.js';
 
 const USERS = '/services/authentication/users';
 const ROLES = '/services/authorization/roles';
@@ -29,6 +29,12 @@ const indexPath = ({ name, acl }) => one(`/servicesNS/nobody/${encodeURIComponen
 export const createIndex = (values) => send('/servicesNS/nobody/search/data/indexes', values);
 export const editIndex = (index, values) => send(indexPath(index), values);
 export const removeIndex = (index) => drop(indexPath(index));
+/** Ferme les buckets hot : ils deviennent warm. */
+export const rollIndex = (index) => send(`${indexPath(index)}/roll-hot-buckets`);
+export async function buckets({ name }) {
+  const { sid } = await runSearch(`| dbinspect index="${name}"`, { earliest: '0', latest: '' });
+  return (await getResults(sid, 0)).rows;
+}
 
 /** `name` vide : crée le compte ou le rôle, son nom est dans `values`. */
 export const saveUser = (name, values) => send(name ? one(USERS, name) : USERS, values);

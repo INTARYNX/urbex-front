@@ -1,6 +1,9 @@
 // Grandeurs des index, et champs d'un formulaire qui ont vraiment changé.
 import { locale } from '../i18n.js';
 
+/** Carte ouverte depuis le bas d’une longue liste : l’amener à l’écran. */
+export const reveal = (node) => node.scrollIntoView({ block: 'nearest' });
+
 const DAY = 86400;
 const UNITS = ['megabyte', 'gigabyte', 'terabyte'];
 
@@ -9,11 +12,26 @@ export function fmtSize(mb) {
   let i = 0;
   let n = Number(mb) || 0;
   for (; n >= 1024 && i < UNITS.length - 1; i++) n /= 1024;
-  return new Intl.NumberFormat(locale, { style: 'unit', unit: UNITS[i], maximumFractionDigits: n < 10 && i ? 1 : 0 }).format(n);
+  return new Intl.NumberFormat(locale, { style: 'unit', unit: UNITS[i], maximumFractionDigits: n < 1 ? 2 : n < 10 ? 1 : 0 }).format(n);
 }
 
 export const toDays = (seconds) => +(seconds / DAY).toFixed(2);
 export const toGb = (mb) => +(mb / 1024).toFixed(2);
+
+const STATES = ['hot', 'warm', 'cold', 'thawed'];
+const sum = (list, key) => list.reduce((n, b) => n + b[key], 0);
+const span = (list) => ({ start: Math.min(...list.map((b) => b.start)), end: Math.max(...list.map((b) => b.end)) });
+
+/** Lignes de `dbinspect` : buckets du plus récent au plus ancien, et total de chaque état présent. */
+export function bucketsByState(rows) {
+  const list = rows
+    .map((r) => ({ key: [r.splunk_server, r.path || r.bucketId].join(' '), id: r.id, state: r.state, start: Number(r.startEpoch), end: Number(r.endEpoch), events: Number(r.eventCount) || 0, mb: Number(r.sizeOnDiskMB) || 0, path: r.path, server: r.splunk_server }))
+    .sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || b.end - a.end);
+  const states = STATES.map((state) => [state, list.filter((b) => b.state === state)])
+    .filter(([, l]) => l.length)
+    .map(([state, l]) => ({ state, count: l.length, events: sum(l, 'events'), mb: sum(l, 'mb'), ...span(l) }));
+  return { list, states };
+}
 
 /** Limites à envoyer : celles que l'on a changées, un champ vide gardant la valeur en place. */
 export function limits({ days, gb }, old = {}) {

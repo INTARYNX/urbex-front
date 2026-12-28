@@ -1,8 +1,9 @@
 <script>
   import { tr } from '../i18n.js';
   import { fmt, fmtTime } from '../format.js';
+  import Buckets from './Buckets.svelte';
   import { createIndex, editIndex, indexes, removeIndex } from './api.js';
-  import { fmtSize, limits, tighter, toDays, toGb } from './values.js';
+  import { changed, fmtSize, limits, reveal, tighter, toDays, toGb } from './values.js';
 
   let { can, guard, onsearch } = $props();
 
@@ -10,23 +11,28 @@
   let internal = $state(false);
   /** Index en cours de réglage ; `{}` : un nouveau. */
   let edited = $state.raw(null);
+  /** Nom de l’index dont on regarde les buckets. */
+  let opened = $state(null);
   let draft = $state({});
   let busy = $state(false);
 
   const shown = $derived((all ?? []).filter((i) => internal || !i.name.startsWith('_')));
+  const inspected = $derived(all?.find((i) => i.name === opened));
   const load = async () => (all = await indexes());
   guard(load);
 
   function edit(index) {
+    opened = null;
     edited = index;
     draft = index.name
-      ? { days: toDays(index.frozenTimePeriodInSecs), gb: toGb(index.maxTotalDataSizeMB) }
-      : { name: '', datatype: 'event', days: null, gb: null };
+      ? { days: toDays(index.frozenTimePeriodInSecs), gb: toGb(index.maxTotalDataSizeMB), archive: index.coldToFrozenDir ?? '' }
+      : { name: '', datatype: 'event', days: null, gb: null, archive: '' };
   }
 
   async function submit(event) {
     event.preventDefault();
-    const values = limits(draft, edited);
+    const values = { ...limits(draft, edited), ...changed({ coldToFrozenDir: draft.archive.trim() }, edited) };
+    if (values.coldToFrozenDir === '' && !confirm(tr('Without an archive folder, the oldest events of “{name}” will be deleted instead of kept. Continue?', { name: edited.name }))) return;
     if (edited.totalEventCount > 0 && tighter(values, edited) && !confirm(tr('A lower limit removes the oldest events from “{name}”, usually within minutes. Continue?', { name: edited.name }))) return;
     busy = true;
     const done = await guard(async () => {
@@ -58,7 +64,7 @@
   </div>
   {#if edited}
     {#key edited}
-      <form class="card db-form" onsubmit={submit} aria-label={edited.name ?? tr('New index')}>
+      <form class="card db-form" {@attach reveal} onsubmit={submit} aria-label={edited.name ?? tr('New index')}>
         <h3>{edited.name ?? tr('New index')}</h3>
         {#if !edited.name}
           <label>{tr('Name')} <input bind:value={draft.name} required pattern="[a-z0-9][a-z0-9_\-]*" title={tr('Lower case letters, digits, _ and -')} autocomplete="off" /></label>
@@ -68,7 +74,13 @@
         {/if}
         <label>{tr('Keep events for (days)')} <input type="number" min="0.01" step="any" bind:value={draft.days} placeholder={edited.name ? '' : '2184'} /></label>
         <label>{tr('Maximum size (GB)')} <input type="number" min="0.01" step="any" bind:value={draft.gb} placeholder={edited.name ? '' : '488.28'} /></label>
-        <p class="muted full">{tr('Beyond either limit, the oldest events leave the index. They are deleted, unless the server archives them.')}</p>
+        <label class="full">{tr('Archive folder on the server')} <input bind:value={draft.archive} placeholder={tr('None: the oldest events are deleted')} autocomplete="off" spellcheck="false" /></label>
+        <p class="muted full">
+          {tr('Beyond either limit, the oldest events leave the index.')}
+          {#if edited.coldToFrozenScript}{tr('A script on the server archives them.')}
+          {:else if draft.archive.trim()}{tr('They move to the archive folder and can no longer be searched.')}
+          {:else}{tr('They are deleted.')}{/if}
+        </p>
         <div class="ed-buttons">
           <button class="primary" disabled={busy}>{busy ? tr('Saving…') : tr('Save')}</button>
           <button type="button" onclick={() => (edited = null)}>{tr('Cancel')}</button>
@@ -76,6 +88,7 @@
       </form>
     {/key}
   {/if}
+  {#if inspected}{#key opened}<Buckets index={inspected} {can} {guard} onclose={() => (opened = null)} onchange={load} />{/key}{/if}
   <section class="card scroll admin-list">
     <table>
       <thead><tr><th>{tr('Name')}</th><th class="num">{tr('Events')}</th><th class="num">{tr('Size')}</th><th class="num">{tr('Limit')}</th><th class="num">{tr('Kept (days)')}</th><th>{tr('Oldest event')}</th><th>{tr('Latest event')}</th><th></th></tr></thead>
@@ -94,6 +107,7 @@
             <td>{i.minTime ? fmtTime(i.minTime) : '–'}</td>
             <td>{i.maxTime ? fmtTime(i.maxTime) : '–'}</td>
             <td class="admin-actions">
+              <button aria-pressed={opened === i.name} onclick={() => { edited = null; opened = opened === i.name ? null : i.name; }}>{tr('Buckets')}</button>
               {#if can.indexes}
                 <button onclick={() => edit(i)}>{tr('Edit')}</button>
                 {#if i.acl?.removable}<button onclick={() => drop(i)}>{tr('Delete')}</button>{/if}
