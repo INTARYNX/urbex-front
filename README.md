@@ -75,6 +75,17 @@ La liste des jetons dit où chacun est posé et utilisé, et signale ceux que ri
 L'éditeur modifie le XML en place : ce qu'il ne sait pas régler est gardé, et reste accessible par « XML » (un élément) ou « Source » (le tableau). Il peut seulement changer l'écriture des guillemets et des entités, et récrit les balises d'avant Splunk 6.2 comme le fait Splunk.
 Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selon les droits que donne Splunk.
 
+## Administration
+
+L'onglet apparaît aux comptes qui peuvent gérer des index, des comptes ou des rôles, sur urbex comme sur Splunk :
+
+- **Serveur** : version, démarrage, taille des index, place sur les disques.
+- **Index** : événements, taille, dates ; créer, supprimer, régler la durée et la taille gardées.
+- **Comptes** : créer, modifier, supprimer ; rôles, mot de passe, fuseau.
+- **Rôles** : héritage, index lisibles, filtre d'événements, capacités.
+
+Baisser une limite d'un index en retire les plus anciens événements ; l'écran le demande avant.
+
 ## Suites : des pages écrites en recherches
 
 Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique. La période choisie suit d'une page à l'autre. Une Suite s'enregistre dans une vue classique. Voir [ce qu'elles apportent par rapport à un tableau de bord](docs/suites-et-tableaux.md) et [leur syntaxe](docs/suites.md).

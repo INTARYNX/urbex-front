@@ -1,0 +1,107 @@
+<script>
+  import { tr } from '../i18n.js';
+  import { fmt, fmtTime } from '../format.js';
+  import { createIndex, editIndex, indexes, removeIndex } from './api.js';
+  import { fmtSize, limits, tighter, toDays, toGb } from './values.js';
+
+  let { can, guard, onsearch } = $props();
+
+  let all = $state.raw(null);
+  let internal = $state(false);
+  /** Index en cours de réglage ; `{}` : un nouveau. */
+  let edited = $state.raw(null);
+  let draft = $state({});
+  let busy = $state(false);
+
+  const shown = $derived((all ?? []).filter((i) => internal || !i.name.startsWith('_')));
+  const load = async () => (all = await indexes());
+  guard(load);
+
+  function edit(index) {
+    edited = index;
+    draft = index.name
+      ? { days: toDays(index.frozenTimePeriodInSecs), gb: toGb(index.maxTotalDataSizeMB) }
+      : { name: '', datatype: 'event', days: null, gb: null };
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const values = limits(draft, edited);
+    if (edited.totalEventCount > 0 && tighter(values, edited) && !confirm(tr('A lower limit removes the oldest events from “{name}”, usually within minutes. Continue?', { name: edited.name }))) return;
+    busy = true;
+    const done = await guard(async () => {
+      if (!edited.name) await createIndex({ name: draft.name.trim(), datatype: draft.datatype, ...values });
+      else if (Object.keys(values).length) await editIndex(edited, values);
+      await load();
+    });
+    if (done) edited = null;
+    busy = false;
+  }
+
+  function drop(index) {
+    const typed = prompt(tr('This deletes “{name}” and its {n} events for good. Type the name of the index to confirm.', { name: index.name, n: fmt(index.totalEventCount ?? 0) }));
+    if (typed === null) return;
+    guard(async () => {
+      if (typed.trim() !== index.name) throw new Error(tr('The name does not match: nothing was deleted.'));
+      await removeIndex(index);
+      await load();
+    });
+  }
+</script>
+
+{#if !all}<progress aria-label={tr('Loading')}></progress>
+{:else}
+  <div class="toolbar">
+    <h2>{tr('Indexes')}</h2><span class="spacer"></span>
+    <label><input type="checkbox" bind:checked={internal} /> {tr('Internal indexes')}</label>
+    {#if can.indexes}<button onclick={() => edit({})}>{tr('New index')}</button>{/if}
+  </div>
+  {#if edited}
+    {#key edited}
+      <form class="card db-form" onsubmit={submit} aria-label={edited.name ?? tr('New index')}>
+        <h3>{edited.name ?? tr('New index')}</h3>
+        {#if !edited.name}
+          <label>{tr('Name')} <input bind:value={draft.name} required pattern="[a-z0-9][a-z0-9_\-]*" title={tr('Lower case letters, digits, _ and -')} autocomplete="off" /></label>
+          <label>{tr('Content')}
+            <select bind:value={draft.datatype}><option value="event">{tr('Events')}</option><option value="metric">{tr('Metrics')}</option></select>
+          </label>
+        {/if}
+        <label>{tr('Keep events for (days)')} <input type="number" min="0.01" step="any" bind:value={draft.days} placeholder={edited.name ? '' : '2184'} /></label>
+        <label>{tr('Maximum size (GB)')} <input type="number" min="0.01" step="any" bind:value={draft.gb} placeholder={edited.name ? '' : '488.28'} /></label>
+        <p class="muted full">{tr('Beyond either limit, the oldest events leave the index. They are deleted, unless the server archives them.')}</p>
+        <div class="ed-buttons">
+          <button class="primary" disabled={busy}>{busy ? tr('Saving…') : tr('Save')}</button>
+          <button type="button" onclick={() => (edited = null)}>{tr('Cancel')}</button>
+        </div>
+      </form>
+    {/key}
+  {/if}
+  <section class="card scroll admin-list">
+    <table>
+      <thead><tr><th>{tr('Name')}</th><th class="num">{tr('Events')}</th><th class="num">{tr('Size')}</th><th class="num">{tr('Limit')}</th><th class="num">{tr('Kept (days)')}</th><th>{tr('Oldest event')}</th><th>{tr('Latest event')}</th><th></th></tr></thead>
+      <tbody>
+        {#each shown as i (i.name)}
+          <tr>
+            <th scope="row">
+              {#if i.datatype === 'metric'}{i.name} <span class="muted">{tr('metrics')}</span>
+              {:else}<button class="link" onclick={() => onsearch({ query: `index=${i.name}`, earliest: '-24h', latest: 'now' })}>{i.name}</button>{/if}
+              {#if i.disabled}<span class="muted">{tr('Index turned off')}</span>{/if}
+            </th>
+            <td class="num">{fmt(i.totalEventCount ?? 0)}</td>
+            <td class="num">{fmtSize(i.currentDBSizeMB)}</td>
+            <td class="num">{fmtSize(i.maxTotalDataSizeMB)}</td>
+            <td class="num">{fmt(toDays(i.frozenTimePeriodInSecs))}</td>
+            <td>{i.minTime ? fmtTime(i.minTime) : '–'}</td>
+            <td>{i.maxTime ? fmtTime(i.maxTime) : '–'}</td>
+            <td class="admin-actions">
+              {#if can.indexes}
+                <button onclick={() => edit(i)}>{tr('Edit')}</button>
+                {#if i.acl?.removable}<button onclick={() => drop(i)}>{tr('Delete')}</button>{/if}
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </section>
+{/if}
