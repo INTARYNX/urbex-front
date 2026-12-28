@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { commands } from '../simplexml/drill.js';
-import { choices, choose, fillSearch, linkTo, parse as parseSuite, period, placeAt, reader, rows, startOf, suiteHash, toggle } from './page.js';
+import { choices, choose, fillSearch, linkTo, parse as parseSuite, period, placeAt, reader, roles, rows, startOf, suiteHash, toggle } from './page.js';
 import { unwrap, wrap } from './view.js';
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser;
@@ -240,6 +240,16 @@ test('les blocs qui ont une largeur se suivent tant qu’ils tiennent', () => {
   assert.deepEqual(lines('1/2', '', '1/2', '1/2'), [[6], [0], [6, 6]]);
   assert.deepEqual(lines('single', 'single', 'single width=1/4', '3/4', 'single'), [[0, 0], [3, 9], [0]]);
   for (const wrong of ['1/5', '50%', '1', 'constructor', '2/2']) assert.throws(() => lines(wrong), /1/, wrong);
+});
+
+test('une liste prend ses colonnes par leur nom, sinon dans l’ordre', () => {
+  assert.deepEqual(roles(['host', 'count', '_cd']), { title: 'host', description: undefined, details: ['count'] });
+  assert.deepEqual(roles(['_time', 'description', 'id', 'title']), { title: 'title', description: 'description', details: ['_time', 'id'] });
+  assert.deepEqual(roles(['description', 'host']), { title: 'host', description: 'description', details: [] });
+  assert.deepEqual(roles(['description']), { title: 'description', description: undefined, details: [] });
+  const [block] = parse('--- list title="Hosts" width=1/2 link="host?n=$row.host$"\nindex=x host=$h$').blocks;
+  assert.deepEqual([block.type, block.width, block.link, block.uses], ['list', 6, 'host?n=$row.host$', ['h']]);
+  assert.throws(() => parse('--- list'), /2/);
 });
 
 test('les seuils vont du vert au rouge, ou l’inverse', () => {

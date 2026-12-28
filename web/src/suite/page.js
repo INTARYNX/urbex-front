@@ -8,7 +8,7 @@ import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 
 export const ATTRIBUTES = {
   suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], include: ['page'], input: ['name', 'title', 'default', 'values', 'multiple'],
-  text: ['title', 'width'], table: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
+  text: ['title', 'width'], table: ['title', 'link', 'width'], list: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
 };
 export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Largeurs d'un bloc, en douzièmes de la page.
@@ -41,7 +41,7 @@ export function parse(source) {
     const head = text.match(/^---(?:\s+(.*))?$/);
     if (!head) return void sections.at(-1).body.push(text);
     const [, type = '', rest] = (head[1] ?? '').match(/^(\w*)(.*)$/);
-    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, chart, single, map, text, input, tab or include.', { name: type }));
+    if (!Object.hasOwn(ATTRIBUTES, type) || type === 'suite' || type === 'page') fail(line, tr('unknown component “{name}”. Use table, list, chart, single, map, text, input, tab or include.', { name: type }));
     if (sections.at(-1).type === 'suite') fail(line, tr('start a page first: === name'));
     sections.push({ type, line, body: [], given: attributes(type, rest, line) });
   });
@@ -296,6 +296,14 @@ export function choices(input, found) {
   const list = new Map(input.default === EVERY ? [[EVERY, EVERY]] : []);
   for (const [v, name] of rows) if (v && !list.has(v)) list.set(v, name || v);
   return [...list].map(([v, name]) => ({ value: v, label: name }));
+}
+
+/** Rôle des colonnes d'une liste : `title`, sinon la première, puis `description`, puis les autres. */
+export function roles(fields) {
+  const kept = fields.filter((f) => !f.startsWith('_') || f === '_time' || f === '_raw');
+  const title = kept.includes('title') ? 'title' : kept.find((f) => f !== 'description') ?? kept[0];
+  const description = title !== 'description' && kept.includes('description') ? 'description' : undefined;
+  return { title, description, details: kept.filter((f) => f !== title && f !== description) };
 }
 
 /** Coche ou décoche une valeur ; « tous » et un choix précis s'excluent. */

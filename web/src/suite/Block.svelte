@@ -8,6 +8,7 @@
   import Single from '../simplexml/Single.svelte';
   import Table from '../simplexml/Table.svelte';
   import { substitute, TOKEN } from '../simplexml/tokens.js';
+  import List from './List.svelte';
   import { linkTo } from './page.js';
   import { prepare, results } from './run.js';
   import Text from './Text.svelte';
@@ -63,5 +64,6 @@
   {:else if block.type === 'chart'}<Chart {data} options={{ 'charting.chart': block.chart, 'charting.legend.placement': 'bottom' }} />
   {:else if block.type === 'single'}<Single {data} options={single} link={href} />
   {:else if block.type === 'map'}<MapView {data} link={href} />
+  {:else if block.type === 'list'}<List {data} total={data.total} {href} />
   {:else}<Table {data} options={{ count: '20' }} formats={[]} total={data.total} {href} />{/if}
 </section>

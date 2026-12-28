@@ -39,6 +39,7 @@ const accept = (text, label) => {
 test('l’en-tête propose ses composants, ses attributs et leurs valeurs', () => {
   const p = '=== p\n';
   assert.deepEqual(labels(`${p}--- ta¦`), ['tab', 'table']);
+  assert.equal(accept(`${p}--- li¦`, 'list'), `${p}--- list ¦`);
   assert.equal(accept(`${p}--¦\nx`, 'chart'), `${p}--- chart ¦\nx`);
   assert.deepEqual(labels(`${p}--- chart ¦`), ['title', 'type', 'width']);
   assert.deepEqual(labels(`${p}--- chart title="a" ¦\nx`), ['type', 'width']);

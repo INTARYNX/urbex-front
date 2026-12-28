@@ -400,7 +400,7 @@ export default {
   'Search not run, missing: {names}.': 'Recherche non lancée, il manque : {names}.',
   'Search not run: the value of “{name}” would match more than itself (*, address range or ```).': 'Recherche non lancée : la valeur de « {name} » désignerait plus qu’elle-même (*, plage d’adresses ou ```).',
   'Line {line}: {message}': 'Ligne {line} : {message}',
-  'unknown component “{name}”. Use table, chart, single, map, text, input, tab or include.': 'composant « {name} » inconnu. Utilisez table, chart, single, map, text, input, tab ou include.',
+  'unknown component “{name}”. Use table, list, chart, single, map, text, input, tab or include.': 'composant « {name} » inconnu. Utilisez table, list, chart, single, map, text, input, tab ou include.',
   'a tab needs a plain name: --- tab name=errors': 'un onglet a besoin d’un nom simple : --- tab name=erreurs',
   'the tab “{name}” is written twice.': 'l’onglet « {name} » est écrit deux fois.',
   '“{name}” is either yes or absent.': '« {name} » vaut yes, ou ne s’écrit pas.',
