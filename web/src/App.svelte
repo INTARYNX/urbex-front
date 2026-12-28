@@ -18,6 +18,14 @@
   if (sid && /^[\w.@-]+$/.test(sid)) history.replaceState(null, '', `/#${new URLSearchParams({ q: `| loadjob ${sid}` })}`);
   else if (/^\/app\/[^/]+\/alert$/.test(location.pathname)) history.replaceState(null, '', '/#alerts');
 
+  // Adresse d'un tableau dans Splunk Web : /en-US/app/<app>/<tableau>?form.x=…
+  const [, app, view] = location.pathname.match(/^\/[a-z]{2}-[A-Z]{2}\/app\/([\w.-]+)\/([\w.-]+)$/) ?? [];
+  if (view && !location.hash) {
+    const asked = new URLSearchParams(location.search);
+    if (view !== 'search') asked.set('d', `${app}/${view}`);
+    history.replaceState(null, '', `/#${asked}`);
+  }
+
   const initial = new URLSearchParams(location.hash.slice(1));
 
   let logged = $state(splunk.hasSession());

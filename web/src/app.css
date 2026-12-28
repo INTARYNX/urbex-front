@@ -409,7 +409,24 @@ main a { color: var(--accent); }
 .sx-table td > a:focus-visible { outline: none; }
 .sx-table td > a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+/* Ce que les scripts d'un tableau attendent de la page */
+.modal { display: none; position: fixed; z-index: 1050; left: 50%; top: 10%; translate: -50% 0; width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; background: var(--surface); border: 1px solid var(--axis); border-radius: 10px; padding: 16px; }
+.modal-backdrop { position: fixed; z-index: 1040; inset: 0; background: rgb(0 0 0 / 0.4); }
+.modal-title { margin: 0 0 8px; }
+.modal-footer { display: flex; justify-content: end; gap: 8px; margin-top: 16px; }
+.btn.active, .btn-pill.active { color: var(--accent); font-weight: 700; }
+.btn-pill { display: inline-block; padding: 4px 10px; }
+i[class*='icon-']:empty { font-style: normal; }
+i.icon-info-circle:empty::before { content: 'ⓘ'; }
+i.icon-triangle-up-small:empty::before { content: '▲'; }
+i.icon-triangle-down-small:empty::before { content: '▼'; }
+i.icon-minus:empty::before { content: '–'; }
+i:is(.icon-check, .icon-check-circle):empty::before { content: '✓'; }
+i:is(.icon-alert, .icon-warning, .icon-alert-circle):empty::before { content: '⚠'; }
+i:is(.icon-x, .icon-error, .icon-x-circle):empty::before { content: '✕'; }
+
 /* Administration */
+.admin-scripts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .admin-tabs { margin: 0 0 12px; flex-wrap: wrap; border-bottom: 1px solid var(--grid); }
 .admin-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; background: none; }
 .admin-facts dt { color: var(--ink-soft); }

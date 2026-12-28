@@ -36,6 +36,15 @@ export class Board {
   notice = $state('');
   // <style> des panneaux lus à part (`<panel ref>`).
   styles = $state.raw([]);
+  // Ce que les scripts du tableau changent : réglages et cellules, par élément.
+  changes = $state.raw({});
+  renderers = $state.raw({});
+  sheets = $state.raw([]);
+  /** Prises sur les scripts en marche, `null` sans script. */
+  scripts = null;
+  /** Morceaux du tableau encore en route. */
+  loading = [];
+  results = new Map();
   searches = new SvelteMap();
   inputs = {};
 
@@ -73,6 +82,21 @@ export class Board {
     for (const k of Object.keys(this.sent)) if (!(k in this.draft)) delete this.sent[k];
     Object.assign(this.sent, this.draft);
     this.started = true;
+  }
+
+  /** Attend l'accord de la personne pour une commande qui écrit ou agit. */
+  permit(command, signal) {
+    if (this.allowed) return true;
+    if (!this.risky.includes(command)) this.risky.push(command);
+    return new Promise((ok) => {
+      this.asked.push(() => ok(true));
+      signal.addEventListener('abort', () => ok(false));
+    });
+  }
+  asked = [];
+  allow() {
+    this.allowed = true;
+    for (const f of this.asked.splice(0)) f();
   }
 
   resolve(text, tokens) {
@@ -171,9 +195,10 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     const fill = (t) => { const r = board.resolve(t, board.sent); missing.push(...r.missing); return r.text.trim(); };
     const source = def.ref ? saved : def;
     if (def.ref && !saved) return JSON.stringify({ wait: true });
-    const query = fill(def.ref ? source.query.replaceAll('$', '$$$$') : def.query);
-    const earliest = def.earliest ?? source.earliest ?? '$earliest$';
-    const latest = def.latest ?? source.latest ?? '$latest$';
+    const changed = board.changes[def.id || def.auto] ?? {};
+    const query = fill(changed.search ?? (def.ref ? source.query.replaceAll('$', '$$$$') : def.query));
+    const earliest = changed.earliest_time ?? def.earliest ?? source.earliest ?? '$earliest$';
+    const latest = changed.latest_time ?? def.latest ?? source.latest ?? '$latest$';
     return JSON.stringify({ query, earliest: fill(earliest), latest: fill(latest), missing, closed: !board.shown(def) });
   });
   const base = $derived(parent ? JSON.stringify([parent.status, parent.sid, parent.post, parent.error, parent.missing, parent.progress]) : '');
@@ -189,6 +214,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     if (signal?.aborted) return;
     if (e instanceof splunk.Unauthorized) board.onexpired(e.message);
     Object.assign(state, { status: 'error', error: e.message });
+    board.scripts?.search(def, 'error', result);
     fire(['error', 'fail', 'cancelled'], { 'job.resultCount': 0 });
   }
 
@@ -224,6 +250,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
   async function launch(p, signal) {
     const spl = splunk.normalize(p.query);
     Object.assign(state, { status: 'running', progress: 0, missing: [], error: '', query: p.query, earliest: p.earliest, latest: p.latest });
+    board.scripts?.search(def, 'start', result);
     if (RISKY.test(spl) && !board.allowed) {
       const command = spl.match(RISKY)[1];
       if (!board.risky.includes(command)) board.risky.push(command);
@@ -239,7 +266,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     const release = await slot(signal);
     try {
       const { sid, job } = await splunk.runSearch(spl, { earliest: p.earliest, latest: p.latest }, {
-        signal, app: board.app, sampleRatio: def.sampleRatio, onProgress: (v) => (state.progress = v),
+        signal, app: board.app, sampleRatio: def.sampleRatio, onProgress(v) { state.progress = v; board.scripts?.search(def, 'progress', result); },
       });
       board.finished?.set(key, { sid, post: '', job, spl });
       await finish({ sid, post: '', job, spl }, signal);
@@ -251,6 +278,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
   async function follow(p, up, signal) {
     const post = [up[2], p.query.replace(/^\|/, '')].map((s) => s.trim()).filter(Boolean).join(' | ');
     Object.assign(state, { status: 'running', missing: [], error: '', query: [parent.query, p.query.replace(/^\|?/, '|')].join(' '), earliest: parent.earliest, latest: parent.latest });
+    board.scripts?.search(def, 'start', result);
     await finish({ sid: up[1], post, job: parent.job }, signal);
   }
 
@@ -266,6 +294,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     data = extra ? { ...next, rows: extra } : next;
     const total = post ? next.rows.length : Number((extra ? found?.eventCount : found?.resultCount) ?? next.rows.length);
     Object.assign(state, { status: 'done', sid, post, total, messages: (found?.messages ?? []).filter((m) => /WARN|ERROR|FATAL/.test(m.type)) });
+    board.scripts?.search(def, 'done', result);
     const context = { 'job.sid': sid };
     for (const [k, v] of Object.entries(found ?? {})) if (typeof v !== 'object') context[`job.${k}`] = v;
     context['job.resultCount'] = total;
@@ -293,6 +322,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     get data() { return data; }, get total() { return state.total; },
     refresh: () => again++,
   };
+  if (def) board.results.set(def, result);
   if (def?.id) untrack(() => board.searches.set(def.id, result));
   return result;
 }

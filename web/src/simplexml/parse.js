@@ -159,7 +159,11 @@ function parseRow(row, template) {
 /** Splunk numérote ce qui n'a pas d'`id`, et le CSS d'un tableau vise souvent ces noms. */
 function number(inputs, rows) {
   const counts = {};
-  const name = (o, kind) => (o.id ||= `${kind}${(counts[kind] = (counts[kind] ?? 0) + 1)}`);
+  const name = (o, kind) => {
+    o.id ||= `${kind}${(counts[kind] = (counts[kind] ?? 0) + 1)}`;
+    // Un script retrouve ainsi la recherche d'un élément.
+    if (o.search && !o.search.id) o.search.auto = `${o.id}-search`;
+  };
   for (const i of inputs) name(i, 'input');
   for (const r of rows) {
     name(r, 'row');

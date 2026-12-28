@@ -146,7 +146,7 @@
 
 <div class={['toolbar', { 'ed-bar': editing }]}>
   <button onclick={() => (!dirty || confirm(tr('Leave without saving your changes?'))) && onback()}>← {tr('List')}</button>
-  {#if !opened.model?.hideTitle || editing}<div class="sx-frame"><div class="dashboard-header"><h2 class="dashboard-title">{opened.model?.title || name}</h2></div></div>{/if}
+  {#if !opened.model?.hideTitle || editing}{#key opened.model}<div class="sx-frame"><div class="dashboard-header"><h2 class="dashboard-title">{opened.model?.title || name}</h2></div></div>{/key}{/if}
   <span class="muted">{app}</span>
   <span class="spacer"></span>
   {#if editing}
