@@ -57,6 +57,8 @@
       const values = changed(draft, before);
       if (Array.isArray(values.indexes)) values.indexes = values.indexes.join(',');
       if ('useACK' in values) values.useACK = values.useACK ? 1 : 0;
+      // Splunk veut l'index avec la liste des index permis.
+      if ('indexes' in values) values.index = draft.index;
       if (values.index === '') values.index = 'default';
       if (!old.name && kind.id === 'monitor') values['check-path'] = 1;
       if (Object.keys(values).length) await saveInput(kind.id, old, values);
