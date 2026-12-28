@@ -49,6 +49,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | en-tête de la Suite | `title`, `range` (période jusqu'à maintenant, `-24h` par défaut) |
 | `=== nom` | `title`, `range` si elle diffère de celle de la Suite |
 | `--- table` | `title`, `link` : la ligne entière est un lien |
+| `--- list` | `title`, `link` : un élément par ligne de résultat, voir [Listes](#listes) |
 | `--- chart` | `title`, `type` : `line` (par défaut), `area`, `column`, `bar`, `pie` |
 | `--- single` | `title`, `link`, `unit`, `caption`, `levels` : une valeur unique, voir plus bas |
 | `--- map` | `title`, `link` : une carte des colonnes `latitude` et `longitude` (`geostats`) |
@@ -151,6 +152,19 @@ index=web host=$host$ | stats count
   Écrite après les autres, elle ne s'ouvre que par un lien.
 - Elle peut en inclure une autre, mais pas elle-même, et ne peut pas avoir d'onglets. Elle peut
   être incluse dans un onglet.
+
+## Listes
+
+```
+--- list title="Hosts" link="host?name=$row.host$"
+index=web | stats count as events max(_time) as _time values(path) as description by host
+| table host description events _time
+```
+
+- La première colonne donne le titre de l'élément, ou celle nommée `title`. Une colonne
+  `description` s'écrit dessous. Les autres suivent, avec leur nom ; une valeur vide est omise.
+- Une valeur multiple s'écrit sur une ligne, séparée par des virgules.
+- L'élément entier est un lien. L'ordre est celui de la recherche, par pages de 20.
 
 ## Valeurs uniques et onglets
 
@@ -278,4 +292,3 @@ tableaux classiques ont le même bouton.
 ## À décider ensuite
 
 - **Écriture** : enregistrer des données depuis une page (`outputlookup`, `collect`) demande une confirmation et une protection contre les liens piégés.
-- **Composants** : liste.

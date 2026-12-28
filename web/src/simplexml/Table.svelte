@@ -2,6 +2,7 @@
   import { tr } from '../i18n.js';
   import { fmtTime } from '../format.js';
   import { clickContext, inkOn, isNumber, numberText, on, painter } from './format.js';
+  import Pages from './Pages.svelte';
   import Sparkline from './Sparkline.svelte';
 
   let { data, options, formats, only = [], total, onselect, href } = $props();
@@ -107,11 +108,5 @@
       {/if}
     </table>
   </div>
-  {#if pages > 1}
-    <div class="sx-pages">
-      <button disabled={current === 0} onclick={() => (page = current - 1)} aria-label={tr('Previous page')}>‹</button>
-      <span class="muted">{tr('{from}–{to} of {total}', { from: current * size + 1, to: Math.min((current + 1) * size, data.rows.length), total: total > data.rows.length ? tr('{read} read, {found} found', { read: data.rows.length, found: total }) : data.rows.length })}</span>
-      <button disabled={current >= pages - 1} onclick={() => (page = current + 1)} aria-label={tr('Next page')}>›</button>
-    </div>
-  {/if}
+  <Pages {current} {size} count={data.rows.length} {total} onpage={(n) => (page = n)} />
 {/if}
