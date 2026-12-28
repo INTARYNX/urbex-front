@@ -256,12 +256,16 @@ test('un bloc qui écrit dit sa table et n’en laisse pas le choix', () => {
   const add = '| makeresults | eval host=$name$, note=$note$ | outputlookup append=true notes.csv';
   const page = parse(`--- write fields="note" button="Add"\n${add}`);
   const [block] = page.blocks;
-  assert.deepEqual([block.fields, block.uses, block.table, block.append, page.names], [['note'], ['name'], 'notes.csv', true, ['name']]);
-  assert.equal(parse('--- write\n| inputlookup a | outputlookup "a.csv" append=f').blocks[0].append, false);
+  assert.deepEqual([block.fields, block.uses, block.target, block.mode, page.names], [['note'], ['name'], 'notes.csv', 'add', ['name']]);
+  assert.equal(parse('--- write\n| inputlookup a | outputlookup "a.csv" append=f').blocks[0].mode, 'replace');
+  const collect = parse('--- write\n| makeresults | collect sourcetype="my notes" index="notes" marker=a').blocks[0];
+  assert.deepEqual([collect.target, collect.mode], ['notes', 'index']);
+  assert.equal(parse('--- write\n| makeresults | collect source="x index=a y" index=b').blocks[0].target, 'b');
   for (const [head, query] of [
     ['', '| makeresults'], ['', '| makeresults | outputlookup'], ['', '| makeresults | outputlookup $t$'], ['', '| makeresults | outputlookup a.csv | table x'],
     ['', '| makeresults | outputlookup a.csv | outputlookup b.csv'], ['', '| makeresults | delete | outputlookup b.csv'], ['', '| append [| makeresults | outputlookup a.csv] | outputlookup b.csv'],
-    ['', '`m` | outputlookup a.csv'], ['', '| makeresults ```x``` | outputlookup a.csv'], ['', '| makeresults | collect index=a'], ['', '| makeresults | outputlookup append=$a$ a.csv'],
+    ['', '`m` | outputlookup a.csv'], ['', '| makeresults ```x``` | outputlookup a.csv'], ['', '| makeresults | collect'], ['', '| makeresults | collect source=a'], ['', '| makeresults | collect index=a index=b'], ['', '| makeresults | collect index=$i$'], ['', '| makeresults | collect index=_audit'], ['', '| makeresults | collect index=a testmode=t'],
+    ['', '| makeresults | collect index=a source=$i$'], ['', '| makeresults | collect index=a | outputlookup b.csv'], ['', '| makeresults | collect source="x index=a"'], ['', '| makeresults | outputlookup append=$a$ a.csv'],
     ['fields=note', '| makeresults | outputlookup a.csv'], ['fields="note,note"', add], ['fields="page"', add], ['fields=note link=x', add], ['', ''],
   ]) assert.throws(() => parse(`--- write ${head}\n${query}`), /\d/, `${head} ${query}`);
   assert.throws(() => parse(`--- write fields=note\n${add}\n--- input name=note`), /note/);

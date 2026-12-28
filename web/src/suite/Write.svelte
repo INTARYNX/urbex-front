@@ -1,11 +1,13 @@
 <script>
-  // Écrit dans une table, jamais seul : un bouton, puis une confirmation qui montre la recherche exacte.
+  // Écrit dans une table ou un index, jamais seul : un bouton, puis une confirmation qui montre la recherche exacte.
+  import { untrack } from 'svelte';
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import { fillSearch } from './page.js';
 
   let { block, range, get, defaults, onexpired, onwritten } = $props();
 
+  const LATER = 5000;
   const id = $props.id();
   let typed = $state({});
   // Ce que la confirmation montre, et rien d'autre, sera lancé.
@@ -14,6 +16,15 @@
   let error = $state('');
   let done = $state('');
   let dialog = $state();
+  let unknown = $state(false);
+
+  // Splunk ne signale pas toujours un index absent : les événements seraient perdus.
+  if (untrack(() => block.mode === 'index')) splunk.hasIndex(untrack(() => block.target)).then((known) => (unknown = !known), () => {});
+
+  const { target, mode } = untrack(() => block);
+  const question = {
+    add: tr('Add rows to {target}?', { target }), replace: tr('Replace the whole content of {target}?', { target }), index: tr('Add events to the index {target}?', { target }),
+  }[mode];
 
   function ask(event) {
     event.preventDefault();
@@ -32,16 +43,17 @@
     if (running) return;
     running = true;
     dialog.close();
-    const { table } = block;
     try {
       // Sans annulation : une écriture commencée va à son terme.
       const { job } = await splunk.runSearch(splunk.normalize(asked.query), asked.range);
-      done = tr('Written to {table}, rows: {count}.', { table, count: job.resultCount });
+      done = tr('Written to {target}, rows: {count}.', { target, count: job.resultCount });
       typed = {};
       onwritten();
+      // Un événement n'est pas trouvable aussitôt écrit.
+      if (mode === 'index') setTimeout(onwritten, LATER);
     } catch (e) {
       if (e instanceof splunk.Unauthorized) onexpired(e.message);
-      else error = tr('{message} Check {table} before trying again.', { message: e.message, table });
+      else error = tr('{message} Check {target} before trying again.', { message: e.message, target });
     } finally {
       running = false;
     }
@@ -57,12 +69,14 @@
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <dialog class="up-confirm" bind:this={dialog} aria-labelledby={id}>
-  <h3 {id}>{block.append ? tr('Add rows to {table}?', { table: block.table }) : tr('Replace the whole content of {table}?', { table: block.table })}</h3>
+  <h3 {id}>{question}</h3>
+  {#if mode === 'index'}<p>{tr('An event written to an index stays there.')}</p>{/if}
+  {#if unknown}<p class="error">{tr('This server does not know the index {target}: the events could be lost.', { target })}</p>{/if}
   <p>{tr('This search will run from {earliest} to {latest}:', asked?.range ?? { earliest: '', latest: '' })}</p>
   <pre>{asked?.query}</pre>
   <div class="up-actions">
     <!-- Premier bouton, donc celui qui reçoit le focus : une seconde touche Entrée n'écrit rien. -->
     <button onclick={() => dialog.close()}>{tr('Cancel')}</button>
-    <button class="primary" onclick={write}>{block.append ? tr('Add') : tr('Replace')}</button>
+    <button class="primary" onclick={write}>{mode === 'replace' ? tr('Replace') : tr('Add')}</button>
   </div>
 </dialog>

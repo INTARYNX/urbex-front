@@ -55,7 +55,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `--- map` | `title`, `link` : une carte des colonnes `latitude` et `longitude` (`geostats`) |
 | `--- tab` | `name`, `title` : les blocs qui suivent vont dans cet onglet |
 | `--- include` | `page` : les blocs d'une autre page, voir [Pages incluses](#pages-incluses) |
-| `--- write` | `title`, `fields`, `button` : écrit dans une table, voir [Écriture](#écriture) |
+| `--- write` | `title`, `fields`, `button` : écrit dans une table ou un index, voir [Écriture](#écriture) |
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
 | `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
 
@@ -213,13 +213,28 @@ index=web | iplocation clientip | geostats count
   dans l'adresse.
 - **Rien ne s'écrit à l'ouverture d'une page ou d'un lien.** Le bouton ouvre une confirmation, qui
   montre la recherche exacte et dit si elle ajoute des lignes ou remplace toute la table.
-- La recherche finit par un seul `outputlookup`, dont la table est écrite dans la page. Aucune
+- La recherche finit par un seul `outputlookup` ou `collect`, dont la destination est écrite dans la page. Aucune
   autre commande qui agit n'est admise, ni macro, ni commentaire : la confirmation doit tout montrer.
 - Une fois l'écriture faite, les autres blocs de la page relisent leurs données.
-  Avant la première écriture, une recherche qui lit la table dit qu'elle n'existe pas.
-- Les droits sont ceux du compte : Splunk et urbex demandent la capacité `output_file`.
+  Avant la première écriture, une recherche qui lit la table ne trouve rien, ou dit qu'elle n'existe pas.
+- Les droits sont ceux du compte : Splunk et urbex demandent la capacité `output_file`,
+  ou `run_collect` pour `collect`.
 - Une valeur saisie peut contenir `*` ou une plage d'adresses si elle ne sert que dans `eval`.
-- Essayé sur urbex seulement.
+- `outputlookup` et `collect` sont essayés sur urbex et sur Splunk 10.9.
+
+`collect` ajoute des événements à un index, où ils restent et s'accumulent avec leur date :
+
+```
+--- write title="Mark as handled" fields="note" button="Handled"
+| makeresults | eval host=$name$, note=$note$ | collect index=notes sourcetype=note
+```
+
+- L'index doit exister. S'il n'est pas connu du serveur, la confirmation le signale : une tête de
+  recherche Splunk peut ignorer les index de ses indexeurs.
+- Les options admises sont `index`, `source`, `sourcetype`, `host`, `marker` et `addtime`. Les index
+  internes (`_…`) sont refusés. Dans Splunk, un `sourcetype` autre que `stash` compte dans la licence.
+- `host` devient `orig_host` dans l'événement écrit, comme `source` et `sourcetype`.
+- La page relit ses données aussitôt, puis cinq secondes plus tard, le temps de l'indexation.
 
 ## Depuis un tableau classique
 
@@ -268,7 +283,7 @@ lien piégé pourrait y ajouter une commande.
   dans la page.
 - Un paramètre absent ou vide est signalé, et aucune recherche n'est lancée.
 - Les commandes qui écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) sont refusées,
-  sauf `outputlookup` dans un bloc `write`, après confirmation.
+  sauf `outputlookup` et `collect` dans un bloc `write`, après confirmation.
 
 Restent à la charge de l'auteur : un paramètre utilisé comme motif (`like`, `match`) ou
 comme nom de table (`inputlookup $nom$`) laisse le lien choisir ce motif ou cette table.
@@ -318,4 +333,4 @@ tableaux classiques ont le même bouton.
 
 ## À décider ensuite
 
-- **Écriture dans un index** (`collect`), sous les mêmes règles que `outputlookup`.
+- **Listes de choix** dans les champs d'un bloc `write`.

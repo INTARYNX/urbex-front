@@ -86,6 +86,9 @@ export const getResults = async (sid, count, signal, { app, post } = {}) =>
     rows: r.results ?? [],
   }));
 
+/** Vrai si ce serveur déclare l'index ; une tête de recherche ignore parfois ceux de ses indexeurs. */
+export const hasIndex = (name) => call('/services/data/indexes', { params: { count: 0 } }).then((r) => r.entry.some((e) => e.name === name));
+
 export const getFieldSummary = (sid, signal) =>
   call(`${JOBS_PATH}/${sid}/summary`, { params: { top_count: 10, min_freq: 0.05 }, signal }).then((r) => r.fields ?? {});
 

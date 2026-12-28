@@ -240,16 +240,21 @@ function alone(query, { 0: token, index }) {
 
 const listed = (query, { 0: token, index }) => /\bIN\s*\(([^()]*,)?\s*$/i.test(query.slice(0, index)) && /^\s*[,)]/.test(query.slice(index + token.length));
 
-// La table est écrite dans la page, jamais tirée d'un paramètre, et rien d'autre n'agit. Une macro
-// ou un commentaire (`) cacherait une commande à la confirmation.
-const OUTPUT = /^outputlookup\s+((?:\w+=\w+\s+)*)("?)([\w.-]+)\2((?:\s+\w+=\w+)*)$/i;
+// La destination est écrite dans la page, jamais tirée d'un paramètre, et rien d'autre n'agit. Une
+// macro ou un commentaire (`) cacherait une commande à la confirmation.
+const TABLE = /^outputlookup\s+((?:\w+=\w+\s+)*)("?)([\w.-]+)\2((?:\s+\w+=\w+)*)$/i;
+const INDEX = /^collect((?:\s+(?:index|source|sourcetype|host|marker|addtime)=(?:"[^"\\$]*"|[^\s"$]+))+)$/i;
 
-/** Table qu'écrit une recherche : { table, append }. */
+/** Où écrit une recherche : { target, mode }, `mode` vaut add, replace ou index. */
 function destination(query, line) {
   if (query.includes('`')) fail(line, tr('a search that writes takes no macro and no comment.'));
-  const [, before, , table, after] = commands(query).at(-1).match(OUTPUT) ?? [];
-  if (!table || [...query.matchAll(new RegExp(RISKY, 'gi'))].length !== 1) fail(line, tr('end the search with a single outputlookup, its table written here: | outputlookup append=true notes.csv'));
-  return { table, append: /\bappend=(t|true|1)\b/i.test(`${before}${after}`) };
+  const last = commands(query).at(-1);
+  const [, before, , table, after] = last.match(TABLE) ?? [];
+  // Les index internes (« _… ») restent au serveur.
+  const given = [...(last.match(INDEX)?.[1] ?? '').matchAll(/(\w+)=(?:"([^"]*)"|(\S+))/g)].filter((m) => /^index$/i.test(m[1])).map((m) => m[2] ?? m[3]);
+  const index = given.length === 1 && /^[a-z0-9][\w-]*$/i.test(given[0]) ? given[0] : undefined;
+  if (!(table || index) || [...query.matchAll(new RegExp(RISKY, 'gi'))].length !== 1) fail(line, tr('end the search with a single outputlookup or collect, its destination written here: | outputlookup append=true notes.csv'));
+  return index ? { target: index, mode: 'index' } : { target: table, mode: /\bappend=(t|true|1)\b/i.test(`${before}${after}`) ? 'add' : 'replace' };
 }
 
 /** Seuils d'une valeur unique : du vert au rouge, ou l'inverse s'ils décroissent. */
