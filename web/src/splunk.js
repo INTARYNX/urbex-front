@@ -1,5 +1,6 @@
 // Client minimal de l'API REST Splunk (recherche v2).
 import { tr } from './i18n.js';
+import { setZone } from './zone.js';
 
 const KEY = 'splunk.sessionKey';
 
@@ -8,6 +9,7 @@ export class Unauthorized extends Error {}
 export const hasSession = () => !!sessionStorage.getItem(KEY);
 export const logout = () => {
   user = '';
+  setZone('');
   sessionStorage.removeItem(KEY);
 };
 
@@ -34,6 +36,13 @@ export async function login(username, password) {
   logout();
   const { sessionKey } = await call('/services/auth/login', { method: 'POST', params: { username, password } });
   sessionStorage.setItem(KEY, sessionKey);
+  setZone((await currentContext()).tz);
+}
+
+/** Change le fuseau du compte ; vide : celui du serveur. */
+export async function saveZone(tz) {
+  await call(`/services/authentication/users/${encodeURIComponent(await currentUser())}`, { method: 'POST', params: { tz } });
+  setZone(tz);
 }
 
 const JOBS_PATH = '/services/search/v2/jobs';
