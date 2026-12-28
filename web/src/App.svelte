@@ -5,6 +5,8 @@
   import Dashboards from './Dashboards.svelte';
   import Alerts from './Alerts.svelte';
   import Suites from './suite/Suites.svelte';
+  import Databases from './db/Databases.svelte';
+  import { available } from './db/api.js';
   import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
   import { untrack } from 'svelte';
 
@@ -20,23 +22,33 @@
   let password = $state('');
   let loginError = $state('');
 
-  let page = $state(initial.has('p') ? 'suites' : initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : 'search');
+  let page = $state(initial.has('p') ? 'suites' : initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : initial.has('databases') ? 'databases' : 'search');
   let dashboard = $state(initial.get('d') ?? '');
   let params = $state.raw(new URLSearchParams([...initial].filter(([k]) => k !== 'd')));
   let searchHash = $state(initial.has('q') ? location.hash.slice(1) : '');
   let request = $state.raw(null);
   let suiteAddress = $state(initial.has('p') ? location.hash.slice(1) : 'p=');
   // La recherche reste montée une fois visitée, pour garder ses résultats.
-  let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('alerts'));
+  let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('alerts') && !initial.has('databases'));
+  let databases = $state(false);
 
   // Retours du navigateur : chacun rouvre le tableau de son adresse.
   let trip = $state(0);
-  let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', suites: suiteAddress }[page]);
+  let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', databases: 'databases', suites: suiteAddress }[page]);
   $effect(() => history.replaceState(null, '', shownHash ? `#${shownHash}` : location.pathname));
 
   $effect(() => {
     if (!logged) return;
     return untrack(() => watchAlerts({ onopen: () => show('alerts'), onexpired: expired }));
+  });
+
+  // L'onglet des bases n'existe que sur urbex, pour qui peut s'en servir.
+  $effect(() => {
+    if (!logged) return;
+    available().catch(() => false).then((yes) => {
+      databases = yes;
+      if (!yes && page === 'databases') show('search');
+    });
   });
 
   // Ouvrir la page des alertes remet le compteur à zéro.
@@ -84,7 +96,7 @@
       params = next;
       trip++;
       show('dashboards');
-    } else show(next.has('alerts') ? 'alerts' : 'search');
+    } else show(next.has('alerts') ? 'alerts' : databases && next.has('databases') ? 'databases' : 'search');
   }
 
   function openDashboard(name) {
@@ -134,6 +146,7 @@
       <button aria-current={page === 'dashboards' ? 'page' : undefined} onclick={() => show('dashboards')}>{tr('Dashboards')}</button>
       <button aria-current={page === 'suites' ? 'page' : undefined} onclick={() => show('suites')}>{tr('Suites')}</button>
       <button aria-current={page === 'alerts' ? 'page' : undefined} onclick={() => show('alerts')}>{tr('Alerts')}{#if unseen.count} <span class="badge" aria-label={trn(unseen.count, '{n} new trigger', '{n} new triggers')}>{unseen.count}</span>{/if}</button>
+      {#if databases}<button aria-current={page === 'databases' ? 'page' : undefined} onclick={() => show('databases')}>{tr('Databases')}</button>{/if}
     </nav>
     <div class="account">{@render languages()}<button onclick={() => expired()}>{tr('Sign out')}</button></div>
   </header>
@@ -151,6 +164,9 @@
     {#if page === 'suites'}
       <!-- Une entrée d'historique de plus : le retour revient à la page. -->
       <Suites hash={suiteAddress} onexpired={expired} onsearch={(r) => { history.pushState(null, ''); openSearch(r); }} />
+    {/if}
+    {#if page === 'databases' && databases}
+      <Databases onexpired={expired} onsearch={openSearch} />
     {/if}
     {#if page === 'alerts'}
       <Alerts onexpired={expired} onsearch={openSearch} />

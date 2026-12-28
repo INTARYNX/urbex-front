@@ -11,7 +11,7 @@ export const logout = () => {
   sessionStorage.removeItem(KEY);
 };
 
-async function call(path, { method = 'GET', params = {}, signal } = {}) {
+export async function call(path, { method = 'GET', params = {}, signal } = {}) {
   const data = new URLSearchParams({ output_mode: 'json' });
   for (const [k, v] of Object.entries(params)) for (const one of [v].flat()) data.append(k, one);
   const inUrl = method === 'GET' || method === 'DELETE';
@@ -39,9 +39,11 @@ export async function login(username, password) {
 const JOBS_PATH = '/services/search/v2/jobs';
 let user = '';
 
+export const currentContext = async () => (await call('/services/authentication/current-context')).entry[0].content;
+
 /** Compte de la session, lu une fois. */
 export async function currentUser() {
-  user ||= (await call('/services/authentication/current-context')).entry[0].content.username;
+  user ||= (await currentContext()).username;
   return user;
 }
 
@@ -87,7 +89,8 @@ export const getResults = async (sid, count, signal, { app, post } = {}) =>
   }));
 
 /** Vrai si ce serveur déclare l'index ; une tête de recherche ignore parfois ceux de ses indexeurs. */
-export const hasIndex = (name) => call('/services/data/indexes', { params: { count: 0 } }).then((r) => r.entry.some((e) => e.name === name));
+export const hasIndex = (name) => listIndexes().then((l) => l.includes(name));
+export const listIndexes = () => call('/services/data/indexes', { params: { count: 0 } }).then((r) => r.entry.map((e) => e.name));
 
 export const getFieldSummary = (sid, signal) =>
   call(`${JOBS_PATH}/${sid}/summary`, { params: { top_count: 10, min_freq: 0.05 }, signal }).then((r) => r.fields ?? {});
@@ -141,7 +144,7 @@ export async function listRoles() {
     return (await call('/services/authorization/roles', { params: { count: 0 } })).entry.map((e) => e.name);
   } catch (e) {
     if (e instanceof Unauthorized) throw e;
-    return (await call('/services/authentication/current-context')).entry[0].content.roles;
+    return (await currentContext()).roles;
   }
 }
 export const getPanel = async (app, name) => (await call(await inApp(app, `/services/data/ui/panels/${encodeURIComponent(name)}`))).entry[0].content['eai:data'];

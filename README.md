@@ -79,6 +79,10 @@ Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selo
 
 Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique. La période choisie suit d'une page à l'autre. Une Suite s'enregistre dans une vue classique. Voir [docs/suites.md](docs/suites.md).
 
+## Bases
+
+Avec urbex, l'onglet « Bases » déclare des connexions à PostgreSQL et SQL Server, les teste, et planifie des lectures : les lignes d'une requête deviennent des événements d'un index. Un changement vaut tout de suite. L'onglet n'apparaît que pour les comptes qui ont droit aux bases ; il n'existe pas avec Splunk, où DB Connect a son propre écran.
+
 ## Alertes
 
 « Créer une alerte » planifie la dernière recherche dans Splunk : déclenchement au-delà d'un nombre de résultats sur une fenêtre donnée.
