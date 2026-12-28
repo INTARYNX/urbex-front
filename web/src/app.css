@@ -281,7 +281,11 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 
 /* Suites */
 .up-title { font-size: 18px; margin: 12px 0; overflow-wrap: anywhere; }
-.up-singles > .card { flex: 1 1 180px; }
+.up-blocks { display: flex; flex-wrap: wrap; column-gap: 12px; container-type: inline-size; }
+.up-break { flex: 0 0 100%; }
+.up-block { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; flex: 0 0 calc(var(--span, 12) * (100% + 12px) / 12 - 12px); }
+.up-block.up-single { flex: 1 1 180px; }
+@container (max-width: 600px) { .up-block:not(.up-single) { flex-basis: 100%; } }
 .sx-input.several { flex-direction: column; align-items: start; }
 .sx-input.several .sx-label { flex-basis: auto; margin: 0; }
 .up-choices { min-width: 120px; max-width: min(320px, 80vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }

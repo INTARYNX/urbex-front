@@ -56,6 +56,8 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 | `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
 | `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
 
+`width` place aussi un bloc à côté des autres, voir [Blocs côte à côte](#blocs-côte-à-côte).
+
 `$nom$` est un paramètre de l'adresse, `$row.champ$` une valeur de la ligne, dans `link`
 seulement, et `$$` un dollar. Les noms `p`, `page`, `tab`, `earliest`, `latest`, `d`, `q`, `r` et
 `alerts` sont pris par l'application. Un lien vise une page de la même Suite ou une adresse
@@ -101,6 +103,21 @@ les recherches qui l'utilisent repartent. Les champs s'affichent en haut de la p
   l'adresse, le paramètre se répète : `host=web-01&host=web-02`.
 - Essayé sur urbex et sur Splunk 10.9.
 
+## Blocs côte à côte
+
+```
+--- chart width=2/3 title="Requests"
+index=web | timechart count by status
+
+--- table width=1/3 title="Top hosts"
+index=web | stats count by host
+```
+
+- `width` vaut `1/2`, `1/3`, `2/3`, `1/4` ou `3/4`, sur tous les blocs sauf les champs et les onglets.
+- Les blocs qui ont une largeur se suivent sur une ligne tant qu'ils y tiennent. Un bloc sans
+  `width` prend toute la page et commence une nouvelle ligne.
+- Sur un écran étroit, ou dans un aperçu étroit, chaque bloc reprend toute la largeur.
+
 ## Valeurs uniques et onglets
 
 ```
@@ -121,7 +138,7 @@ index=web | stats count by host
 index=web | iplocation clientip | geostats count
 ```
 
-- Les valeurs uniques qui se suivent se placent côte à côte. Avec `_time` (`timechart`), la
+- Les valeurs uniques qui se suivent se placent côte à côte, sans `width`. Avec `_time` (`timechart`), la
   dernière valeur s'affiche avec sa tendance et sa courbe.
 - `levels` prend un à trois seuils et colore du vert au rouge. Écrits en décroissant
   (`levels="99,95"`), c'est une valeur basse qui est rouge.
@@ -224,5 +241,5 @@ tableaux classiques ont le même bouton.
 ## À décider ensuite
 
 - **Écriture** : enregistrer des données depuis une page (`outputlookup`, `collect`) demande une confirmation et une protection contre les liens piégés.
-- **Composants** : liste, blocs côte à côte, page incluse dans une autre.
+- **Composants** : liste, page incluse dans une autre.
 - **Éditeur** : proposer aussi les champs vus dans les données.

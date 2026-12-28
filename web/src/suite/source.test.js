@@ -40,11 +40,13 @@ test('l’en-tête propose ses composants, ses attributs et leurs valeurs', () =
   const p = '=== p\n';
   assert.deepEqual(labels(`${p}--- ta¦`), ['tab', 'table']);
   assert.equal(accept(`${p}--¦\nx`, 'chart'), `${p}--- chart ¦\nx`);
-  assert.deepEqual(labels(`${p}--- chart ¦`), ['title', 'type']);
-  assert.deepEqual(labels(`${p}--- chart title="a" ¦\nx`), ['type']);
+  assert.deepEqual(labels(`${p}--- chart ¦`), ['title', 'type', 'width']);
+  assert.deepEqual(labels(`${p}--- chart title="a" ¦\nx`), ['type', 'width']);
   assert.equal(accept(`${p}--- chart ti¦`, 'title'), `${p}--- chart title="¦"`);
   assert.deepEqual(labels(`${p}--- chart type=c¦`), ['column']);
   assert.deepEqual(labels(`${p}--- chart type="¦"`), ['line', 'area', 'column', 'bar', 'pie']);
+  assert.equal(accept(`${p}--- chart w¦`, 'width'), `${p}--- chart width=¦`);
+  assert.equal(accept(`${p}--- chart width=2¦`, '2/3'), `${p}--- chart width=2/3¦`);
   assert.equal(accept(`${p}--- input m¦`, 'multiple'), `${p}--- input multiple=yes ¦`);
   assert.deepEqual([labels('ti¦'), labels('=== p ra¦'), labels('=== p¦'), labels(`${p}--- nul ¦`), labels(`${p}--- chart title="ti¦"`)], [['title'], ['range'], null, null, null]);
 });

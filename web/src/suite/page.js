@@ -8,9 +8,11 @@ import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 
 export const ATTRIBUTES = {
   suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], input: ['name', 'title', 'default', 'values', 'multiple'],
-  text: ['title'], table: ['title', 'link'], chart: ['title', 'type'], single: ['title', 'link', 'unit', 'caption', 'levels'], map: ['title', 'link'],
+  text: ['title', 'width'], table: ['title', 'link', 'width'], chart: ['title', 'type', 'width'], single: ['title', 'link', 'unit', 'caption', 'levels', 'width'], map: ['title', 'link', 'width'],
 };
 export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
+// Largeurs d'un bloc, en douzièmes de la page.
+export const WIDTHS = { '1/2': 6, '1/3': 4, '2/3': 8, '1/4': 3, '3/4': 9 };
 // Déjà pris par les autres adresses de l'application.
 const RESERVED = /^(p|d|q|r|alerts|page|tab|earliest|latest)$/;
 
@@ -116,6 +118,10 @@ export function parse(source) {
     }
     const block = { type, title: given.title };
     use(block.title, line);
+    if (given.width) {
+      if (!Object.hasOwn(WIDTHS, given.width)) fail(line, tr('unknown width “{name}”. Use {list}.', { name: given.width, list: Object.keys(WIDTHS).join(', ') }));
+      block.width = WIDTHS[given.width];
+    }
     if (type === 'text') {
       use(text, line);
       block.nodes = markdown(text, (target) => link(target, line));
@@ -273,9 +279,14 @@ export function reader(page, params) {
   };
 }
 
-/** Blocs d'une page, les valeurs uniques qui se suivent côte à côte. */
+/**
+ * Blocs d'une page, par ligne : ceux qui ont une largeur, tant qu'ils y tiennent, et les valeurs
+ * uniques sans largeur qui se suivent.
+ */
 export const rows = (blocks) => blocks.reduce((out, b) => {
-  if (b.type === 'single' && out.at(-1)?.[0].type === 'single') out.at(-1).push(b);
+  const row = out.at(-1);
+  const fits = row && (b.width ? row[0].width && row.reduce((sum, r) => sum + r.width, b.width) <= 12 : b.type === 'single' && row[0].type === 'single' && !row[0].width);
+  if (fits) row.push(b);
   else out.push([b]);
   return out;
 }, []);

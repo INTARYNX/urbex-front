@@ -413,6 +413,7 @@ export default {
   'the list of “{name}” cannot depend on its own value.': 'la liste de « {name} » ne peut pas dépendre de sa propre valeur.',
   'an input takes its list from values or from a search, not both.': 'un champ prend sa liste de values ou d’une recherche, pas des deux.',
   'To fill in: {names}.': 'À remplir : {names}.',
+  'unknown width “{name}”. Use {list}.': 'largeur « {name} » inconnue. Utiliser {list}.',
   'unknown chart type “{name}”.': 'type de graphique « {name} » inconnu.',
   'unknown attribute “{name}”.': 'attribut « {name} » inconnu.',
   'cannot read “{text}”.': '« {text} » est illisible.',

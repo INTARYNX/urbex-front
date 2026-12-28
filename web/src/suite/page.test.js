@@ -196,6 +196,14 @@ test('les blocs vont dans leur onglet, les valeurs uniques côte à côte', () =
   for (const wrong of ['tab', 'tab name="a b"', 'tab name=a\nindex=x', 'tab name=a\n--- tab name=a', 'suite\nx', 'page\nx', 'constructor\nx']) assert.throws(() => parse(`--- ${wrong}`), /\d/, wrong);
 });
 
+test('les blocs qui ont une largeur se suivent tant qu’ils tiennent', () => {
+  const lines = (...widths) => rows(parse(widths.map((w) => `--- ${w.startsWith('single') ? w : `table ${w && `width=${w}`}`}\nx`).join('\n')).blocks).map((r) => r.map((b) => b.width ?? 0));
+  assert.deepEqual(lines('1/3', '1/3', '1/3', '1/2', '2/3'), [[4, 4, 4], [6], [8]]);
+  assert.deepEqual(lines('1/2', '', '1/2', '1/2'), [[6], [0], [6, 6]]);
+  assert.deepEqual(lines('single', 'single', 'single width=1/4', '3/4', 'single'), [[0, 0], [3, 9], [0]]);
+  for (const wrong of ['1/5', '50%', '1', 'constructor', '2/2']) assert.throws(() => lines(wrong), /1/, wrong);
+});
+
 test('les seuils vont du vert au rouge, ou l’inverse', () => {
   const levels = (text) => parse(`--- single levels="${text}"\nx`).blocks[0].levels;
   assert.deepEqual(levels('10,50'), { steps: [10, 50], colors: ['0x53a051', '0xf8be34', '0xdc4e41'], down: false });
