@@ -201,6 +201,9 @@ installer. Splunk Web montre ce texte et dit où l'ouvrir.
 - L'éditeur montre la page à côté du texte. L'aperçu suit le curseur d'une page à l'autre, et se
   met à jour quand la frappe s'arrête, si le texte est juste. **Seules les recherches modifiées
   repartent.** Un paramètre qui manque se remplit au-dessus de l'aperçu, ou en cliquant sur un lien.
+- Le texte est en couleurs, et l'éditeur propose la suite : composants, attributs, pages d'un
+  lien et leurs paramètres, colonnes, commandes, champs, index et hôtes. Tab accepte, Échap ferme,
+  Ctrl+Espace redemande. Les colonnes et les champs sont ceux que nomment les recherches de la Suite.
 - Le front reconnaît ces vues à leur contenu et les écarte de la liste des tableaux.
 - Essayé sur urbex et sur Splunk 10.9, qui rend le texte enregistré à l'identique.
 
@@ -222,4 +225,4 @@ tableaux classiques ont le même bouton.
 
 - **Écriture** : enregistrer des données depuis une page (`outputlookup`, `collect`) demande une confirmation et une protection contre les liens piégés.
 - **Composants** : liste, blocs côte à côte, page incluse dans une autre.
-- **Éditeur** : complétion et couleurs dans le texte.
+- **Éditeur** : proposer aussi les champs vus dans les données.

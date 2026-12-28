@@ -6,11 +6,11 @@
 import { tr } from '../i18n.js';
 import { quote, substitute, TOKEN } from '../simplexml/tokens.js';
 
-const ATTRIBUTES = {
+export const ATTRIBUTES = {
   suite: ['title', 'range'], page: ['title', 'range'], tab: ['name', 'title'], input: ['name', 'title', 'default', 'values', 'multiple'],
   text: ['title'], table: ['title', 'link'], chart: ['title', 'type'], single: ['title', 'link', 'unit', 'caption', 'levels'], map: ['title', 'link'],
 };
-const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
+export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
 // Déjà pris par les autres adresses de l'application.
 const RESERVED = /^(p|d|q|r|alerts|page|tab|earliest|latest)$/;
 
