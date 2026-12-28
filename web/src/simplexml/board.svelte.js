@@ -10,7 +10,7 @@ const KEY = Symbol('board');
 export const useBoard = () => getContext(KEY);
 
 // Commandes qui écrivent ou agissent : un tableau reçu de l'extérieur ne les lance pas sans accord.
-const RISKY = /\|\s*(delete|outputlookup|outputcsv|outputtext|collect|mcollect|meventcollect|tscollect|sendemail|sendalert|script|run|runshellscript|dump|dbxoutput|crawl|createrss)\b/i;
+export const RISKY = /\|\s*(delete|outputlookup|outputcsv|outputtext|collect|mcollect|meventcollect|tscollect|sendemail|sendalert|script|run|runshellscript|dump|dbxoutput|crawl|createrss)\b/i;
 const ROWS = 1000;
 
 // Splunk limite les recherches simultanées d'un compte.

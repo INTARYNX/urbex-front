@@ -1,0 +1,16 @@
+title="User $name$" range=-7d
+
+--- text
+[All hosts](hosts)
+
+--- chart type=column title="Sign-ins of $name$"
+index=demo sourcetype=linux_secure
+| rex "sshd\S+ (?<result>\w+) .*for (?<user>\S+) from (?<address>\S+)"
+| search user=$name$
+| timechart span=1d count by result
+
+--- table title="Hosts" link="host?name=$row.host$"
+index=demo sourcetype=linux_secure
+| rex "sshd\S+ (?<result>\w+) .*for (?<user>\S+) from (?<address>\S+)"
+| search user=$name$
+| stats count dc(address) as addresses by host, result

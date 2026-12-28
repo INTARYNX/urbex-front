@@ -4,6 +4,7 @@
   import Search from './Search.svelte';
   import Dashboards from './Dashboards.svelte';
   import Alerts from './Alerts.svelte';
+  import Pages from './uplpage/Pages.svelte';
   import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
   import { untrack } from 'svelte';
 
@@ -14,16 +15,17 @@
   let password = $state('');
   let loginError = $state('');
 
-  let page = $state(initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : 'search');
+  let page = $state(initial.has('p') ? 'pages' : initial.has('d') ? 'dashboards' : initial.has('alerts') ? 'alerts' : 'search');
   let dashboard = $state(initial.get('d') ?? '');
   let params = $state.raw(new URLSearchParams([...initial].filter(([k]) => k !== 'd')));
   let searchHash = $state(initial.has('q') ? location.hash.slice(1) : '');
   let request = $state.raw(null);
+  let pageHash = $state(initial.has('p') ? location.hash.slice(1) : 'p=');
   // La recherche reste montée une fois visitée, pour garder ses résultats.
-  let searched = $state(!initial.has('d') && !initial.has('alerts'));
+  let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('alerts'));
 
   $effect(() => {
-    const hash = { search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts' }[page];
+    const hash = { search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', pages: pageHash }[page];
     history.replaceState(null, '', hash ? `#${hash}` : location.pathname);
   });
 
@@ -60,6 +62,16 @@
     if (next === 'search') searched = true;
   }
 
+  // Les pages UPL se suivent par de vrais liens : retour, rechargement et copie d'adresse viennent du navigateur.
+  function route() {
+    const hash = location.hash.slice(1);
+    const next = new URLSearchParams(hash);
+    if (next.has('p')) {
+      pageHash = hash;
+      show('pages');
+    } else if (page === 'pages') show(next.has('d') ? 'dashboards' : next.has('alerts') ? 'alerts' : 'search');
+  }
+
   function openDashboard(name) {
     dashboard = name;
     show('dashboards');
@@ -70,6 +82,8 @@
     show('search');
   }
 </script>
+
+<svelte:window onhashchange={route} />
 
 {#snippet languages()}
   <select aria-label={tr('Language')} value={lang} onchange={(e) => setLanguage(e.currentTarget.value)}>
@@ -107,6 +121,10 @@
     {/if}
     {#if page === 'dashboards'}
       <Dashboards bind:current={dashboard} bind:params onexpired={expired} onsearch={openSearch} />
+    {/if}
+    {#if page === 'pages'}
+      <!-- Une entrée d'historique de plus : le retour revient à la page. -->
+      <Pages hash={pageHash} onexpired={expired} onsearch={(r) => { history.pushState(null, ''); openSearch(r); }} />
     {/if}
     {#if page === 'alerts'}
       <Alerts onexpired={expired} onsearch={openSearch} />
