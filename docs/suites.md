@@ -64,7 +64,7 @@ Un clic sur `web-01` ouvre la page `host`, à l'adresse
 
 `width` place aussi un bloc à côté des autres, voir [Blocs côte à côte](#blocs-côte-à-côte).
 
-`$nom$` est un paramètre de l'adresse, `$row.champ$` une valeur de la ligne, dans `link`
+`$nom$` est un paramètre de l'adresse, `$row.<fieldname>$` une valeur de la ligne, dans `link`
 seulement, et `$$` un dollar. Les noms `p`, `page`, `tab`, `earliest`, `latest`, `d`, `q`, `r` et
 `alerts` sont pris par l'application. Un lien vise une page de la même Suite ou une adresse
 `http(s)`. Une Suite fautive affiche l'erreur et sa ligne, et ne peut pas s'enregistrer.

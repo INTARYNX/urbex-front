@@ -68,7 +68,7 @@ define(['api/SplunkVisualizationBase', 'api/SplunkVisualizationUtils'], (Base, U
       const p = this.el.querySelector('p') ?? this.el.insertBefore(document.createElement('p'), this.el.firstChild);
       p.textContent = `${NOM} : ${message}`;
     },
-    /** Le champ choisi passe en premier : il donne $click.name$. Splunk remplit $row.champ$, pas $click.value$. */
+    /** Le champ choisi passe en premier : il donne $click.name$. Splunk remplit $row.<fieldname>$, pas $click.value$. */
     pick(row, field) {
       // Un jeton confié remplace l'action par défaut (ouvrir la recherche), pas un <drilldown> écrit par l'auteur.
       if (this.state.options.set && !this.written()) return;
