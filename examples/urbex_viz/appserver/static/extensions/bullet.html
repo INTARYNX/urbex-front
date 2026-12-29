@@ -1,0 +1,145 @@
+<!--
+  bullet : un graphique à puces (bullet graph) par ligne : valeur, cible et bornes qualitatives.
+  Champs :  libellé, valeur, puis éventuellement une cible (3e champ) et des bornes qualitatives
+            (champs numériques suivants). Les lignes sans valeur numérique sont ignorées.
+  Options : unit (écrit après les valeurs), target (nombre ou nom de champ : la cible ; par défaut le 3e champ),
+            ranges (bornes des bandes, ex. « 50,80 » ; par défaut 50 % et 80 % du maximum),
+            inverse (1 : une valeur basse est bonne), max (maximum de l'échelle), color (1 à 8, défaut 1),
+            fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    la ligne, pour le champ du libellé.
+-->
+<link rel="stylesheet" href="commun.css?v=2">
+<style>
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .rows.fill { height: 100%; overflow-y: auto; }
+  .rows.fill .row { flex: 1 1 0; min-height: 0; justify-content: center; }
+  .row { display: flex; flex-direction: column; gap: 3px; padding: 4px 4px 2px; border-radius: 4px; }
+  .row:hover { background: var(--grid); }
+  .head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink); }
+  .state { flex: 0 0 auto; font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+  .amount { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+  .track { position: relative; height: 20px; }
+  .bands { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; border-radius: 3px; overflow: hidden; }
+  .band { flex: 0 0 auto; height: 100%; }
+  .bar { position: absolute; left: 0; top: 5px; height: 10px; border-radius: 2px; }
+  .tgt { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+  .axis2 { position: relative; height: 15px; font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .axis2 span { position: absolute; top: 1px; white-space: nowrap; }
+</style>
+<div id="out"></div>
+<script src="commun.js?v=2"></script>
+<script>
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, el, fmt, pickable, mix, empty } = commun(recu);
+    const out = document.querySelector('#out');
+    // Mélange de deux couleurs du thème (bandes qualitatives du plus clair au plus foncé).
+
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
+    if (fields.length < 2) return empty(t('Il faut un libellé et une valeur numérique.', 'A label and a numeric value are needed.'));
+    const labelField = fields[0];
+    const valueField = fields[1];
+    const unit = options.unit ? ' ' + options.unit : '';
+
+    // Cible : un nombre, un nom de champ, ou à défaut le 3e champ.
+    let targetConst = null;
+    let targetField = null;
+    const targetOpt = options.target;
+    if (targetOpt !== undefined && targetOpt !== null && String(targetOpt).trim() !== '') {
+      if (num(targetOpt) !== null) targetConst = num(targetOpt);
+      else if (fields.includes(String(targetOpt).trim())) targetField = String(targetOpt).trim();
+    }
+    if (targetConst === null && targetField === null && fields.length >= 3) targetField = fields[2];
+    const boundFields = fields.slice(3);
+    const rangeOpt = (options.ranges !== undefined && options.ranges !== null && String(options.ranges).trim() !== '')
+      ? String(options.ranges).split(/[\s,;]+/).map((x) => num(x)).filter((v) => v !== null)
+      : null;
+
+    const items = [];
+    for (const row of rows) {
+      const v = num(row[valueField]);
+      if (v === null) continue;
+      const target = targetConst !== null ? targetConst : (targetField ? num(row[targetField]) : null);
+      let bounds = null;
+      if (rangeOpt) bounds = rangeOpt;
+      else if (boundFields.length) bounds = boundFields.map((f) => num(row[f])).filter((x) => x !== null);
+      items.push({ row, label: txt(row[labelField]), value: v, target, bounds });
+    }
+    if (!items.length) return empty(t('Il faut un champ numérique pour la valeur.', 'A numeric field is needed for the value.'));
+
+    const inverse = String(options.inverse) === '1';
+    let scaleMax = num(options.max);
+    if (!(scaleMax > 0)) {
+      const all = [];
+      items.forEach((it) => { all.push(it.value); if (it.target !== null) all.push(it.target); (it.bounds || []).forEach((b) => all.push(b)); });
+      scaleMax = Math.max(0, ...all);
+    }
+    if (!(scaleMax > 0)) scaleMax = 1;
+    const pctOf = (v) => Math.max(0, Math.min(1, v / scaleMax)) * 100;
+    const defaultBounds = [0.5 * scaleMax, 0.8 * scaleMax];
+    items.forEach((it) => {
+      let b = (it.bounds && it.bounds.length ? it.bounds : defaultBounds).map((x) => Math.min(scaleMax, x)).filter((x) => x > 0 && x < scaleMax);
+      b = [...new Set(b)].sort((a, c) => a - c);
+      it.usedBounds = b;
+    });
+
+    const stateOf = (it) => {
+      if (it.target === null) return null;
+      const ok = inverse ? it.value <= it.target : it.value >= it.target;
+      if (inverse) return ok ? t('atteint', 'on target') : t('au-dessus de la cible', 'above target');
+      return ok ? t('atteint', 'on target') : t('sous la cible', 'below target');
+    };
+
+    const colorIdx = Math.min(8, Math.max(1, Math.round(Number(options.color)) || 1));
+    const barColor = theme.colors['series-' + colorIdx];
+    const surface = theme.colors.surface;
+    const ink = theme.colors.ink;
+    const bandColor = (i) => mix(surface, ink, Math.min(0.6, 0.1 + 0.13 * i));
+
+    const W = Math.max(300, innerWidth);
+    const root = el('div', { class: 'rows' + (String(options.fill) === '1' ? ' fill' : ''), style: String(options.fill) === '1' ? 'height:' + Math.max(120, innerHeight) + 'px' : null });
+
+    items.forEach((it) => {
+      const state = stateOf(it);
+      const head = el('div', { class: 'head' },
+        el('span', { class: 'name', title: it.label || null }, it.label || t('(sans libellé)', '(no label)')),
+        state ? el('span', { class: 'state' }, state) : null,
+        el('span', { class: 'amount' }, fmt(it.value) + unit));
+
+      // Bandes qualitatives du plus clair au plus foncé.
+      const edges = [0, ...it.usedBounds, scaleMax];
+      const bands = [];
+      for (let i = 0; i < edges.length - 1; i++) {
+        const w = ((edges[i + 1] - edges[i]) / scaleMax) * 100;
+        if (!(w > 0)) continue;
+        bands.push(el('i', { class: 'band', style: 'width:' + w + '%;background:' + bandColor(bands.length) }));
+      }
+      const track = el('div', { class: 'track' },
+        el('div', { class: 'bands' }, bands),
+        el('i', { class: 'bar', style: 'width:' + pctOf(it.value) + '%;background:' + barColor }),
+        it.target !== null ? el('i', { class: 'tgt', style: 'left:' + pctOf(it.target) + '%' }) : null);
+
+      // Graduations de l'échelle : 0, bornes des bandes, maximum.
+      const axis = el('div', { class: 'axis2' });
+      const ticks = [{ pct: 0, text: fmt(0), anchor: 'start' }, ...it.usedBounds.map((b) => ({ pct: pctOf(b), text: fmt(b), anchor: 'mid' })), { pct: 100, text: fmt(scaleMax), anchor: 'end' }];
+      let lastEnd = -Infinity;
+      ticks.forEach((tk) => {
+        const cx = (tk.pct / 100) * W;
+        const w = tk.text.length * 6.2;
+        const start = tk.anchor === 'start' ? cx : tk.anchor === 'mid' ? cx - w / 2 : cx - w;
+        if (start < lastEnd + 6) return;
+        if (tk.anchor === 'end') axis.append(el('span', { style: 'right:0' }, tk.text));
+        else if (tk.anchor === 'start') axis.append(el('span', { style: 'left:0' }, tk.text));
+        else axis.append(el('span', { style: 'left:' + tk.pct + '%;transform:translateX(-50%)' }, tk.text));
+        lastEnd = start + w;
+      });
+
+      const tip = it.label + ' : ' + fmt(it.value) + unit
+        + (it.target !== null ? ' · ' + t('cible', 'target') + ' ' + fmt(it.target) + unit : '')
+        + (state ? ' · ' + state : '');
+      root.append(pickable(el('div', { class: 'row', title: tip }, head, track, axis), it.row, labelField));
+    });
+    out.replaceChildren(root);
+  });
+</script>

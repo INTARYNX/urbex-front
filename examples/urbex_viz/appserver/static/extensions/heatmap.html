@@ -1,0 +1,96 @@
+<!--
+  heatmap : une matrice de couleurs, une case par couple de deux champs.
+  Champs :  les deux premiers champs nomment la ligne et la colonne ; la mesure est le premier champ numérique qui suit.
+           Plusieurs lignes pour une même case sont additionnées.
+  Options : unit (écrit après la valeur), color (1 à 8 : couleur de la série), scale (linear | log),
+            values (0 | 1 : écrire la valeur dans la case), min, max (bornes de la couleur),
+            fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    la ligne de la case.
+-->
+<link rel="stylesheet" href="commun.css?v=2">
+<style>
+  .val { font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .cell { cursor: pointer; }
+  .cell:hover { stroke: var(--ink); stroke-width: 1.5; }
+  .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .scale { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-soft); }
+  .scale i { flex: 1; min-width: 40px; height: 8px; border-radius: 2px; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
+<script>
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, nf, cf, el, svg, pickable, mix, lum, empty } = commun(recu);
+    const out = document.querySelector('#out');
+
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
+    const [rowF, colF] = fields;
+    const measure = fields.slice(2).find((f) => rows.some((r) => num(r[f]) !== null));
+    if (!measure) return empty(t('Il faut un champ numérique en plus des deux champs de la matrice.', 'A numeric field is needed next to the two matrix fields.'));
+
+    const rowKeys = [...new Set(rows.map((r) => txt(r[rowF])))];
+    const colKeys = [...new Set(rows.map((r) => txt(r[colF])))];
+    const cells = new Map();
+    for (const row of rows) {
+      const v = num(row[measure]);
+      if (v === null) continue;
+      const key = `${rowKeys.indexOf(txt(row[rowF]))}|${colKeys.indexOf(txt(row[colF]))}`;
+      const prev = cells.get(key);
+      if (prev) prev.value += v; else cells.set(key, { row, value: v });
+    }
+    const values = [...cells.values()].map((c) => c.value);
+    const log = options.scale === 'log';
+    const low = num(options.min) ?? Math.min(...values);
+    const high = num(options.max) ?? Math.max(...values);
+    const at = (v) => {
+      if (!(high > low)) return 0.5;
+      if (!log) return (v - low) / (high - low);
+      const a = Math.log10(Math.max(low, 1e-9)), b = Math.log10(Math.max(high, 1e-9));
+      return b > a ? (Math.log10(Math.max(v, 1e-9)) - a) / (b - a) : 0.5;
+    };
+    const base = theme.colors.surface;
+    const tint = theme.colors[`series-${Math.min(8, Math.max(1, Number(options.color) || 1))}`];
+    const shade = (v) => mix(base, tint, 0.1 + 0.9 * Math.min(1, Math.max(0, at(v))));
+
+    const W = Math.max(320, innerWidth);
+    const labelW = Math.min(200, 10 + 6.4 * Math.max(0, ...rowKeys.map((k) => k.length)));
+    const cellW = Math.max(8, (W - labelW - 6) / colKeys.length);
+    const longest = Math.max(0, ...colKeys.map((k) => k.length));
+    const rotated = longest * 6 > cellW;
+    const top = rotated ? Math.min(96, 14 + 4.8 * longest) : 22;
+    const cellH = options.fill ? Math.max(16, (innerHeight - top - 30) / rowKeys.length) : 24;
+    const width = Math.max(W, labelW + colKeys.length * cellW + 6);
+    const height = top + rowKeys.length * cellH + 4;
+    const showValues = options.values !== '0' && cellW >= 34 && cellH >= 15;
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t(`Matrice ${rowF} par ${colF}`, `${rowF} by ${colF} matrix`) });
+    colKeys.forEach((k, j) => {
+      const x = labelW + cellW * (j + 0.5);
+      const label = svg('text', rotated ? { class: 'lbl', transform: `translate(${x} ${top - 6}) rotate(-45)`, 'text-anchor': 'end' } : { class: 'lbl', x, y: top - 7, 'text-anchor': 'middle' }, k.length > 24 ? `${k.slice(0, 23)}…` : k);
+      label.append(svg('title', {}, k));
+      root.append(label);
+    });
+    rowKeys.forEach((k, i) => {
+      const max = Math.floor((labelW - 8) / 6.2);
+      const label = svg('text', { class: 'lbl', x: labelW - 6, y: top + cellH * (i + 0.5) + 4, 'text-anchor': 'end' }, k.length > max ? `${k.slice(0, max - 1)}…` : k);
+      label.append(svg('title', {}, k));
+      root.append(label);
+      colKeys.forEach((c, j) => {
+        const cell = cells.get(`${i}|${j}`);
+        if (!cell) return;
+        const fill = shade(cell.value);
+        const rect = svg('rect', { class: 'cell', x: labelW + cellW * j + 0.5, y: top + cellH * i + 0.5, width: Math.max(1, cellW - 1), height: Math.max(1, cellH - 1), rx: 2, style: `fill:${fill}` });
+        rect.append(svg('title', {}, `${k} / ${c} : ${nf.format(cell.value)}${options.unit ? ` ${options.unit}` : ''}`));
+        root.append(pickable(rect, cell.row, rowF));
+        if (showValues) root.append(svg('text', { class: 'val', x: labelW + cellW * (j + 0.5), y: top + cellH * (i + 0.5) + 4, 'text-anchor': 'middle', style: `fill:${lum(fill) > 0.5 ? '#111' : '#fff'}` }, Math.abs(cell.value) >= 1e4 ? cf.format(cell.value) : nf.format(cell.value)));
+      });
+    });
+
+    const scale = el('div', { class: 'scale' },
+      el('span', {}, `${nf.format(low)}${options.unit ? ` ${options.unit}` : ''}`),
+      el('i', { style: `background:linear-gradient(to right,${shade(low)},${shade(high)})` }),
+      el('span', {}, `${nf.format(high)}${options.unit ? ` ${options.unit}` : ''}`));
+    out.replaceChildren(root, scale);
+  });
+</script>

@@ -1,0 +1,23 @@
+<form class="splunk-formatter-section" section-label="Options">
+  <splunk-control-group label="unit" help="écrit après les valeurs">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.unit"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="target" help="nombre ou nom de champ : la cible ; par défaut le 3e champ">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.target"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="ranges" help="bornes des bandes, ex. « 50,80 » ; par défaut 50 % et 80 % du maximum">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.ranges"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="inverse" help="1 : une valeur basse est bonne">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.inverse"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="max" help="maximum de l'échelle">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.max"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="color" help="1 à 8, défaut 1">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.color"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="fill" help="1 : occuper la hauteur fixée par l'auteur">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.fill"></splunk-text-input>
+  </splunk-control-group>
+</form>

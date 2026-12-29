@@ -150,7 +150,7 @@
           {/snippet}
           {#if type === 'viz'}
             <Extension id={def.viz} title={board.text(title)} data={search.data} options={own} tokens={lent} {height} missing={table}
-              onpick={clickable ? (row, field) => select(clickContext(row, search.data.fields, search.data.fields[0], field, { iso: true }), [field]) : undefined}
+              onpick={clickable && (acts || !Object.keys(lent).length) ? (row, field) => select(clickContext(row, search.data.fields, search.data.fields[0], field, { iso: true }), [field]) : undefined}
               onset={(name, value) => (value === undefined ? board.run([{ actions: [{ type: 'unset', token: name }] }], {}) : board.assign(name, value))} />
           {:else}{@render table()}{/if}
         {/if}

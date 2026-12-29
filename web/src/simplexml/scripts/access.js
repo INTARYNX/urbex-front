@@ -1,4 +1,5 @@
 // JavaScript des tableaux classiques : il a tous les droits du compte, alors rien ne tourne sans l'accord d'un administrateur.
+import { readFresh } from '../../fresh.js';
 import { call, currentContext } from '../../splunk.js';
 import { staticFile } from '../style.js';
 
@@ -27,7 +28,7 @@ export const appOf = (url) => decodeURIComponent(url.split('/')[4] ?? '');
 
 /** Texte d'un script d'application, `null` s'il manque. L'adresse reste ensuite à jour dans le cache. */
 export async function readScript(url) {
-  const res = await fetch(url, { cache: 'no-cache' }).catch(() => null);
+  const res = await readFresh(url).catch(() => null);
   if (!res?.ok || !/javascript/.test(res.headers.get('content-type') ?? '')) return null;
   // Splunk donne un `dashboard.js` factice aux applications qui n'en ont pas.
   const text = await res.text();

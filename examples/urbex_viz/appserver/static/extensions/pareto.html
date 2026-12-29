@@ -1,0 +1,170 @@
+<!--
+  pareto : un diagramme de Pareto : barres triées par valeur décroissante et courbe du cumul en pourcentage.
+  Champs :  catégorie, valeur. Les valeurs nulles ou négatives sont ignorées.
+  Options : unit (écrit après les valeurs), limit (nombre maximal de barres, défaut 20 ; le reste est regroupé
+            dans « Autres »), threshold (seuil en pourcentage, défaut 80), color (1 à 8, défaut 1),
+            set (nom d'un jeton confié : filtre au clic sur la catégorie),
+            fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    la barre, pour le champ de la catégorie (la barre « Autres » envoie la première ligne du groupe).
+-->
+<link rel="stylesheet" href="commun.css?v=2">
+<style>
+  .bar { cursor: pointer; }
+  .bar:hover { opacity: .82; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
+<script>
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, el, svg, fmt, pickable, empty, pctText } = commun(recu);
+    const out = document.querySelector('#out');
+
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
+    if (fields.length < 2) return empty(t('Il faut une catégorie et une valeur numérique.', 'A category and a numeric value are needed.'));
+    const catField = fields[0];
+    const valField = fields[1];
+    const unit = options.unit ? ' ' + options.unit : '';
+
+    const data = [];
+    rows.forEach((row, idx) => {
+      const v = num(row[valField]);
+      if (v === null || !(v > 0)) return;
+      data.push({ row, name: txt(row[catField]), value: v, idx });
+    });
+    if (!data.length) return empty(t('Il faut des valeurs positives pour un diagramme de Pareto.', 'Positive values are needed for a Pareto chart.'));
+    data.sort((a, b) => b.value - a.value || a.idx - b.idx);
+
+    // Regroupe le reste dans « Autres » au-dela de la limite.
+    let lim = Math.round(num(options.limit) ?? 20);
+    if (!(lim >= 1)) lim = 20;
+    const bars = [];
+    if (data.length > lim) {
+      const keep = lim - 1;
+      for (let i = 0; i < keep; i++) bars.push({ name: data[i].name, value: data[i].value, row: data[i].row, members: 1 });
+      const rest = data.slice(keep);
+      bars.push({ name: t('Autres', 'Others'), value: rest.reduce((a, d) => a + d.value, 0), row: rest[0].row, members: rest.length });
+    } else {
+      data.forEach((d) => bars.push({ name: d.name, value: d.value, row: d.row, members: 1 }));
+    }
+    const total = bars.reduce((a, b) => a + b.value, 0);
+    let acc = 0;
+    bars.forEach((b) => {
+      acc += b.value;
+      b.cum = total > 0 ? (acc / total) * 100 : 0;
+      b.share = total > 0 ? (b.value / total) * 100 : 0;
+    });
+    const thr = Math.min(100, Math.max(0, num(options.threshold) ?? 80));
+
+    // Graduations régulières de l'axe des valeurs.
+    const niceStep = (span, count) => {
+      if (!(span > 0)) return 1;
+      const raw = span / Math.max(1, count);
+      const exp = Math.floor(Math.log10(raw));
+      const base = 10 ** exp;
+      const f = raw / base;
+      const k = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+      return k * base;
+    };
+    const maxBar = Math.max(...bars.map((b) => b.value));
+    const lStep = niceStep(maxBar, 4);
+    const axisMax = Math.max(lStep, Math.ceil(maxBar / lStep) * lStep);
+    const lTicks = [];
+    for (let k = 0; k * lStep <= axisMax + 1e-9; k++) lTicks.push(k * lStep);
+
+    const W = Math.max(300, innerWidth);
+    const n = bars.length;
+    const leftPad = Math.max(...lTicks.map((v) => fmt(v).length)) * 6.2 + 14;
+    const rightPad = 44;
+    const plotLeft = Math.round(leftPad);
+    const plotW = Math.max(60, W - plotLeft - rightPad - 4);
+    const slot = plotW / n;
+    const longest = Math.max(...bars.map((b) => b.name.length));
+    const horiz = longest * 6.2 <= slot - 6;
+    const bottomPad = horiz ? 20 : Math.round(16 + Math.min(longest, 18) * 3.6);
+    const topPad = 22;
+    const fillH = String(options.fill) === '1';
+    const plotH = fillH ? Math.max(60, Math.max(160, innerHeight) - topPad - bottomPad) : 220;
+    const height = topPad + plotH + bottomPad;
+    const plotBottom = topPad + plotH;
+    const width = Math.max(W, plotLeft + plotW + rightPad + 4);
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t('Diagramme de Pareto', 'Pareto chart') });
+    const yBar = (v) => plotBottom - (v / axisMax) * plotH;
+    const yCum = (p) => topPad + (1 - p / 100) * plotH;
+
+    // Grille et axe des valeurs.
+    lTicks.forEach((v) => {
+      const y = yBar(v);
+      root.append(svg('line', { class: 'grid', x1: plotLeft, x2: plotLeft + plotW, y1: y, y2: y }));
+      root.append(svg('text', { class: 'lbl', x: plotLeft - 6, y: y + 4, 'text-anchor': 'end' }, fmt(v)));
+    });
+    root.append(svg('line', { class: 'axis', x1: plotLeft, x2: plotLeft, y1: topPad, y2: plotBottom }));
+    root.append(svg('line', { class: 'axis', x1: plotLeft, x2: plotLeft + plotW, y1: plotBottom, y2: plotBottom }));
+    // Second axe : le cumul en pourcentage, de 0 à 100.
+    [0, 25, 50, 75, 100].forEach((p) => {
+      const y = yCum(p);
+      root.append(svg('line', { class: 'axis', x1: plotLeft + plotW, x2: plotLeft + plotW + 3, y1: y, y2: y }));
+      root.append(svg('text', { class: 'lbl', x: plotLeft + plotW + 6, y: y + 4, 'text-anchor': 'start' }, p + ' %'));
+    });
+
+    // Barres triées par valeur décroissante.
+    const barColor = theme.colors['series-' + Math.min(8, Math.max(1, Math.round(Number(options.color)) || 1))];
+    const barW = Math.max(2, Math.min(56, slot * 0.72));
+    bars.forEach((b, i) => {
+      const x = plotLeft + slot * i + (slot - barW) / 2;
+      const h = Math.max(1, (b.value / axisMax) * plotH);
+      const rect = svg('rect', { class: 'bar pick', x, y: plotBottom - h, width: barW, height: h, rx: Math.min(3, barW / 3), style: 'fill:' + barColor });
+      rect.append(svg('title', {}, b.name + ' : ' + fmt(b.value) + unit + ' · ' + pctText(b.share) + ' · ' + t('cumul', 'cumulative') + ' ' + pctText(b.cum)
+        + (b.members > 1 ? ' · ' + b.members + ' ' + t('catégories regroupées', 'grouped categories') : '')));
+      root.append(pickable(rect, b.row, catField, b.name));
+    });
+
+    // Ligne de seuil marquée.
+    const ty = yCum(thr);
+    const thrLabel = t('seuil', 'threshold') + ' ' + pctText(thr);
+    root.append(svg('line', { x1: plotLeft, x2: plotLeft + plotW, y1: ty, y2: ty, style: 'stroke:var(--critical);stroke-width:1.5;stroke-dasharray:5 4' }));
+    root.append(svg('text', { class: 'lbl', x: plotLeft + plotW - 2, y: ty - 5, 'text-anchor': 'end', style: 'paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round' }, thrLabel));
+
+    // Courbe du cumul.
+    const pts = bars.map((b, i) => ({ x: plotLeft + slot * (i + 0.5), y: yCum(b.cum), cum: b.cum, name: b.name }));
+    if (pts.length > 1) {
+      root.append(svg('polyline', { fill: 'none', style: 'stroke:var(--ink);stroke-width:1.75;stroke-linejoin:round', points: pts.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') }));
+    }
+    pts.forEach((p) => {
+      const dot = svg('circle', { cx: p.x, cy: p.y, r: 3, style: 'fill:var(--surface);stroke:var(--ink);stroke-width:1.5' });
+      dot.append(svg('title', {}, t('Cumul', 'Cumulative') + ' ' + p.name + ' : ' + pctText(p.cum)));
+      root.append(dot);
+    });
+
+    // Étiquettes des catégories.
+    bars.forEach((b, i) => {
+      const cx = plotLeft + slot * (i + 0.5);
+      let maxC;
+      let node;
+      if (horiz) {
+        maxC = Math.max(1, Math.floor((slot - 4) / 6.2));
+        const text = b.name.length > maxC ? b.name.slice(0, Math.max(0, maxC - 1)) + '\u2026' : b.name;
+        node = svg('text', { class: 'lbl', x: cx, y: plotBottom + 14, 'text-anchor': 'middle' }, text);
+      } else {
+        maxC = Math.max(1, Math.min(18, Math.floor((cx - 2) / (6.2 * 0.82))));
+        const text = b.name.length > maxC ? b.name.slice(0, Math.max(0, maxC - 1)) + '\u2026' : b.name;
+        node = svg('text', { class: 'lbl', transform: 'translate(' + cx + ' ' + (plotBottom + 10) + ') rotate(-35)', 'text-anchor': 'end' }, text);
+      }
+      node.append(svg('title', {}, b.name));
+      root.append(node);
+    });
+
+    const legend = el('ul', { class: 'legend' },
+      el('li', {},
+        el('span', { class: 'key', style: 'background:' + barColor }),
+        t('Valeur', 'Value')),
+      el('li', {},
+        el('span', { class: 'key', style: 'background:var(--ink);height:2px;border-radius:0;vertical-align:4px' }),
+        t('Cumul (%)', 'Cumulative (%)')),
+      el('li', {},
+        el('span', { class: 'key', style: 'background:var(--critical);height:2px;border-radius:0;vertical-align:4px' }),
+        thrLabel));
+    out.replaceChildren(root, legend);
+  });
+</script>

@@ -1,4 +1,5 @@
 // Une extension est une page HTML d'une application, montrée dans un cadre sans session ni réseau.
+import { readFresh } from '../fresh.js';
 import { staticFile } from '../simplexml/style.js';
 
 /** « application.nom » ; un nom d'application peut avoir des points. */
@@ -9,7 +10,7 @@ export function extensionOf(id) {
 
 /** Texte de la page, `null` si l'application n'en a pas. */
 export async function readExtension({ url }) {
-  const res = await fetch(url, { cache: 'no-cache' }).catch(() => null);
+  const res = await readFresh(url).catch(() => null);
   return res?.ok && /^text\/html/.test(res.headers.get('content-type') ?? '') ? res.text() : null;
 }
 

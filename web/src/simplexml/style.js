@@ -1,4 +1,5 @@
 // CSS d'un tableau classique : `dashboard.css` de l'app, `stylesheet="…"` et les <style> des panneaux <html>.
+import { readFresh } from '../fresh.js';
 import { tr } from '../i18n.js';
 
 /** Adresse d'un fichier publié par une app (`appserver/static`) ; Splunk Web et urbex la servent. */
@@ -59,7 +60,7 @@ export function scoped(text, base) {
 
 async function read(url, type) {
   // Splunk garde ses fichiers un an en cache : on lui redemande si le sien a changé.
-  const res = await fetch(url, { cache: 'no-cache' }).catch(() => null);
+  const res = await readFresh(url).catch(() => null);
   return res?.ok && type.test(res.headers.get('content-type') ?? '') ? res.text() : null;
 }
 
