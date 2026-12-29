@@ -64,7 +64,8 @@ Une application à copier, avec un tableau et une Suite :
 | Nom | `<application>.<nom>` ; lettres, chiffres, `_` et `-` |
 | Autres fichiers | JavaScript, CSS et images de la **même** application, par une adresse relative : `<script src="d3.js"></script>` |
 
-Le fichier se relit à chaque ouverture : pour voir une modification, recharger la page. Avec
+Le fichier se relit à chaque ouverture : pour voir une modification, recharger la page. Un
+fichier partagé (`commun.js`…) peut rester en mémoire : changer son adresse, `commun.js?v=2`. Avec
 Splunk, une application nouvelle demande de redémarrer Splunk Web.
 
 ## Ce que l'extension reçoit
@@ -96,7 +97,8 @@ changement du résultat, d'une option, du thème ou de la largeur. Elle redessin
 | `urbex.set(name, value)` | change un jeton, ou un champ de la page, que l'auteur lui a confié. Sans `value`, le jeton est effacé |
 
 L'auteur confie des jetons par `<option name="urbex.tokens">choix, form.host</option>` dans un
-tableau, et par `sets="host"` dans une Suite.
+tableau, et par `sets="host"` dans une Suite. Dans un tableau, un clic n'ouvre alors plus la recherche :
+il change le jeton, et joue le `<drilldown>` s'il y en a un.
 
 ## Couleurs et taille
 
