@@ -28,7 +28,10 @@ export const appOf = (url) => decodeURIComponent(url.split('/')[4] ?? '');
 /** Texte d'un script d'application, `null` s'il manque. L'adresse reste ensuite à jour dans le cache. */
 export async function readScript(url) {
   const res = await fetch(url, { cache: 'no-cache' }).catch(() => null);
-  return res?.ok && /javascript/.test(res.headers.get('content-type') ?? '') ? res.text() : null;
+  if (!res?.ok || !/javascript/.test(res.headers.get('content-type') ?? '')) return null;
+  // Splunk donne un `dashboard.js` factice aux applications qui n'en ont pas.
+  const text = await res.text();
+  return text.startsWith('/*--fallback--') ? null : text;
 }
 
 /** Scripts d'un tableau, dans l'ordre de Splunk : celui de l'application, puis ceux qu'il cite. */
