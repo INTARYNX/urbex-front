@@ -1,6 +1,8 @@
 // Administration : index, comptes, rôles et état du serveur, par les routes communes à Splunk et à urbex.
+import { tr } from '../i18n.js';
 import { call, currentContext, getResults, runSearch, Unauthorized } from '../splunk.js';
 import { SENDERS, senders } from './forwarders.js';
+import { writes } from './lookups.js';
 
 const USERS = '/services/authentication/users';
 const ROLES = '/services/authorization/roles';
@@ -14,7 +16,7 @@ export async function abilities() {
   const { username, capabilities = [] } = await currentContext();
   const can = (c) => capabilities.includes(c);
   const inputs = { monitor: can('edit_monitor'), 'tcp/raw': can('edit_tcp'), udp: can('edit_udp'), script: can('edit_scripted'), http: can('edit_token_http') };
-  return { username, config: can('admin_all_objects'), restart: can('restart_splunkd'), indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
+  return { username, config: can('admin_all_objects'), restart: can('restart_splunkd'), lookups: can('output_file') && can('upload_lookup_files'), indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
 }
 
 export const indexes = async () => (await list('/services/data/indexes', { datatype: 'all' })).map(item);
@@ -90,6 +92,38 @@ export const createStanza = (file, app, name, values) => send(confPath(file, app
 export const encoded = (name) => /%2f/i.test(name);
 export const editStanza = (file, { name, acl }, values) => send(encoded(name) ? `/servicesNS/nobody/${encodeURIComponent(acl.app)}/properties/${file}/${encodeURIComponent(name)}` : confPath(file, acl.app, name), values);
 export const removeStanza = (file, { name, acl }) => drop(confPath(file, acl.app, name));
+
+// Tables de correspondance.
+const FILES = '/data/lookup-table-files';
+export const lookups = async () => (await list(`/servicesNS/-/-${FILES}`)).map(item).sort((a, b) => a.name.localeCompare(b.name));
+export const removeLookup = ({ name, acl }) => drop(one(`/servicesNS/${acl.sharing === 'user' ? encodeURIComponent(acl.owner) : 'nobody'}/${encodeURIComponent(acl.app)}${FILES}`, name));
+export async function readLookup({ name, acl }) {
+  const { sid, job } = await runSearch(`| inputlookup "${name}"`, { earliest: '0', latest: '' }, { app: acl.app });
+  const table = await getResults(sid, 0, undefined, { app: acl.app });
+  // Splunk rend au plus 50 000 lignes par réponse.
+  for (let more = table.rows; more.length && table.rows.length < job.resultCount; ) {
+    ({ rows: more } = await getResults(sid, 0, undefined, { app: acl.app, offset: table.rows.length }));
+    table.rows = table.rows.concat(more);
+  }
+  if (table.rows.length !== Number(job.resultCount)) throw new Error(tr('The server only returned {n} rows of {total}.', { n: table.rows.length, total: job.resultCount }));
+  return table;
+}
+/** Écrit une table et vérifie le nombre de lignes écrites ; `onpart` suit l'avancement, de 0 à 1. */
+export async function writeLookup(name, app, table, onpart) {
+  const draft = `${name.replace(/\.csv$/i, '')}_upload_${Date.now()}.csv`;
+  const parts = writes(name, table, draft);
+  try {
+    for (const [i, { query, count }] of parts.entries()) {
+      const { sid, job } = await runSearch(query, { earliest: '0', latest: '' }, { app });
+      const { rows } = await getResults(sid, 1, undefined, { app });
+      if (Number(rows[0]?.count) !== count) throw new Error((job.messages ?? []).filter((m) => m.type !== 'INFO').map((m) => m.text).join(' ') || tr('The server did not write every row.'));
+      onpart((i + 1) / parts.length);
+    }
+  } finally {
+    // La table provisoire peut manquer si le premier envoi a échoué.
+    if (parts.length > 1) await removeLookup({ name: draft, acl: { app } }).catch(() => {});
+  }
+}
 
 /** Produit et système, qui décident des réglages à montrer. */
 export async function product() {

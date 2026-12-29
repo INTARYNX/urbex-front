@@ -77,12 +77,13 @@ Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selo
 
 ## Administration
 
-L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des applications, la configuration, des comptes ou des rôles, sur urbex comme sur Splunk :
+L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des tables de correspondance, des applications, la configuration, des comptes ou des rôles, sur urbex comme sur Splunk :
 
 - **Serveur** : version, démarrage, taille des index, place sur les disques.
 - **Index** : événements, taille, dates ; créer, supprimer, régler la durée et les tailles gardées, le dossier d'archive ; « Buckets » montre les fichiers de l'index par état (hot, warm, cold) et ferme ceux en écriture.
 - **Entrées** : fichiers surveillés, ports TCP et UDP, jetons HTTP et port de la collecte ; créer, régler, couper, supprimer.
 - **Forwarders** : les machines qui envoient depuis un jour, forwarders de Splunk et `urbex-forwarder` ensemble : adresse, version, volume reçu, dernière nouvelle ; une machine muette depuis deux minutes passe en tête. « Raccorder une machine » donne `outputs.conf` et `inputs.conf` prêts à copier. Sur Splunk, les ports de réception s'ouvrent et se ferment ici ; urbex reçoit par la collecte HTTP. Il faut `admin_all_objects`.
+- **Tables de correspondance** : envoyer un fichier CSV (virgule, point-virgule ou tabulation ; UTF-8 ou Windows), avec un aperçu avant l'envoi ; voir, télécharger, remplacer, supprimer. L'API de Splunk ne reçoit pas de fichier : le front écrit la table par une recherche `outputlookup`, la même sur urbex. Splunk garde donc une copie du contenu dans `_audit`. Une grande table passe par une table provisoire, pour ne jamais en laisser une à moitié écrite. Les fichiers `.gz`, `.kmz` et `.mmdb` ne s'envoient pas d'ici ; une définition de lookup se règle dans Configuration, Transformations. Il faut `output_file` et `upload_lookup_files`.
 - **Applications** : version, état ; activer, désactiver, supprimer. Avec urbex, déposer une archive montre ce qu'elle contient avant de l'installer ; avec Splunk, l'installation passe par Splunk Web.
 - **Configuration** : les fichiers `.conf` du serveur, avec les mêmes écrans et les mêmes appels sur Splunk et urbex : serveur, chiffrement, cluster, courriel, types de source, transformations, ports chiffrés, macros, types d'événements, tags. Avec urbex s'ajoutent les sources distantes, les sorties et les lookups de bases. « Tous les fichiers .conf » ouvre le reste, clé par clé. Il faut `admin_all_objects`.
 - **Comptes** : créer, modifier, supprimer ; rôles, mot de passe, fuseau.
