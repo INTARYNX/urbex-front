@@ -214,3 +214,7 @@ Pour y charger des données, définir `SPLUNK_HEC_URL` (`https://127.0.0.1:8188`
   `podman rm -f splunk-local; podman volume rm splunk-local-etc splunk-local-var`
 - La licence d'essai dure 60 jours. La licence Free qui suit limite à 500 Mo/jour et supprime les comptes et l'authentification.
 - L'API est relayée par nginx dans le container du front (`web/nginx.conf.template`), et par Vite en développement.
+
+## Licence
+
+Le code de ce dépôt est distribué sous **licence MIT** (voir [LICENSE](LICENSE)).
