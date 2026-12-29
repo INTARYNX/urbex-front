@@ -35,6 +35,8 @@ test('une entrée se lit et se retrouve dans une recherche', () => {
   assert.equal(inputSearch('tcp/raw', { name: 'web1:9514', index: 'default' }), 'index=main source="tcp:9514"');
   assert.equal(inputSearch('udp', { name: '514', index: 'reseau', source: 'syslog' }), 'index=reseau source="syslog"');
   assert.equal(inputSearch('http', { name: 'http://appli', index: 'web' }), 'index=web source="http:appli"');
+  assert.equal(inputSearch('script', { name: '$SPLUNK_HOME/etc/apps/a/bin/lire.py -x 1' }), 'index=main source="*etc*apps*a*bin*lire.py"');
+  assert.equal(inputSearch('script', { name: 'C:\\Program Files\\s\\a.bat', source: 'mesure', index: 'web' }), 'index=web source="mesure"');
   assert.equal(inputSearch('monitor', { name: '/var/log/' }), 'index=main (source="/var/log/" OR source="/var/log/*")');
   assert.equal(inputSearch('monitor', { name: 'C:\\logs\\*.log' }), 'index=main (source="C:\\\\logs\\\\*.log" OR source="C:\\\\logs\\\\*.log\\\\*")');
 });
