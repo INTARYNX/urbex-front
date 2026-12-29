@@ -13,6 +13,7 @@
   import ResultTable from './ResultTable.svelte';
   import EventList from './EventList.svelte';
   import AddToDashboard from './AddToDashboard.svelte';
+  import SaveDataset from './data/SaveDataset.svelte';
 
   let { request, onexpired, onhash, onopen } = $props();
 
@@ -173,6 +174,7 @@
     {#key result}
       <CreateAlert search={result} />
       <AddToDashboard search={result} {onopen} />
+      <SaveDataset search={result} />
     {/key}
   </div>
 

@@ -93,6 +93,18 @@ Quand un changement attend un redémarrage, un bandeau le dit et propose de red�
 
 Baisser une limite d'un index en retire les plus anciens événements ; l'écran le demande avant.
 
+## Jeux de données
+
+Un jeu de données est une recherche qui porte un nom, avec ses champs et ses sous-ensembles. C'est un data model de Splunk : même format, mêmes droits, lisible et modifiable des deux côtés.
+
+- **Créer** : lancer une recherche d'événements, puis « Enregistrer comme jeu de données ». Les champs trouvés sont repris avec leur type ; les `eval` et `rex` de la recherche deviennent des champs calculés.
+- **Contenu** : pour chaque champ, la part des événements qui le remplit, le nombre de valeurs distinctes et les valeurs les plus fréquentes, mesurés sur les 10 000 derniers événements. Un champ calculé s'essaie avant d'être enregistré. Splunk arrête de compter les valeurs distinctes à 500 : la page affiche alors « ≥ 500 ».
+- **Sous-ensembles** : une condition ajoutée à l'ensemble choisi, avec le nombre d'événements de chacun.
+- **Explorer** : une mesure, un regroupement, des filtres, dans le temps ou non. La page montre le graphique et la recherche produite, qui s'ouvre dans la recherche ou s'ajoute à un tableau de bord. L'adresse garde les choix.
+- **Vitesse** : un résumé tenu par le serveur (l'accélération des data models) pour la période choisie. Il faut un jeu de données partagé.
+
+Les ensembles de transactions, les lookups et la géolocalisation d'un data model existant sont gardés tels quels, mais ne se modifient pas ici.
+
 ## Suites : des pages écrites en recherches
 
 Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique. La période choisie suit d'une page à l'autre. Une Suite s'enregistre dans une vue classique. Voir [ce qu'elles apportent par rapport à un tableau de bord](docs/suites-et-tableaux.md) et [leur syntaxe](docs/suites.md).
