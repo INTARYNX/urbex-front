@@ -11,7 +11,7 @@ affichages natifs — thème clair et sombre, jetons, clic qui joue le `<drilldo
 dans Splunk. Les visualisations y figurent dans le choix d'affichage, avec leurs options dans « Format ».
 `tools/splunk.mjs` fabrique les fichiers que Splunk attend ; le dessin reste celui de `extensions/<nom>.html`.
 
-- Dans un `<drilldown>`, écrire `$row.champ$` : Splunk ne remplit pas `$click.value$` pour ces panneaux.
+- Dans un `<drilldown>`, écrire `$row.<fieldname>$`, par exemple `$row.host$` pour le champ `host` : Splunk ne remplit pas `$click.value$` pour ces panneaux.
 - Avec l'option `set`, un clic change le jeton sans ouvrir la recherche ; un `<drilldown>` écrit est joué aussi.
 - `set` et `urbex.tokens` à `form.choix` remplissent la saisie `choix` ; à `choix`, seulement le jeton.
 - Les Suites ne se voient que dans le front.
