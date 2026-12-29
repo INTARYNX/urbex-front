@@ -1,5 +1,6 @@
 // Administration : index, comptes, rôles et état du serveur, par les routes communes à Splunk et à urbex.
 import { call, currentContext, getResults, runSearch, Unauthorized } from '../splunk.js';
+import { SENDERS, senders } from './forwarders.js';
 
 const USERS = '/services/authentication/users';
 const ROLES = '/services/authorization/roles';
@@ -34,6 +35,12 @@ export const rollIndex = (index) => send(`${indexPath(index)}/roll-hot-buckets`)
 export async function buckets({ name }) {
   const { sid } = await runSearch(`| dbinspect index="${name}"`, { earliest: '0', latest: '' });
   return (await getResults(sid, 0)).rows;
+}
+
+/** Forwarders vus depuis un jour. */
+export async function forwarders() {
+  const { sid } = await runSearch(SENDERS, { earliest: '-24h', latest: 'now' });
+  return senders((await getResults(sid, 0)).rows, Date.now() / 1000);
 }
 
 /** `name` vide : crée le compte ou le rôle, son nom est dans `values`. */
