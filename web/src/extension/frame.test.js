@@ -12,6 +12,7 @@ test('la politique précède le code de l’extension', () => {
   const html = page('<script>x()</script>', { url: '/en-US/static/app/web/extensions/a.html', origin: 'http://h', bridge: 'PONT', colors: { ink: '#000' } });
   assert.ok(html.indexOf('Content-Security-Policy') < html.indexOf('PONT') && html.indexOf('PONT') < html.indexOf('x()'));
   assert.ok(html.includes("script-src 'unsafe-inline' 'unsafe-eval' http://h/en-US/static/app/web/;"));
+  assert.ok(html.indexOf('i18n_register') < html.indexOf('PONT'));
   assert.ok(html.includes('<base href="http://h/en-US/static/app/web/extensions/">'));
 });
 

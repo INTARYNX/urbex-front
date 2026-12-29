@@ -28,6 +28,8 @@
   });
   addEventListener('error', (event) => {
     const { target } = event;
+    // Un redessin remis à l'image suivante, pas une panne.
+    if (/^ResizeObserver loop/.test(event.message)) return;
     send({ kind: 'error', text: target === window ? event.message : `${target.src || target.href || target.tagName}` });
   }, true);
   addEventListener('unhandledrejection', (event) => send({ kind: 'error', text: text(event.reason) }));

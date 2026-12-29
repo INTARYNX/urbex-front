@@ -27,7 +27,8 @@ export function page(source, { url, origin, bridge, colors, lang = 'en' }) {
   // La politique et le pont passent avant l'extension, dont les propres <html> et <head> sont ignorés.
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><base href="${base}"><meta http-equiv="Content-Security-Policy" content="${policy}">`
     + `<style>:root{color-scheme:light dark;${vars}}*{box-sizing:border-box}body{margin:0;color:var(--ink);font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif}button,select,input{font:inherit}</style>`
-    + `<script>${bridge}</script></head><body>${source}`;
+    // Splunk Web fait commencer chaque fichier .js d'une application par un appel à `i18n_register`.
+    + `<script>window.i18n_register=()=>{};</script><script>${bridge}</script></head><body>${source}`;
 }
 
 const short = (v, n = 300) => String(v ?? '').slice(0, n);
