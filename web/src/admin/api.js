@@ -13,7 +13,7 @@ export async function abilities() {
   const { username, capabilities = [] } = await currentContext();
   const can = (c) => capabilities.includes(c);
   const inputs = { monitor: can('edit_monitor'), 'tcp/raw': can('edit_tcp'), udp: can('edit_udp'), script: can('edit_scripted'), http: can('edit_token_http') };
-  return { username, indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
+  return { username, config: can('admin_all_objects'), restart: can('restart_splunkd'), indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
 }
 
 export const indexes = async () => (await list('/services/data/indexes', { datatype: 'all' })).map(item);
@@ -73,3 +73,27 @@ export async function server() {
   });
   return { info, disks: disks.map((e) => ({ path: e.content.mount_point, total: Number(e.content.capacity), free: Number(e.content.available ?? e.content.free) })) };
 }
+
+// Fichiers .conf. Une stanza se change dans l'application qui la porte ; dans un nom, Splunk attend des `/` codés deux fois.
+const confPath = (file, app, name) => `/servicesNS/nobody/${encodeURIComponent(app || 'search')}/configs/conf-${file}${name ? `/${encodeURIComponent(name).replaceAll('%2F', '%252F')}` : ''}`;
+export const confFiles = async () => (await list('/services/properties')).map((e) => e.name).sort();
+export const stanzas = async (file) => (await list(`/servicesNS/-/-/configs/conf-${file}`)).map((e) => ({ name: e.name, acl: e.acl, content: e.content ?? {} }));
+export const createStanza = (file, app, name, values) => send(confPath(file, app), { name, ...values });
+/** Splunk ne trouve pas dans `configs` une stanza dont le nom contient `%2F`, seulement dans `properties`. */
+export const encoded = (name) => /%2f/i.test(name);
+export const editStanza = (file, { name, acl }, values) => send(encoded(name) ? `/servicesNS/nobody/${encodeURIComponent(acl.app)}/properties/${file}/${encodeURIComponent(name)}` : confPath(file, acl.app, name), values);
+export const removeStanza = (file, { name, acl }) => drop(confPath(file, acl.app, name));
+
+/** Produit et système, qui décident des réglages à montrer. */
+export async function product() {
+  const [info] = (await list('/services/server/info')).map(item);
+  return { urbex: info.product_type === 'urbex', windows: /windows/i.test(info.os_name ?? ''), started: Number(info.startup_time) || 0 };
+}
+/** Ce que le serveur dit attendre d'un redémarrage ; vide : rien. */
+export async function restartNotice() {
+  const message = (await list('/services/messages')).find((e) => e.name === 'restart_required')?.content.message ?? '';
+  // urbex nomme les réglages en attente après la phrase de Splunk.
+  const [, settings] = message.match(/ changes to take effect: (.+)$/s) ?? [];
+  return settings ? `${tr('The server must be restarted for changes to take effect.')} ${settings}` : message;
+}
+export const restart = () => send('/services/server/control/restart', {});
