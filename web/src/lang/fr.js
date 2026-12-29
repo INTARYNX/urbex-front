@@ -535,7 +535,7 @@ export default {
   'Open': 'Ouvrir',
   'Close HTTP collection? Every token stops working.': 'Fermer la collecte HTTP ? Plus aucun jeton ne marchera.',
   'Connected in {ms} ms': 'Connectée en {ms} ms',
-  'No connection yet. PostgreSQL and SQL Server are supported.': 'Aucune connexion. PostgreSQL et SQL Server sont pris en charge.',
+  'No connection yet. PostgreSQL, SQL Server and ClickHouse are supported.': 'Aucune connexion. PostgreSQL, SQL Server et ClickHouse sont pris en charge.',
   'Delete the connection “{name}”?': 'Supprimer la connexion « {name} » ?',
   'Delete the account “{name}”?': 'Supprimer le compte « {name} » ?',
   'Delete the scheduled read “{name}”? The events already in the index stay there.': 'Supprimer la lecture planifiée « {name} » ? Les événements déjà dans l’index y restent.',

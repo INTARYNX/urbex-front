@@ -3,6 +3,9 @@ import * as splunk from '../splunk.js';
 import { dbxquery } from './input.js';
 
 const text = (value) => `'${value.replaceAll("'", "''")}'`;
+// ClickHouse lit aussi les `\` d'un texte et d'un nom entre accents graves.
+const escaped = (value, mark) => value.replaceAll('\\', '\\\\').replaceAll(mark, `\\${mark}`);
+const backquoted = (column) => `concat('\`', replaceAll(replaceAll(${column}, '\\\\', '\\\\\\\\'), '\`', '\\\\\`'), '\`')`;
 
 // `full_name` et `quoted` portent déjà les guillemets que demande la base.
 const CATALOGS = {
@@ -28,8 +31,20 @@ CASE WHEN EXISTS (SELECT 1 FROM sys.index_columns k JOIN sys.indexes i ON i.obje
 QUOTENAME(c.name) AS quoted
 FROM sys.columns c WHERE c.object_id = OBJECT_ID(N${text(table)}) ORDER BY c.column_id`,
   },
+  clickhouse: {
+    tables: `SELECT database AS schema_name, name AS table_name, if(engine LIKE '%View', 'view', 'table') AS kind,
+concat(${backquoted('database')}, '.', ${backquoted('name')}) AS full_name, total_rows AS row_count
+FROM system.tables WHERE database NOT IN ('system', 'information_schema', 'INFORMATION_SCHEMA') AND NOT is_temporary ORDER BY database, name`,
+    // La clé primaire de ClickHouse n'est pas unique : aucune colonne n'est donnée comme clé.
+    columns: (table) => `SELECT name AS column_name, type AS type_name, toInt32(startsWith(type, 'Nullable(') OR startsWith(type, 'LowCardinality(Nullable(')) AS nullable,
+0 AS primary_key, ${backquoted('name')} AS quoted
+FROM system.columns WHERE concat(${backquoted('database')}, '.', ${backquoted('table')}) = '${escaped(table, "'")}' ORDER BY position`,
+  },
 };
-const catalog = (connection) => CATALOGS[connection.connection_type === 'postgres' ? 'postgres' : 'mssql'];
+const catalog = (connection) => CATALOGS[connection.connection_type] ?? CATALOGS.mssql;
+
+/** Port qu'urbex prend quand la connexion n'en dit pas. */
+export const defaultPort = (type, ssl) => (type === 'postgres' ? 5432 : type === 'clickhouse' ? (ssl ? 8443 : 8123) : 1433);
 
 /** Une base en a parfois davantage : la liste le dit. */
 export const MOST_TABLES = 5000;

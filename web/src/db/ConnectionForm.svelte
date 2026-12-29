@@ -3,6 +3,7 @@
   import { tr } from '../i18n.js';
   import { zoneNames } from '../zone.js';
   import { save } from './api.js';
+  import { defaultPort } from './catalog.js';
 
   let { connection, identities, guard, onsaved, onclose } = $props();
 
@@ -51,11 +52,12 @@
     <select bind:value={type}>
       <option value="postgres">PostgreSQL</option>
       <option value="generic_mssql">SQL Server</option>
+      <option value="clickhouse">ClickHouse</option>
       {#if type === 'mssql'}<option value="mssql">SQL Server (jTDS)</option>{/if}
     </select>
   </label>
   <label class="wide">{tr('Host')} <input bind:value={host} required autocomplete="off" /></label>
-  <label>{tr('Port')} <input type="number" min="1" max="65535" bind:value={port} placeholder={type === 'postgres' ? '5432' : '1433'} /></label>
+  <label>{tr('Port')} <input type="number" min="1" max="65535" bind:value={port} placeholder={defaultPort(type, ssl)} /></label>
   <label>{tr('Database')} <input bind:value={database} required autocomplete="off" /></label>
   <label>{tr('Account')}
     <select bind:value={identity}>
