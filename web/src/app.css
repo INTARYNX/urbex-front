@@ -490,3 +490,9 @@ i:is(.icon-x, .icon-error, .icon-x-circle):empty::before { content: '✕'; }
   .conf-row :is(textarea, input:nth-child(2)) { grid-column: 1; }
   .conf-row button { grid-column: 2; grid-row: 1; }
 }
+
+/* Forwarders */
+.fwd-file { margin: 8px 0; }
+.fwd-file .toolbar { margin: 0 0 4px; }
+.fwd-file pre { margin: 0; padding: 10px; overflow: auto; border: 1px solid var(--grid); border-radius: 6px; }
+.fwd-silent { color: var(--critical); }

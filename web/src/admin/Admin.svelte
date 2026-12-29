@@ -4,6 +4,7 @@
   import { Unauthorized } from '../splunk.js';
   import Apps from './Apps.svelte';
   import Config from './Config.svelte';
+  import Forwarders from './Forwarders.svelte';
   import Indexes from './Indexes.svelte';
   import Inputs from './Inputs.svelte';
   import Roles from './Roles.svelte';
@@ -13,7 +14,7 @@
 
   let { can, section = $bindable(), onexpired, onsearch } = $props();
 
-  const sections = $derived([['server', tr('Server')], ['indexes', tr('Indexes')], ...(can.inputs ? [['inputs', tr('Data inputs')]] : []), ...(can.apps ? [['apps', tr('Apps')]] : []), ...(can.config ? [['config', tr('Configuration')]] : []), ...(can.users ? [['users', tr('Users')]] : []), ...(can.roles ? [['roles', tr('Roles')]] : [])]);
+  const sections = $derived([['server', tr('Server')], ['indexes', tr('Indexes')], ...(can.inputs ? [['inputs', tr('Data inputs')]] : []), ...(can.config ? [['forwarders', tr('Forwarders')]] : []), ...(can.apps ? [['apps', tr('Apps')]] : []), ...(can.config ? [['config', tr('Configuration')]] : []), ...(can.users ? [['users', tr('Users')]] : []), ...(can.roles ? [['roles', tr('Roles')]] : [])]);
   const shown = $derived(sections.some(([s]) => s === section) ? section : 'server');
   let error = $state('');
 
@@ -80,6 +81,7 @@
 {#if shown === 'server'}<Server {guard} />
 {:else if shown === 'indexes'}<Indexes {can} {guard} {onsearch} />
 {:else if shown === 'inputs'}<Inputs {can} {guard} {onsearch} />
+{:else if shown === 'forwarders'}{#if machine}<Forwarders {can} server={machine} {guard} {onsearch} oninputs={() => (section = 'inputs')} />{/if}
 {:else if shown === 'apps'}<Apps {guard} />
 {:else if shown === 'config'}{#if machine}<Config server={machine} {guard} {onsearch} onsaved={saved} />{/if}
 {:else if shown === 'users'}<Users {can} {guard} {onexpired} />
