@@ -4,6 +4,7 @@
   import * as splunk from '../splunk.js';
   import { fmt, fmtTime } from '../format.js';
   import { inputStatus, readAll, remove, save, tryConnection } from './api.js';
+  import { defaultPort } from './catalog.js';
   import { eventsSearch, paused } from './input.js';
   import { INTERVALS } from './intervals.js';
   import Browse from './Browse.svelte';
@@ -25,8 +26,7 @@
   let open = $state.raw(null);
   let error = $state('');
 
-  const TYPES = { postgres: 'PostgreSQL', generic_mssql: 'SQL Server', mssql: 'SQL Server' };
-  const PORTS = { postgres: 5432, generic_mssql: 1433, mssql: 1433 };
+  const TYPES = { postgres: 'PostgreSQL', generic_mssql: 'SQL Server', mssql: 'SQL Server', clickhouse: 'ClickHouse' };
   const every = (v) => INTERVALS.find(([i]) => i === v)?.[1] ?? (/^\d+$/.test(v) ? trn(Number(v), 'Every {n} second', 'Every {n} seconds') : `cron ${v}`);
 
   async function guard(action) {
@@ -138,7 +138,7 @@
       <section class="card">
         <div class="panel-head">
           <h3>{c.name}</h3>
-          <span class="muted">{TYPES[c.connection_type] ?? c.connection_type} · {c.host}:{c.port || PORTS[c.connection_type]}{c.database ? `/${c.database}` : ''} · {tr('account {name}', { name: c.identity })}</span>
+          <span class="muted">{TYPES[c.connection_type] ?? c.connection_type} · {c.host}:{c.port || defaultPort(c.connection_type, [true, 1, '1', 'true'].includes(c.jdbcUseSSL))}{c.database ? `/${c.database}` : ''} · {tr('account {name}', { name: c.identity })}</span>
           <span class="spacer"></span>
           {#if !paused(c)}
             <button aria-expanded={browsed === c.name} onclick={() => (browsed = browsed === c.name ? '' : c.name)}>{tr('Tables')}</button>
@@ -161,7 +161,7 @@
       </section>
     {/if}
   {:else}
-    <p class="muted">{tr('No connection yet. PostgreSQL and SQL Server are supported.')}</p>
+    <p class="muted">{tr('No connection yet. PostgreSQL, SQL Server and ClickHouse are supported.')}</p>
   {/each}
 
   {#if data.connections.length}

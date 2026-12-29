@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { draftRead, tableSearch } from './catalog.js';
+import { defaultPort, draftRead, tableSearch } from './catalog.js';
 
 const connection = { name: 'stock' };
 const table = { name: 'Lignes d’été', full: '[dbo].[Lignes d’été]' };
@@ -19,4 +19,9 @@ test('une table à clé entière se lit par nouvelles lignes', () => {
 
 test('la recherche garde les guillemets de la table', () => {
   assert.equal(tableSearch(connection, { full: 'public."Été"' }), '| dbxquery connection="stock" query="SELECT * FROM public.\\"Été\\"" | head 100');
+});
+
+test('le port par défaut suit le type et le chiffrement', () => {
+  assert.deepEqual(['postgres', 'generic_mssql', 'mssql', 'clickhouse'].map((t) => defaultPort(t, false)), [5432, 1433, 1433, 8123]);
+  assert.equal(defaultPort('clickhouse', true), 8443);
 });
