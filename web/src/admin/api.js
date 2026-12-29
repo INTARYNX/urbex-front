@@ -12,7 +12,7 @@ const one = (path, name) => `${path}/${encodeURIComponent(name)}`;
 export async function abilities() {
   const { username, capabilities = [] } = await currentContext();
   const can = (c) => capabilities.includes(c);
-  const inputs = { monitor: can('edit_monitor'), 'tcp/raw': can('edit_tcp'), udp: can('edit_udp'), http: can('edit_token_http') };
+  const inputs = { monitor: can('edit_monitor'), 'tcp/raw': can('edit_tcp'), udp: can('edit_udp'), script: can('edit_scripted'), http: can('edit_token_http') };
   return { username, indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
 }
 
@@ -42,7 +42,7 @@ export const removeUser = (name) => drop(one(USERS, name));
 export const saveRole = (name, values) => send(name ? one(ROLES, name) : ROLES, values);
 export const removeRole = (name) => drop(one(ROLES, name));
 
-// Entrées : une route par sorte (`monitor`, `tcp/raw`, `udp`, `http`). Dans un nom, Splunk attend des `/` codés deux fois.
+// Entrées : une route par sorte (`monitor`, `tcp/raw`, `udp`, `script`, `http`). Dans un nom, Splunk attend des `/` codés deux fois.
 const inputPath = (kind, app, name) => `/servicesNS/nobody/${encodeURIComponent(app || 'search')}/data/inputs/${kind}${name ? `/${encodeURIComponent(name).replaceAll('%2F', '%252F')}` : ''}`;
 const COLLECTOR = '/servicesNS/nobody/splunk_httpinput/data/inputs/http';
 export const inputs = async (kind) => (await list(`/servicesNS/-/-/data/inputs/${kind}`)).map(item);

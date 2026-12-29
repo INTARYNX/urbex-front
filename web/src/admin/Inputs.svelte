@@ -1,5 +1,5 @@
 <script>
-  // Ce que le serveur lit ou reçoit : fichiers, ports et jetons de la collecte HTTP.
+  // Ce que le serveur lit, lance ou reçoit : fichiers, ports, scripts et jetons de la collecte HTTP.
   import { tr } from '../i18n.js';
   import { fmt } from '../format.js';
   import { collector, indexes, inputs, removeInput, saveCollector, saveInput, switchInput } from './api.js';
@@ -14,6 +14,7 @@
     { id: 'monitor', title: tr('Files and folders'), add: tr('New file or folder'), fields: { ...common, host: 'host', whitelist: 'whitelist', blacklist: 'blacklist' } },
     { id: 'tcp/raw', title: tr('TCP ports'), add: tr('New TCP port'), fields: port, naming: 'dns' },
     { id: 'udp', title: tr('UDP ports'), add: tr('New UDP port'), fields: port, naming: 'ip' },
+    { id: 'script', title: tr('Scripts'), add: tr('New script'), fields: { ...common, host: 'host', interval: 'interval' } },
     { id: 'http', title: tr('HTTP tokens'), add: tr('New token'), fields: { ...common, description: 'description' } },
   ].filter((k) => can.inputs[k.id]);
 
@@ -99,6 +100,9 @@
       {:else if kind.naming}
         <label>{tr('Port')} <input type="number" min="1" max="65535" bind:value={draft.name} required /></label>
         <label>{tr('Only from this sender')} <input bind:value={draft.restrictToHost} placeholder={tr('Any sender')} autocomplete="off" /></label>
+      {:else if kind.id === 'script'}
+        <label class="wide">{tr('Program on the server')} <input bind:value={draft.name} required placeholder="$SPLUNK_HOME/etc/apps/search/bin/collect.py" autocomplete="off" spellcheck="false" /></label>
+        <p class="muted full">{tr('The program must already be in etc/apps/<app>/bin, etc/system/bin or bin/scripts.')}</p>
       {:else}
         <label>{tr('Name')} <input bind:value={draft.name} required pattern="[\w .\-]+" autocomplete="off" /></label>
       {/if}
@@ -117,7 +121,10 @@
         </select>
       </label>
     {/if}
-    {#if kind.id === 'monitor' || draft.connection_host === 'none'}
+    {#if kind.id === 'script'}
+      <label>{tr('Interval (seconds or cron)')} <input bind:value={draft.interval} required={!old.name} placeholder="60" autocomplete="off" /></label>
+    {/if}
+    {#if kind.id === 'monitor' || kind.id === 'script' || draft.connection_host === 'none'}
       <label>{kind.naming ? tr('Fixed value') : tr('Host name')} <input bind:value={draft.host} placeholder={tr('Server name')} autocomplete="off" /></label>
     {/if}
     {#if kind.id === 'monitor'}
@@ -161,8 +168,8 @@
       {:else}
         <table>
           <thead><tr>
-            <th>{kind.id === 'monitor' ? tr('Path on the server') : kind.naming ? tr('Port') : tr('Name')}</th><th>{tr('Index')}</th><th>{tr('Source type')}</th>
-            {#if kind.id === 'monitor'}<th class="num">{tr('Files')}</th>{:else if kind.naming}<th>{tr('Sender')}</th>{:else}<th>{tr('Token')}</th>{/if}
+            <th>{kind.id === 'monitor' ? tr('Path on the server') : kind.id === 'script' ? tr('Program on the server') : kind.naming ? tr('Port') : tr('Name')}</th><th>{tr('Index')}</th><th>{tr('Source type')}</th>
+            {#if kind.id === 'monitor'}<th class="num">{tr('Files')}</th>{:else if kind.naming}<th>{tr('Sender')}</th>{:else if kind.id === 'script'}<th>{tr('Interval')}</th>{:else}<th>{tr('Token')}</th>{/if}
             <th>{tr('Active')}</th><th></th>
           </tr></thead>
           <tbody>
@@ -172,6 +179,7 @@
                 <td>{i.index === 'default' ? '–' : i.index}</td><td>{i.sourcetype ?? '–'}</td>
                 {#if kind.id === 'monitor'}<td class="num">{i.disabled || i.filecount == null ? '–' : fmt(i.filecount)}</td>
                 {:else if kind.naming}<td>{i.restrictToHost || tr('Any sender')}</td>
+                {:else if kind.id === 'script'}<td>{i.interval ?? '–'}</td>
                 {:else}<td>{#if i.token}<details class="admin-token"><summary>{tr('Show the token')}</summary><code>{i.token}</code></details>{/if}</td>{/if}
                 <td><input type="checkbox" checked={!i.disabled} aria-label={`${tr('Active')} : ${label(kind, i)}`} onchange={async (e) => { const box = e.currentTarget; if (!(await act(() => switchInput(kind.id, i)))) box.checked = !i.disabled; }} /></td>
                 <td class="admin-actions">

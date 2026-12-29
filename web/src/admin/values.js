@@ -61,6 +61,12 @@ export const inputDraft = (fields, old) => Object.fromEntries(Object.entries(fie
 
 /** Recherche des événements qu'une entrée a apportés. */
 export function inputSearch(kind, { name, source, index }) {
+  // La source d'un script est son chemin réel, sans les arguments ; ses `/` dépendent du système.
+  if (kind === 'script' && !chosen(source)) {
+    const program = name.match(/^(.*?\.(?:py|sh|bat|cmd|ps1|pl|js|exe))(?:\s|$)/i)?.[1] ?? name;
+    const tail = program.replace(/^\$SPLUNK_HOME|^\./, '').split(/[\\/]+/).filter(Boolean).join('*');
+    return `index=${chosen(index) || 'main'} source="*${tail}"`;
+  }
   const from = chosen(source) || { monitor: name, http: `http:${name.replace(/^http:\/\//, '')}` }[kind] || `${kind.slice(0, 3)}:${name.split(':').pop()}`;
   const quote = (text) => `source="${text.replaceAll('...', '*').replaceAll('\\', '\\\\')}"`;
   // Un dossier surveillé donne à chaque événement le nom de son fichier ; `...` vaut pour toute suite de dossiers.
