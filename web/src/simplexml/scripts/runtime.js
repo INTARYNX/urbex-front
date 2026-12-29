@@ -1,4 +1,5 @@
 // Exécute les scripts d'un tableau classique dans la page. Chargé seulement quand un tableau en a, et autorisés.
+import { readFresh } from '../../fresh.js';
 import Backbone from 'backbone';
 import $ from 'jquery';
 import loaderUrl from 'requirejs/require.js?url';
@@ -79,7 +80,7 @@ export async function start({ board, model, files, allowed, report }) {
     }
   };
   const text = async (url, name) => {
-    const res = await fetch(permitted(url, name), { cache: 'no-cache' });
+    const res = await readFresh(permitted(url, name));
     if (!res.ok) throw new Error(tr('File not found in the app: {name}', { name }));
     return res.text();
   };
