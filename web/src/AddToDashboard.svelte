@@ -4,7 +4,7 @@
   import { blank, slug, withPanel } from './simplexml/edit.js';
   import { TYPES } from './simplexml/options.js';
 
-  // search : { query, earliest, latest, kind } de la dernière recherche exécutée.
+  // search : { query, earliest, latest, kind } de la dernière recherche exécutée ; `title` et `type` proposent le panneau.
   let { search, onopen } = $props();
 
   let open = $state(false);
@@ -23,8 +23,8 @@
   async function show() {
     error = '';
     saved = null;
-    title = search.query;
-    type = search.kind === 'events' ? 'event' : 'chart';
+    title = search.title ?? search.query;
+    type = search.type ?? (search.kind === 'events' ? 'event' : 'chart');
     try {
       list = (await splunk.listAllViews()).filter((v) => v.writable).sort((a, b) => b.mine - a.mine || a.title.localeCompare(b.title, locale));
       target = list[0]?.mine ? key(list[0]) : '';
