@@ -1,0 +1,224 @@
+<!--
+  histogram : la distribution d'un champ numerique, en classes d'egale largeur.
+  Champs :  le premier champ qui contient des valeurs numeriques.
+           Sans champ numerique, un message le signale.
+  Options : bins (nombre de classes ; sinon Freedman-Diaconis, borne entre 5 et 60), unit (ecrit apres les valeurs),
+            stats (0 | 1 : afficher n, moyenne et mediane, defaut 1), fill (1 : occuper la hauteur fixee par l'auteur),
+            min, max (bornes de l'axe horizontal), color (1 a 8 : couleur des barres, defaut 1).
+  Clic :    la barre envoie la premiere ligne de la classe (champ numerique).
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .s1 { fill: var(--series-1); }
+  .s2 { fill: var(--series-2); }
+  .s3 { fill: var(--series-3); }
+  .s4 { fill: var(--series-4); }
+  .s5 { fill: var(--series-5); }
+  .s6 { fill: var(--series-6); }
+  .s7 { fill: var(--series-7); }
+  .s8 { fill: var(--series-8); }
+  .bar { stroke: var(--surface); stroke-width: 0.5; }
+  .bar:hover { opacity: .8; }
+  .median { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
+  .med-lbl { fill: var(--ink-soft); font-size: 10px; paint-order: stroke; stroke: var(--surface); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; }
+  .stats { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 6px; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .tick { fill: var(--ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .cap-t { fill: var(--ink-soft); font-size: 11px; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, locale }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const pickable = (node, row, field) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => urbex.click(row, field);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+    const flag = (v, def) => (v === undefined || v === null || v === '' ? def : !(v === false || v === 0 || v === '0' || v === 'false'));
+    const niceTicks = (lo, hi, count) => {
+      if (!(hi > lo)) hi = lo + 1;
+      const raw = (hi - lo) / Math.max(1, count);
+      const mag = 10 ** Math.floor(Math.log10(raw));
+      const norm = raw / mag;
+      const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+      const start = Math.floor(lo / step) * step;
+      const end = Math.ceil(hi / step) * step;
+      const ticks = [];
+      for (let v = start; v <= end + step * 1e-6; v += step) ticks.push(Number(v.toPrecision(12)));
+      return { ticks, min: ticks[0], max: ticks[ticks.length - 1], step };
+    };
+
+    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+
+    const numF = fields.find((f) => rows.some((r) => [r[f]].flat().some((v) => num(v) !== null)));
+    if (!numF) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ numerique.', 'A numeric field is required.')));
+    const unit = options.unit ? ` ${options.unit}` : '';
+
+    const obs = [];
+    rows.forEach((row) => {
+      [row[numF]].flat().forEach((x) => {
+        const v = num(x);
+        if (v !== null) obs.push({ v, row });
+      });
+    });
+    if (!obs.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur numerique dans le resultat.', 'No numeric value in the result.')));
+
+    const sorted = obs.map((o) => o.v).sort((a, b) => a - b);
+    const n = sorted.length;
+    const quant = (p) => {
+      const idx = (n - 1) * p;
+      const lo2 = Math.floor(idx), hi2 = Math.ceil(idx);
+      return sorted[lo2] + (sorted[hi2] - sorted[lo2]) * (idx - lo2);
+    };
+    const median = quant(0.5);
+    const mean = sorted.reduce((a, b) => a + b, 0) / n;
+    const q1 = quant(0.25), q3 = quant(0.75), iqr = q3 - q1;
+
+    const optMin = num(options.min), optMax = num(options.max);
+    let lo = optMin !== null ? optMin : sorted[0];
+    let hi = optMax !== null ? optMax : sorted[n - 1];
+    if (!(hi > lo)) { const pad = Math.abs(lo) * 0.05 || 0.5; lo -= pad; hi += pad; }
+
+    let k = num(options.bins);
+    if (k !== null && k >= 1) k = Math.max(1, Math.min(400, Math.round(k)));
+    else {
+      const fd = 2 * iqr * Math.pow(n, -1 / 3);
+      k = fd > 0 ? Math.ceil((hi - lo) / fd) : 5;
+      k = Math.max(5, Math.min(60, k));
+    }
+    const bw = (hi - lo) / k;
+    const counts = new Array(k).fill(0);
+    const firstRow = new Array(k).fill(null);
+    obs.forEach((o) => {
+      if (o.v < lo || o.v > hi) return;
+      const idx = Math.min(k - 1, Math.max(0, Math.floor((o.v - lo) / bw)));
+      counts[idx] += 1;
+      if (!firstRow[idx]) firstRow[idx] = o.row;
+    });
+    const maxCount = Math.max(...counts);
+    if (!(maxCount > 0)) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur dans les bornes demandees.', 'No value within the requested bounds.')));
+
+    const intTicks = (top2, target) => {
+      const raw = Math.max(1, top2) / Math.max(1, target);
+      const mag = 10 ** Math.floor(Math.log10(raw));
+      const norm = raw / mag;
+      const step = Math.max(1, (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag);
+      const out2 = [0];
+      while (out2[out2.length - 1] < top2) out2.push(out2[out2.length - 1] + step);
+      return out2;
+    };
+
+    const W0 = Math.max(300, innerWidth);
+    const yTk = intTicks(maxCount, 4);
+    const yMax = yTk[yTk.length - 1];
+    const gutter = Math.max(28, 10 + 6.2 * Math.max(...yTk.map((v) => fmt(v).length)));
+    const plotW = Math.max(140, W0 - gutter - 16);
+    const width = gutter + plotW + 16;
+    const topPad = 22;
+    const bottom = 26;
+    const stretch = flag(options.fill, false);
+    const statsOn = flag(options.stats, true);
+    const plotH = stretch ? Math.max(90, innerHeight - topPad - bottom - (statsOn ? 28 : 0) - 12) : 180;
+    const xx0 = gutter;
+    const xx1 = gutter + plotW;
+
+    const fitXTicks = () => {
+      const maxTgt = Math.max(2, Math.min(7, Math.floor(plotW / 60)));
+      let chosen = null;
+      for (let tgt = maxTgt; tgt >= 2; tgt -= 1) {
+        const cand = niceTicks(lo, hi, tgt);
+        if (!cand.ticks.length) continue;
+        const span = cand.ticks[cand.ticks.length - 1] - cand.ticks[0];
+        const stepPx = span > 0 && cand.ticks.length > 1 ? (plotW * (cand.ticks[1] - cand.ticks[0])) / span : plotW;
+        const longest = Math.max(...cand.ticks.map((v) => fmt(v).length));
+        chosen = cand;
+        if (stepPx >= 6.2 * longest + 14) break;
+      }
+      return chosen ?? niceTicks(lo, hi, 2);
+    };
+    const xt = fitXTicks();
+    const dMin = xt.ticks[0], dMax = xt.ticks[xt.ticks.length - 1];
+    const x = (v) => xx0 + (plotW * (v - dMin)) / (dMax - dMin || 1);
+    const yCount = (c) => topPad + plotH * (1 - c / yMax);
+    const base = topPad + plotH;
+
+    const root = svg('svg', { width, height: base + bottom, role: 'img', 'aria-label': t(`Histogramme de ${numF}`, `Histogram of ${numF}`) });
+    root.append(svg('text', { class: 'cap-t', x: 2, y: 12 }, `${numF}${options.unit ? ` (${options.unit})` : ''}`));
+    yTk.forEach((v) => {
+      const gy = yCount(v);
+      root.append(svg('line', { class: 'grid', x1: xx0, x2: xx1, y1: gy.toFixed(1), y2: gy.toFixed(1) }));
+      root.append(svg('text', { class: 'tick', x: xx0 - 6, y: (gy + 3.5).toFixed(1), 'text-anchor': 'end' }, fmt(v)));
+    });
+    xt.ticks.forEach((v) => {
+      const gx = x(v);
+      root.append(svg('line', { class: 'axis', x1: gx.toFixed(1), x2: gx.toFixed(1), y1: base, y2: base + 4 }));
+      const anc = gx > xx1 - 14 ? 'end' : gx < xx0 + 14 ? 'start' : 'middle';
+      root.append(svg('text', { class: 'tick', x: gx.toFixed(1), y: base + 16, 'text-anchor': anc }, fmt(v)));
+    });
+    root.append(svg('line', { class: 'axis', x1: xx0, x2: xx1, y1: base, y2: base }));
+    root.append(svg('line', { class: 'axis', x1: xx0, x2: xx0, y1: topPad, y2: base }));
+
+    const c = Math.min(8, Math.max(1, Math.round(num(options.color) || 1)));
+    counts.forEach((cnt, i) => {
+      if (!cnt || !firstRow[i]) return;
+      const bx0 = x(lo + i * bw), bx1 = x(lo + (i + 1) * bw);
+      const bwPx = bx1 - bx0;
+      const gap = bwPx > 5 ? 1 : 0;
+      const bh = plotH * (cnt / yMax);
+      const tip = `${fmt(lo + i * bw)} - ${fmt(lo + (i + 1) * bw)}${unit} : ${nf.format(cnt)} ${t('observations', 'observations')}`;
+      const bar = svg('rect', { class: `bar pick s${c}`, x: (bx0 + gap / 2).toFixed(1), y: (base - bh).toFixed(1), width: Math.max(0.8, bwPx - gap).toFixed(1), height: Math.max(1, bh).toFixed(1), 'aria-label': tip });
+      bar.append(svg('title', {}, tip));
+      root.append(pickable(bar, firstRow[i], numF));
+    });
+
+    const mx = x(median);
+    if (mx >= xx0 && mx <= xx1) {
+      root.append(svg('line', { class: 'median', x1: mx.toFixed(1), x2: mx.toFixed(1), y1: topPad, y2: base }));
+      const flip = mx > xx1 - 60;
+      root.append(svg('text', { class: 'med-lbl', x: (mx + (flip ? -4 : 4)).toFixed(1), y: topPad + 11, 'text-anchor': flip ? 'end' : 'start' }, t('mediane', 'median')));
+    }
+
+    const statsEl = statsOn
+      ? el('p', { class: 'stats' },
+          el('span', {}, `${t('n', 'n')} = ${nf.format(n)}`),
+          el('span', {}, `${t('moyenne', 'mean')} = ${fmt(mean)}${unit}`),
+          el('span', {}, `${t('mediane', 'median')} = ${fmt(median)}${unit}`))
+      : null;
+    out.replaceChildren(...[statsEl, root].filter(Boolean));
+  });
+</script>

@@ -1,0 +1,137 @@
+<!--
+  heatmap : une matrice de couleurs, une case par couple de deux champs.
+  Champs :  les deux premiers champs nomment la ligne et la colonne ; la mesure est le premier champ numerique qui suit.
+           Plusieurs lignes pour une meme case sont additionnees.
+  Options : unit (ecrit apres la valeur), color (1 a 8 : couleur de la serie), scale (linear | log),
+            values (0 | 1 : ecrire la valeur dans la case), min, max (bornes de la couleur),
+            fill (1 : occuper la hauteur fixee par l'auteur).
+  Clic :    la ligne de la case.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .cell { cursor: pointer; }
+  .cell:hover { stroke: var(--ink); stroke-width: 1.5; }
+  .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .scale { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-soft); }
+  .scale i { flex: 1; min-width: 40px; height: 8px; border-radius: 2px; }
+  .empty { color: var(--ink-soft); }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    // Couleurs : le theme donne des valeurs, on les melange pour la gamme.
+    const rgb = (c) => {
+      const s = String(c).trim();
+      if (s[0] === '#') {
+        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
+        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+      }
+      const m = s.match(/[\d.]+/g);
+      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
+    };
+    const mix = (a, b, k) => { const [x, y] = [rgb(a), rgb(b)]; return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
+    const lum = (c) => { const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const pickable = (node, row, field) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => urbex.click(row, field);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+
+    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+    const [rowF, colF] = fields;
+    const measure = fields.slice(2).find((f) => rows.some((r) => num(r[f]) !== null));
+    if (!measure) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ numerique en plus des deux champs de la matrice.', 'A numeric field is needed next to the two matrix fields.')));
+
+    const rowKeys = [...new Set(rows.map((r) => txt(r[rowF])))];
+    const colKeys = [...new Set(rows.map((r) => txt(r[colF])))];
+    const cells = new Map();
+    for (const row of rows) {
+      const v = num(row[measure]);
+      if (v === null) continue;
+      const key = `${rowKeys.indexOf(txt(row[rowF]))}|${colKeys.indexOf(txt(row[colF]))}`;
+      const prev = cells.get(key);
+      if (prev) prev.value += v; else cells.set(key, { row, value: v });
+    }
+    const values = [...cells.values()].map((c) => c.value);
+    const log = options.scale === 'log';
+    const low = num(options.min) ?? Math.min(...values);
+    const high = num(options.max) ?? Math.max(...values);
+    const at = (v) => {
+      if (!(high > low)) return 0.5;
+      if (!log) return (v - low) / (high - low);
+      const a = Math.log10(Math.max(low, 1e-9)), b = Math.log10(Math.max(high, 1e-9));
+      return b > a ? (Math.log10(Math.max(v, 1e-9)) - a) / (b - a) : 0.5;
+    };
+    const base = theme.colors.surface;
+    const tint = theme.colors[`series-${Math.min(8, Math.max(1, Number(options.color) || 1))}`];
+    const shade = (v) => mix(base, tint, 0.1 + 0.9 * Math.min(1, Math.max(0, at(v))));
+
+    const W = Math.max(320, innerWidth);
+    const labelW = Math.min(200, 10 + 6.4 * Math.max(0, ...rowKeys.map((k) => k.length)));
+    const cellW = Math.max(8, (W - labelW - 6) / colKeys.length);
+    const longest = Math.max(0, ...colKeys.map((k) => k.length));
+    const rotated = longest * 6 > cellW;
+    const top = rotated ? Math.min(96, 14 + 4.8 * longest) : 22;
+    const cellH = options.fill ? Math.max(16, (innerHeight - top - 30) / rowKeys.length) : 24;
+    const width = Math.max(W, labelW + colKeys.length * cellW + 6);
+    const height = top + rowKeys.length * cellH + 4;
+    const showValues = options.values !== '0' && cellW >= 34 && cellH >= 15;
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t(`Matrice ${rowF} par ${colF}`, `${rowF} by ${colF} matrix`) });
+    colKeys.forEach((k, j) => {
+      const x = labelW + cellW * (j + 0.5);
+      const label = svg('text', rotated ? { class: 'lbl', transform: `translate(${x} ${top - 6}) rotate(-45)`, 'text-anchor': 'end' } : { class: 'lbl', x, y: top - 7, 'text-anchor': 'middle' }, k.length > 24 ? `${k.slice(0, 23)}…` : k);
+      label.append(svg('title', {}, k));
+      root.append(label);
+    });
+    rowKeys.forEach((k, i) => {
+      const max = Math.floor((labelW - 8) / 6.2);
+      const label = svg('text', { class: 'lbl', x: labelW - 6, y: top + cellH * (i + 0.5) + 4, 'text-anchor': 'end' }, k.length > max ? `${k.slice(0, max - 1)}…` : k);
+      label.append(svg('title', {}, k));
+      root.append(label);
+      colKeys.forEach((c, j) => {
+        const cell = cells.get(`${i}|${j}`);
+        if (!cell) return;
+        const fill = shade(cell.value);
+        const rect = svg('rect', { class: 'cell', x: labelW + cellW * j + 0.5, y: top + cellH * i + 0.5, width: Math.max(1, cellW - 1), height: Math.max(1, cellH - 1), rx: 2, style: `fill:${fill}` });
+        rect.append(svg('title', {}, `${k} / ${c} : ${nf.format(cell.value)}${options.unit ? ` ${options.unit}` : ''}`));
+        root.append(pickable(rect, cell.row, rowF));
+        if (showValues) root.append(svg('text', { class: 'val', x: labelW + cellW * (j + 0.5), y: top + cellH * (i + 0.5) + 4, 'text-anchor': 'middle', style: `fill:${lum(fill) > 0.5 ? '#111' : '#fff'}` }, Math.abs(cell.value) >= 1e4 ? cf.format(cell.value) : nf.format(cell.value)));
+      });
+    });
+
+    const scale = el('div', { class: 'scale' },
+      el('span', {}, `${nf.format(low)}${options.unit ? ` ${options.unit}` : ''}`),
+      el('i', { style: `background:linear-gradient(to right,${shade(low)},${shade(high)})` }),
+      el('span', {}, `${nf.format(high)}${options.unit ? ` ${options.unit}` : ''}`));
+    out.replaceChildren(root, scale);
+  });
+</script>

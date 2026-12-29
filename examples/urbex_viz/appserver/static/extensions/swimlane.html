@@ -1,0 +1,214 @@
+<!--
+  swimlane : des couloirs temporels, un couloir par entite, des segments colores par etat.
+  Champs :  entite, debut (_time ou une colonne de dates), puis fin (date) ou duree en secondes
+            (champ duration, duree ou duree_s, ou valeurs numeriques petites), puis eventuellement un etat.
+  Options : unit (unite affichee des durees, defaut s), state (nom du champ d'etat, defaut le champ suivant),
+            fill (1 : occuper la hauteur fixee par l'auteur).
+  Clic :    le segment : la ligne du segment, pour le champ de l'entite.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .pick:hover .seg { opacity: 0.85; }
+  .pick:focus-visible .seg { stroke: var(--accent); stroke-width: 2; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, timeZone }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const pickable = (node, row, field) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => urbex.click(row, field);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+
+    const empty = (msg) => out.replaceChildren(el('p', { class: 'empty' }, msg));
+    if (!rows.length) return empty(t('Aucun resultat.', 'No results.'));
+
+    const parseDate = (v) => {
+      if (v === undefined || v === null || v === '') return null;
+      const s = txt(v).trim();
+      if (!s) return null;
+      const d = new Date(s);
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+    const isDateLike = (v) => {
+      if (Array.isArray(v)) return false;
+      const s = txt(v).trim();
+      if (!s || /^[-+]?[0-9]+([.,][0-9]+)?$/.test(s)) return false;
+      return !Number.isNaN(new Date(s).getTime());
+    };
+    const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    const entityField = fields[0];
+    if (!entityField) return empty(t('Il faut un champ d\'entite.', 'An entity field is needed.'));
+    const startField = fields.includes('_time') && rows.some((r) => parseDate(r._time))
+      ? '_time'
+      : fields.slice(1).find((f) => rows.some((r) => isDateLike(r[f])));
+    if (!startField) return empty(t('Il faut un champ de debut (_time ou une colonne de dates).', 'A start field is needed (_time or a date column).'));
+
+    const rest = fields.filter((f) => f !== entityField && f !== startField);
+    const durNames = ['duration', 'duree', 'duree_s'];
+    let endField = null;
+    let endIsDuration = false;
+    for (const f of rest) {
+      const nums = rows.map((r) => num(r[f])).filter((v) => v !== null);
+      const dates = rows.filter((r) => parseDate(r[f])).length;
+      if (durNames.includes(norm(f))) { endField = f; endIsDuration = true; break; }
+      if (dates > 0 && dates >= nums.length) { endField = f; endIsDuration = false; break; }
+      if (nums.length > 0 && Math.max(...nums.map((v) => Math.abs(v))) < 1e8) { endField = f; endIsDuration = true; break; }
+    }
+    if (!endField) return empty(t('Il faut un champ de fin ou de duree.', 'An end or duration field is needed.'));
+
+    const stateOpt = options.state && fields.includes(String(options.state)) ? String(options.state) : null;
+    const stateField = stateOpt || rest.find((f) => f !== endField) || null;
+
+    const entities = [];
+    const segments = [];
+    for (const row of rows) {
+      const s = parseDate(row[startField]);
+      if (!s) continue;
+      let st = s.getTime();
+      let en;
+      if (endIsDuration) {
+        const d = num(row[endField]);
+        if (d === null) continue;
+        en = st + Math.max(0, d) * 1000;
+      } else {
+        const e = parseDate(row[endField]);
+        if (!e) continue;
+        en = e.getTime();
+      }
+      if (en < st) { const tmp = st; st = en; en = tmp; }
+      const entity = txt(row[entityField]).trim() || t('(sans nom)', '(unnamed)');
+      if (!entities.includes(entity)) entities.push(entity);
+      const stateTxt = stateField ? (txt(row[stateField]).trim() || null) : null;
+      segments.push({ row, entity, start: st, end: en, dur: (en - st) / 1000, state: stateTxt });
+    }
+    if (!segments.length) return empty(t('Aucun segment exploitable.', 'No usable segments.'));
+
+    const states = [];
+    for (const s of segments) if (s.state !== null && !states.includes(s.state)) states.push(s.state);
+    const neutralColor = theme.colors['ink-soft'];
+    const stateColor = (st) => {
+      if (st === null) return neutralColor;
+      const i = states.indexOf(st);
+      return theme.colors['series-' + ((i % 8) + 1)];
+    };
+
+    const lo = Math.min(...segments.map((s) => s.start));
+    const hi = Math.max(...segments.map((s) => s.end));
+    const span = hi > lo ? hi - lo : 3600e3;
+    const dataLo = hi > lo ? lo : lo - 1800e3;
+    const dataHi = hi > lo ? hi : hi + 1800e3;
+
+    const W = Math.max(300, innerWidth);
+    const maxLabelChars = Math.max(0, ...entities.map((e) => e.length));
+    const labelW = Math.min(160, Math.max(56, 10 + 6.4 * Math.min(maxLabelChars, 22)));
+    const right = 14;
+    const top = 12;
+    const bottom = 26;
+    const plotW = Math.max(120, W - labelW - right);
+    const width = labelW + plotW + right;
+    const laneN = entities.length;
+    const laneH = options.fill ? Math.max(20, (innerHeight - top - bottom - 6) / laneN) : 28;
+    const segH = Math.max(6, Math.min(18, laneH * 0.6));
+    const height = top + laneN * laneH + bottom;
+    const x = (ms) => labelW + plotW * (ms - dataLo) / (dataHi - dataLo);
+
+    const steps = [1e3, 5e3, 15e3, 30e3, 60e3, 300e3, 900e3, 1800e3, 3600e3, 3 * 3600e3, 6 * 3600e3, 12 * 3600e3,
+      86400e3, 2 * 86400e3, 7 * 86400e3, 30 * 86400e3, 90 * 86400e3, 365 * 86400e3];
+    const targetTicks = Math.max(2, Math.floor(plotW / 88));
+    const rawStep = (dataHi - dataLo) / targetTicks;
+    const step = steps.find((s) => s >= rawStep) || 365 * 86400e3 * Math.ceil(rawStep / (365 * 86400e3));
+    const tOpts = step < 60e3
+      ? { hour: '2-digit', minute: '2-digit', second: '2-digit' }
+      : step < 86400e3
+        ? (span > 86400e3 ? { day: '2-digit', month: '2-digit', hour: '2-digit' } : { hour: '2-digit', minute: '2-digit' })
+        : step < 30 * 86400e3
+          ? { day: '2-digit', month: '2-digit' }
+          : step < 365 * 86400e3
+            ? { month: 'short', day: '2-digit' }
+            : { month: 'short', year: 'numeric' };
+    const tf = new Intl.DateTimeFormat(locale, Object.assign({ timeZone }, tOpts));
+    const fullFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone });
+    const durUnit = options.unit === undefined || options.unit === null || options.unit === '' ? 's' : String(options.unit);
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t('Couloirs temporels par ' + entityField, 'Time lanes by ' + entityField) });
+    const yBottom = top + laneN * laneH;
+
+    const firstTick = Math.ceil(dataLo / step) * step;
+    for (let tick = firstTick; tick <= dataHi + 1; tick += step) {
+      const xx = x(tick);
+      root.append(svg('line', { class: 'grid', x1: xx, x2: xx, y1: top, y2: yBottom }));
+      root.append(svg('line', { class: 'axis', x1: xx, x2: xx, y1: yBottom, y2: yBottom + 4 }));
+      const anchor = xx < labelW + 24 ? 'start' : xx > labelW + plotW - 24 ? 'end' : 'middle';
+      root.append(svg('text', { class: 'lbl', x: xx, y: yBottom + 17, 'text-anchor': anchor }, tf.format(new Date(tick))));
+    }
+    entities.forEach((e, i) => {
+      if (i > 0) root.append(svg('line', { class: 'grid', x1: labelW, x2: labelW + plotW, y1: top + i * laneH, y2: top + i * laneH }));
+      const maxChars = Math.floor((labelW - 12) / 6.2);
+      const shown = e.length > maxChars ? e.slice(0, Math.max(1, maxChars - 1)) + '…' : e;
+      const lab = svg('text', { class: 'lbl', x: labelW - 8, y: top + laneH * (i + 0.5) + 4, 'text-anchor': 'end' }, shown);
+      lab.append(svg('title', {}, e));
+      root.append(lab);
+    });
+    root.append(svg('line', { class: 'axis', x1: labelW, x2: labelW + plotW, y1: yBottom, y2: yBottom }));
+
+    for (const s of segments) {
+      const lane = entities.indexOf(s.entity);
+      const x1 = x(s.start);
+      const x2 = Math.max(x1 + 2, x(s.end));
+      const yy = top + lane * laneH + (laneH - segH) / 2;
+      const color = stateColor(s.state);
+      const stateWord = s.state === null ? t('Sans etat', 'No state') : s.state;
+      const g = svg('g', { class: 'pick' });
+      g.append(
+        svg('rect', { class: 'seg', x: x1, y: yy, width: Math.max(2, x2 - x1), height: segH, rx: 2, style: 'fill:' + color }),
+        svg('title', {}, s.entity + ' — ' + stateWord + ' — ' + fullFmt.format(new Date(s.start)) + ' → ' + fullFmt.format(new Date(s.end)) + ' (' + fmt(s.dur) + ' ' + durUnit + ')')
+      );
+      root.append(pickable(g, s.row, entityField));
+    }
+
+    const legend = el('ul', { class: 'legend' });
+    for (const st of states) legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + stateColor(st) }), st));
+    if (segments.some((s) => s.state === null)) {
+      legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + neutralColor }), t('Sans etat', 'No state')));
+    }
+    out.replaceChildren(root, legend);
+  });
+</script>

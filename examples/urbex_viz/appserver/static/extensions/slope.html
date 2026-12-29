@@ -1,0 +1,240 @@
+<!--
+  slope : un graphique de pente (avant / apres), une ligne par element entre deux axes verticaux.
+  Champs :  le premier champ est le libelle, puis les deux champs numeriques suivants sont la valeur A (axe de gauche)
+           et la valeur B (axe de droite). Les lignes sans les deux valeurs sont ignorees ; sans deux champs numeriques, un message le signale.
+  Options : unit (ecrit apres les valeurs), sort (none | a | b ; defaut none : priorite des etiquettes et ordre de trace),
+            fill (1 : occuper la hauteur fixee par l'auteur).
+  Clic :    la ligne, pour le champ de libelle.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .key.up { background: var(--series-3); }
+  .key.down { background: var(--critical); }
+  .key.flat { background: var(--ink-soft); }
+  .line { fill: none; stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+  .line.up { stroke: var(--series-3); }
+  .line.down { stroke: var(--critical); }
+  .line.flat { stroke: var(--ink-soft); }
+  .item:hover .line { stroke-width: 3.5; }
+  .end { stroke: var(--surface); stroke-width: 1.5; pointer-events: none; }
+  .end.up { fill: var(--series-3); }
+  .end.down { fill: var(--critical); }
+  .end.flat { fill: var(--ink-soft); }
+  .hit { stroke: transparent; stroke-width: 14; fill: none; stroke-linecap: round; cursor: pointer; }
+  .hit:hover { stroke: var(--grid); }
+  .hit:focus-visible { stroke: var(--accent); stroke-opacity: .35; outline: none; }
+  .head { fill: var(--ink); font-size: 11px; font-weight: 600; }
+  .dir { fill: var(--ink-soft); font-size: 10px; }
+  .leader { stroke: var(--axis); stroke-width: .8; pointer-events: none; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, locale }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const pickable = (node, row, field) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => urbex.click(row, field);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+    const flag = (v, def) => (v === undefined || v === null || v === '' ? def : !(v === false || v === 0 || v === '0' || v === 'false'));
+    const niceTicks = (lo, hi, count) => {
+      if (!(hi > lo)) hi = lo + 1;
+      const raw = (hi - lo) / Math.max(1, count);
+      const mag = 10 ** Math.floor(Math.log10(raw));
+      const norm = raw / mag;
+      const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+      const start = Math.floor(lo / step) * step;
+      const end = Math.ceil(hi / step) * step;
+      const ticks = [];
+      for (let v = start; v <= end + step * 1e-6; v += step) ticks.push(Number(v.toPrecision(12)));
+      return { ticks, min: ticks[0], max: ticks[ticks.length - 1], step };
+    };
+    const placeLabels = (ys, prio, step, lo2, hi2) => {
+      const res = new Array(ys.length);
+      if (!ys.length) return res;
+      const span = hi2 - lo2;
+      if (ys.length * step > span) {
+        const idx = ys.map((v, i) => i).sort((p, q) => ys[p] - ys[q]);
+        idx.forEach((i, k) => { res[i] = lo2 + (span * (k + 0.5)) / idx.length; });
+        return res;
+      }
+      const placed = [];
+      prio.forEach((i) => {
+        const target = Math.min(hi2, Math.max(lo2, ys[i]));
+        const free = (v) => placed.every((p) => Math.abs(p - v) >= step);
+        let cand = target;
+        if (!free(cand)) {
+          for (let d = 1; d <= span; d += 1) {
+            const down = target + d, up = target - d;
+            if (down <= hi2 && free(down)) { cand = down; break; }
+            if (up >= lo2 && free(up)) { cand = up; break; }
+          }
+        }
+        res[i] = cand;
+        let k = 0;
+        while (k < placed.length && placed[k] < cand) k += 1;
+        placed.splice(k, 0, cand);
+      });
+      return res;
+    };
+
+    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+
+    const labelF = fields[0];
+    const numeric = fields.slice(1).filter((f) => rows.some((r) => num(r[f]) !== null));
+    if (numeric.length < 2) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un libelle et deux champs numeriques (valeur A et valeur B).', 'A label and two numeric fields (value A and value B) are required.')));
+    const [aF, bF] = numeric;
+    const unit = options.unit ? ` ${options.unit}` : '';
+
+    const items = [];
+    rows.forEach((row) => {
+      const a = num(row[aF]);
+      const b = num(row[bF]);
+      if (a === null || b === null) return;
+      items.push({ row, label: txt(row[labelF]) || t('(sans libelle)', '(no label)'), a, b, gap: b - a });
+    });
+    if (!items.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune ligne ne porte les deux valeurs numeriques.', 'No row has both numeric values.')));
+
+    const arrows = { up: '↗', down: '↘', flat: '→' };
+    const dirOf = (d) => (d.gap > 0 ? 'up' : d.gap < 0 ? 'down' : 'flat');
+    const wordOf = (k) => (k === 'up' ? t('hausse', 'up') : k === 'down' ? t('baisse', 'down') : t('stable', 'flat'));
+    const signed = (v) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${fmt(Math.abs(v))}`;
+    items.forEach((d) => { d.dir = dirOf(d); d.tail = `${arrows[d.dir]} ${wordOf(d.dir)}`; });
+
+    const sort = String(options.sort ?? 'none');
+    let order = items.map((_, i) => i);
+    if (sort === 'a') order.sort((i, j) => items[j].a - items[i].a);
+    else if (sort === 'b') order.sort((i, j) => items[j].b - items[i].b);
+
+    const valAs = items.map((d) => `${fmt(d.a)}${unit}`);
+    const valBs = items.map((d) => `${fmt(d.b)}${unit}`);
+    const maxValA = Math.max(...valAs.map((s) => s.length));
+    const maxValB = Math.max(...valBs.map((s) => s.length));
+    const maxTail = Math.max(...items.map((d) => d.tail.length));
+    const maxName = Math.max(...items.map((d) => d.label.length));
+    const nameCap = 16;
+    const gutter = 8;
+    const W = Math.max(300, innerWidth);
+    const leftMinChars = 3 + 1 + maxValA;
+    const leftW = Math.min(160, Math.max(10 + 6.2 * leftMinChars, 10 + 6.2 * (Math.min(maxName, nameCap) + 1 + maxValA)));
+    const rightMinChars = 3 + 1 + maxValB + 1 + maxTail;
+    const rightW = Math.min(230, Math.max(10 + 6.2 * rightMinChars, 10 + 6.2 * (Math.min(maxName, nameCap) + 1 + maxValB + 1 + maxTail)));
+    let plotW = W - leftW - rightW - 2 * gutter;
+    if (plotW < 90) plotW = 90;
+    const width = Math.max(W, leftW + rightW + 2 * gutter + plotW);
+    const xLeft = leftW + gutter;
+    const xRight = xLeft + plotW;
+    const leftNameChars = Math.max(3, Math.floor((leftW - 10) / 6.2) - 1 - maxValA);
+    const rightNameChars = Math.max(3, Math.floor((rightW - 10) / 6.2) - 1 - maxValB - 1 - maxTail);
+    const cut = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+
+    const n = items.length;
+    const topPad = 34;
+    const bottomPad = 12;
+    const stretch = flag(options.fill, false);
+    const plotH = stretch ? Math.max(110, innerHeight - topPad - bottomPad - 30) : Math.max(170, n * 16 + 16);
+    const top = topPad;
+    const bottom = top + plotH;
+
+    const vals = items.flatMap((d) => [d.a, d.b]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (lo === hi) { const pad = Math.abs(lo) * 0.1 || 1; lo -= pad; hi += pad; }
+    const tk = niceTicks(lo, hi, Math.max(3, Math.min(6, Math.round(plotH / 56))));
+    const dMin = tk.ticks[0], dMax = tk.ticks[tk.ticks.length - 1];
+    const y = (v) => top + plotH * (1 - (v - dMin) / (dMax - dMin || 1));
+
+    const ysA = items.map((d) => y(d.a));
+    const ysB = items.map((d) => y(d.b));
+    const stepPx = Math.max(10, Math.min(20, (plotH / Math.max(1, n)) * 0.9));
+    const yLabelA = placeLabels(ysA, order, stepPx, top + 8, bottom - 8);
+    const yLabelB = placeLabels(ysB, order, stepPx, top + 8, bottom - 8);
+
+    const root = svg('svg', { width, height: bottom + bottomPad, role: 'img', 'aria-label': t(`Pente de ${aF} a ${bF}`, `${aF} to ${bF} slope`) });
+    const headL = svg('text', { class: 'head', x: xLeft, y: 16, 'text-anchor': 'middle' }, cut(aF, Math.max(4, Math.floor((leftW + plotW / 2) / 6.2))));
+    headL.append(svg('title', {}, aF));
+    root.append(headL);
+    const headR = svg('text', { class: 'head', x: xRight, y: 16, 'text-anchor': 'middle' }, cut(bF, Math.max(4, Math.floor((plotW / 2 + rightW) / 6.2))));
+    headR.append(svg('title', {}, bF));
+    root.append(headR);
+    tk.ticks.forEach((v) => {
+      const gy = y(v);
+      root.append(svg('line', { class: 'grid', x1: xLeft, x2: xRight, y1: gy.toFixed(1), y2: gy.toFixed(1) }));
+      root.append(svg('line', { class: 'axis', x1: xLeft - 3, x2: xLeft, y1: gy.toFixed(1), y2: gy.toFixed(1) }));
+      root.append(svg('line', { class: 'axis', x1: xRight, x2: xRight + 3, y1: gy.toFixed(1), y2: gy.toFixed(1) }));
+    });
+    root.append(svg('line', { class: 'axis', x1: xLeft, x2: xLeft, y1: top, y2: bottom }));
+    root.append(svg('line', { class: 'axis', x1: xRight, x2: xRight, y1: top, y2: bottom }));
+
+    const drawOrder = order.slice().reverse();
+    drawOrder.forEach((i) => {
+      const d = items[i];
+      const ya = ysA[i], yb = ysB[i];
+      const tip = `${d.label} : ${aF} ${fmt(d.a)}${unit} → ${bF} ${fmt(d.b)}${unit} ; ${t('ecart', 'gap')} ${signed(d.gap)}${unit} (${d.tail})`;
+      const g = svg('g', { class: 'item' });
+      const hit = svg('line', { class: 'hit pick', x1: xLeft, y1: ya.toFixed(1), x2: xRight, y2: yb.toFixed(1), 'aria-label': tip });
+      hit.append(svg('title', {}, tip));
+      g.append(pickable(hit, d.row, labelF));
+      g.append(svg('line', { class: `line ${d.dir}`, x1: xLeft, y1: ya.toFixed(1), x2: xRight, y2: yb.toFixed(1) }));
+      g.append(svg('circle', { class: `end ${d.dir}`, cx: xLeft, cy: ya.toFixed(1), r: 3.5 }));
+      g.append(svg('circle', { class: `end ${d.dir}`, cx: xRight, cy: yb.toFixed(1), r: 3.5 }));
+      root.append(g);
+    });
+
+    items.forEach((d, i) => {
+      if (Math.abs(yLabelA[i] - ysA[i]) > 2) root.append(svg('line', { class: 'leader', x1: xLeft - 6, x2: xLeft - 1, y1: yLabelA[i].toFixed(1), y2: ysA[i].toFixed(1) }));
+      const tL = svg('text', { class: 'lbl', x: xLeft - gutter, y: (yLabelA[i] + 4).toFixed(1), 'text-anchor': 'end' });
+      tL.append(svg('tspan', {}, cut(d.label, leftNameChars)));
+      tL.append(svg('tspan', { class: 'val', dx: 5 }, valAs[i]));
+      tL.append(svg('title', {}, d.label));
+      root.append(tL);
+      if (Math.abs(yLabelB[i] - ysB[i]) > 2) root.append(svg('line', { class: 'leader', x1: xRight + 1, x2: xRight + 6, y1: ysB[i].toFixed(1), y2: yLabelB[i].toFixed(1) }));
+      const tR = svg('text', { class: 'lbl', x: xRight + gutter, y: (yLabelB[i] + 4).toFixed(1), 'text-anchor': 'start' });
+      tR.append(svg('tspan', {}, cut(d.label, rightNameChars)));
+      tR.append(svg('tspan', { class: 'val', dx: 5 }, valBs[i]));
+      tR.append(svg('tspan', { class: 'dir', dx: 5 }, d.tail));
+      tR.append(svg('title', {}, `${d.label} : ${fmt(d.b)}${unit} ${d.tail}`));
+      root.append(tR);
+    });
+
+    const legend = el('ul', { class: 'legend' },
+      el('li', {}, el('span', { class: 'key up' }), `↗ ${t('hausse', 'up')}`),
+      el('li', {}, el('span', { class: 'key down' }), `↘ ${t('baisse', 'down')}`),
+      el('li', {}, el('span', { class: 'key flat' }), `→ ${t('stable', 'flat')}`));
+    out.replaceChildren(root, legend);
+  });
+</script>

@@ -1,0 +1,330 @@
+<!--
+  sunburst : des anneaux concentriques, un par niveau du chemin ; la part de chaque secteur suit sa valeur.
+  Champs :  de 2 à 4 champs de chemin, du plus général au plus précis, puis la valeur en dernier champ.
+            Les valeurs nulles, non numériques ou négatives sont ignorées.
+  Options : unit (écrit après les valeurs), color (1 à 8 : couleur de départ ; 1 par défaut),
+            inner (rayon du trou, de 0 à 0.8 ; 0.45 par défaut), set (nom d'un jeton confié : filtre au clic sur le secteur),
+            fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    la part, pour le champ de son niveau (la première ligne qui la compose).
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; margin: 0 auto; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .slice { stroke: var(--surface); stroke-width: 1; }
+  .slice:hover { stroke: var(--ink); stroke-width: 1.5; }
+  .slabel { font-size: 11px; pointer-events: none; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const filter = (value) => {
+      const name = options.set;
+      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickable = (node, row, field, category) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => {
+        urbex.click(row, field);
+        if (category !== undefined) filter(category);
+      };
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+
+    // Couleurs : passage RVB / TSL pour dériver un niveau de la teinte de son parent.
+    const rgbOf = (c) => {
+      const s = String(c).trim();
+      if (s[0] === '#') {
+        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
+        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+      }
+      const m = s.match(/[\d.]+/g);
+      return m ? m.slice(0, 3).map((v) => Number(v) / 255) : [0.5, 0.5, 0.5];
+    };
+    const hslOf = (rgb) => {
+      const [r, g, b] = rgb;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      const l = (max + min) / 2;
+      const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+      let h = 0;
+      if (d) {
+        if (max === r) h = 60 * (((g - b) / d) % 6);
+        else if (max === g) h = 60 * ((b - r) / d + 2);
+        else h = 60 * ((r - g) / d + 4);
+      }
+      return { h: (h + 360) % 360, s: Math.max(0, Math.min(1, s)), l };
+    };
+    const hslRgb = ({ h, s, l }) => {
+      const a = s * Math.min(l, 1 - l);
+      const f = (n) => {
+        const k = (n + h / 30) % 12;
+        return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      };
+      return [f(0), f(8), f(4)];
+    };
+    const lumOf = (hsl) => {
+      const [r, g, b] = hslRgb(hsl).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const css = (hsl) => 'hsl(' + hsl.h.toFixed(1) + ' ' + Math.round(hsl.s * 100) + '% ' + Math.round(hsl.l * 100) + '%)';
+    const cut = (s, max) => (s.length <= max ? s : s.slice(0, Math.max(1, max - 1)) + '…');
+
+    const valueF = fields[fields.length - 1];
+    const pathF = fields.slice(0, Math.min(4, Math.max(0, fields.length - 1)));
+    if (pathF.length < 2) {
+      return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut au moins deux champs de chemin, puis un champ de valeur.', 'At least two path fields followed by a value field are needed.')));
+    }
+    const unit = options.unit ? ' ' + options.unit : '';
+
+    // Arbre : un nœud par niveau, la valeur d'un nœud est la somme de ses feuilles.
+    const root = { depth: 0, name: '', value: 0, children: [], childMap: new Map(), row: null, field: valueF };
+    let total = 0;
+    for (const row of rows) {
+      const v = num(row[valueF]);
+      if (v === null || !(v > 0)) continue;
+      total += v;
+      root.value += v;
+      let node = root;
+      for (let d = 0; d < pathF.length; d++) {
+        const name = txt(row[pathF[d]]) || t('(non renseigné)', '(not set)');
+        let child = node.childMap.get(name);
+        if (!child) {
+          child = { depth: d + 1, name, value: 0, children: [], childMap: new Map(), row, field: pathF[d], slot: node.children.length };
+          node.childMap.set(name, child);
+          node.children.push(child);
+        }
+        child.value += v;
+        node = child;
+      }
+    }
+    if (!(total > 0)) {
+      return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur positive à représenter.', 'No positive value to show.')));
+    }
+
+    // Parts de moins d'un degré regroupées dans « Autres », au sein de chaque parent.
+    const autresLabel = t('Autres', 'Others');
+    const MIN_ANGLE = Math.PI / 180;
+    const prepare = (node) => {
+      node.children.sort((a, b) => b.value - a.value || a.slot - b.slot);
+      if (node.children.length > 1) {
+        const small = node.children.filter((c) => (c.value / node.value) * 2 * Math.PI < MIN_ANGLE);
+        if (small.length && small.length < node.children.length) {
+          const large = node.children.filter((c) => !small.includes(c));
+          const sum = small.reduce((s, c) => s + c.value, 0);
+          large.push({
+            depth: node.depth + 1, name: autresLabel, value: sum, children: [], childMap: new Map(),
+            row: small[0].row, field: small[0].field, slot: 9999, others: true,
+          });
+          node.children = large;
+        }
+      }
+      for (const c of node.children) if (!c.others) prepare(c);
+    };
+    prepare(root);
+
+    // Couleurs : même teinte que le parent, clartés réparties pour distinguer les enfants.
+    const baseIdx = Math.min(8, Math.max(1, Math.round(Number(options.color)) || 1));
+    const rootHsl = hslOf(rgbOf(theme.colors['series-' + baseIdx] ?? theme.colors['series-1'] ?? '#257de0'));
+    const loL = theme.dark ? 0.26 : 0.2;
+    const hiL = theme.dark ? 0.84 : 0.88;
+    const clampL = (v) => Math.min(hiL, Math.max(loL, v));
+    root.hsl = rootHsl;
+    const paint = (node, depth) => {
+      const n = node.children.length;
+      if (!n) return;
+      const R = Math.min(0.34, Math.max(0.14, 0.12 + 0.055 * n));
+      const lo2 = Math.max(loL, node.hsl.l - R);
+      const hi2 = Math.min(hiL, node.hsl.l + R);
+      const sat = Math.max(0.22, Math.min(0.95, node.hsl.s));
+      if (n === 1) {
+        const c = node.children[0];
+        let l = node.hsl.l + (depth % 2 === 0 ? 0.1 : -0.1);
+        if (l < loL || l > hiL) l = node.hsl.l - (l - node.hsl.l);
+        c.hsl = { h: node.hsl.h, s: c.others ? 0.08 : sat, l: clampL(l) };
+        c.color = css(c.hsl);
+        if (!c.others) paint(c, depth + 1);
+        return;
+      }
+      const off = n % 2 ? 0.25 : 0.5;
+      node.children.forEach((c, i) => {
+        const l = lo2 + ((i + off) / n) * (hi2 - lo2);
+        c.hsl = { h: node.hsl.h, s: c.others ? 0.08 : sat, l: clampL(l) };
+        c.color = css(c.hsl);
+        if (!c.others) paint(c, depth + 1);
+      });
+    };
+    paint(root, 0);
+
+    // Angles : sens horaire depuis le haut, proportionnels aux valeurs.
+    const place = (node, a0, a1) => {
+      node.a0 = a0; node.a1 = a1;
+      if (!node.children.length) return;
+      let acc = 0;
+      const span = a1 - a0;
+      for (const c of node.children) {
+        const s0 = a0 + span * (acc / node.value);
+        acc += c.value;
+        const s1 = a0 + span * (acc / node.value);
+        place(c, s0, s1);
+      }
+    };
+    place(root, 0, Math.PI * 2);
+
+    const W = Math.max(320, innerWidth);
+    const innerOpt = num(options.inner);
+    const innerRatio = Math.min(0.8, Math.max(0, innerOpt === null ? 0.45 : innerOpt));
+    const size = options.fill ? Math.max(180, Math.min(W, innerHeight - 10)) : Math.max(220, Math.min(W, 460));
+    const cx = W / 2;
+    const cy = size / 2;
+    const R = Math.max(40, size / 2 - 6);
+    const r0 = R * innerRatio;
+    const rings = pathF.length;
+
+    const rootEl = svg('svg', {
+      width: W, height: size, role: 'img',
+      'aria-label': t('Sunburst de ' + pathF.join(' / '), 'Sunburst of ' + pathF.join(' / ')),
+    });
+    const defs = svg('defs', {});
+    rootEl.append(defs);
+
+    const pt = (r, a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+    const f2 = (v) => v.toFixed(2);
+    const arc = (ri, ro, a0, a1) => {
+      const span = a1 - a0;
+      if (!(span > 1e-6)) return '';
+      if (span >= Math.PI * 2 - 1e-6) {
+        // anneau entier : deux demi-arcs, sans couture.
+        const a2 = a0 + Math.PI, a3 = a0 + Math.PI * 2;
+        const [ox0, oy0] = pt(ro, a0); const [ox1, oy1] = pt(ro, a2); const [ox2, oy2] = pt(ro, a3);
+        let d = 'M' + f2(ox0) + ' ' + f2(oy0) + ' A' + f2(ro) + ' ' + f2(ro) + ' 0 0 1 ' + f2(ox1) + ' ' + f2(oy1) +
+          ' A' + f2(ro) + ' ' + f2(ro) + ' 0 0 1 ' + f2(ox2) + ' ' + f2(oy2);
+        if (ri <= 0.01) return d + ' Z';
+        const [ix0, iy0] = pt(ri, a0); const [ix1, iy1] = pt(ri, a2); const [ix2, iy2] = pt(ri, a3);
+        d += ' L' + f2(ix2) + ' ' + f2(iy2) + ' A' + f2(ri) + ' ' + f2(ri) + ' 0 0 0 ' + f2(ix1) + ' ' + f2(iy1) +
+          ' A' + f2(ri) + ' ' + f2(ri) + ' 0 0 0 ' + f2(ix0) + ' ' + f2(iy0) + ' Z';
+        return d;
+      }
+      const large = span > Math.PI ? 1 : 0;
+      const [x0, y0] = pt(ro, a0);
+      const [x1, y1] = pt(ro, a1);
+      if (ri <= 0.01) {
+        return 'M' + f2(x0) + ' ' + f2(y0) + ' A' + f2(ro) + ' ' + f2(ro) + ' 0 ' + large + ' 1 ' + f2(x1) + ' ' + f2(y1) + ' L' + f2(cx) + ' ' + f2(cy) + ' Z';
+      }
+      const [x2, y2] = pt(ri, a1);
+      const [x3, y3] = pt(ri, a0);
+      return 'M' + f2(x0) + ' ' + f2(y0) + ' A' + f2(ro) + ' ' + f2(ro) + ' 0 ' + large + ' 1 ' + f2(x1) + ' ' + f2(y1) +
+        ' L' + f2(x2) + ' ' + f2(y2) + ' A' + f2(ri) + ' ' + f2(ri) + ' 0 ' + large + ' 0 ' + f2(x3) + ' ' + f2(y3) + ' Z';
+    };
+    const ringR = (d) => {
+      const rin = r0 + ((d - 1) * (R - r0)) / rings;
+      const rout = r0 + (d * (R - r0)) / rings;
+      return [rin, rout];
+    };
+    const inkOn = (hsl) => (lumOf(hsl) > 0.42 ? '#111111' : '#ffffff');
+    let uid = 0;
+
+    const walk = (node, trail) => {
+      const rr = ringR(node.depth);
+      const ri = rr[0], ro = rr[1];
+      const thick = ro - ri;
+      const span = node.a1 - node.a0;
+      const full = trail ? trail + ' › ' + node.name : node.name;
+      const p = svg('path', { class: 'pick slice', d: arc(ri, ro, node.a0, node.a1), style: 'fill:' + node.color });
+      const pct = total > 0 ? (node.value / total) * 100 : 0;
+      p.append(svg('title', {}, full + ' : ' + nf.format(node.value) + unit + ' (' + nf.format(pct) + ' %)'));
+      pickable(p, node.row, node.field, node.name);
+      rootEl.append(p);
+
+      // Étiquette : le long de l'arc, retournée dans la moitié basse pour rester lisible.
+      if (thick >= 13) {
+        const ink = inkOn(node.hsl);
+        if (span >= Math.PI * 2 - 1e-6) {
+          const rm = (ri + ro) / 2;
+          const maxChars = Math.floor((rm * 1.2 - 4) / 6.2);
+          if (maxChars >= 3) {
+            rootEl.append(svg('text', { class: 'slabel', x: f2(cx), y: f2(cy - rm + 4), 'text-anchor': 'middle', style: 'fill:' + ink }, cut(node.name, maxChars)));
+          }
+        } else {
+          const mid = (node.a0 + node.a1) / 2;
+          const flip = mid > Math.PI;
+          const rp = ri + (ro - ri) * (flip ? 0.68 : 0.42);
+          const len = span * rp;
+          const maxChars = Math.floor((len - 6) / 6.2);
+          if (maxChars >= 3 && len >= 20) {
+            const id = 'sp' + (++uid);
+            const a = flip ? node.a1 : node.a0;
+            const b = flip ? node.a0 : node.a1;
+            const [x0, y0] = pt(rp, a);
+            const [x1, y1] = pt(rp, b);
+            const large = span > Math.PI ? 1 : 0;
+            defs.append(svg('path', { id, d: 'M' + f2(x0) + ' ' + f2(y0) + ' A' + f2(rp) + ' ' + f2(rp) + ' 0 ' + large + ' ' + (flip ? 0 : 1) + ' ' + f2(x1) + ' ' + f2(y1), fill: 'none' }));
+            rootEl.append(svg('text', { class: 'slabel', style: 'fill:' + ink },
+              svg('textPath', { href: '#' + id, startOffset: '50%', 'text-anchor': 'middle' }, cut(node.name, maxChars))));
+          }
+        }
+      }
+      if (node.children.length) for (const c of node.children) walk(c, full);
+    };
+    for (const c of root.children) walk(c, '');
+
+    // Total au centre du trou.
+    if (r0 >= 16) {
+      let fv = Math.min(22, Math.max(11, r0 * 0.4));
+      const two = r0 >= 34;
+      let shown = fmt(total) + unit;
+      const maxW = r0 * 2 * 0.84;
+      if (shown.length * fv * 0.6 > maxW) shown = cf.format(total) + unit;
+      if (shown.length * fv * 0.6 > maxW) fv = Math.max(9, maxW / (shown.length * 0.6));
+      rootEl.append(svg('text', {
+        x: f2(cx), y: f2(cy + (two ? 1 : fv * 0.35)), 'text-anchor': 'middle',
+        style: 'fill:' + theme.colors.ink + ';font-size:' + fv.toFixed(1) + 'px;font-weight:600;font-variant-numeric:tabular-nums',
+      }, shown));
+      if (two) rootEl.append(svg('text', { class: 'lbl', x: f2(cx), y: f2(cy + 16), 'text-anchor': 'middle' }, t('Total', 'Total')));
+    }
+
+    // Légende des catégories de premier niveau.
+    const top = root.children;
+    let legend = null;
+    if (top.length > 1) {
+      const shownTop = top.length <= 12 ? top : top.slice(0, 11);
+      legend = el('ul', { class: 'legend' },
+        shownTop.map((c) => el('li', {}, el('i', { class: 'key', style: 'background:' + c.color }), c.name)),
+        top.length > 12 ? el('li', {}, t('+ ' + (top.length - 11) + ' autres', '+ ' + (top.length - 11) + ' more')) : null);
+    }
+    out.replaceChildren(...[rootEl, legend].filter(Boolean));
+  });
+</script>

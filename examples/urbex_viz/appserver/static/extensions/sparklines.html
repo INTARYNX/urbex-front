@@ -1,0 +1,199 @@
+<!--
+  sparklines : un tableau de courbes, une ligne par entite avec sa tendance et ses valeurs cles.
+  Champs :  libelle, puis un champ a plusieurs valeurs (liste de nombres) pour la courbe ; les autres champs
+            numeriques s'ecrivent a droite. Une valeur non numerique de la liste est ignoree.
+  Options : unit (ecrit apres les valeurs), color (1 a 8 : couleur de la courbe, defaut 1),
+            stats (0 | 1 : afficher dernier, min et max, defaut 1), height (hauteur d'une ligne, defaut 22),
+            min, max (bornes de la courbe), set (nom d'un jeton confie : filtre au clic sur le libelle),
+            fill (1 : occuper la hauteur fixee par l'auteur).
+  Clic :    la ligne du tableau, pour le champ du libelle.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .pick:hover .rowbg, .pick:focus-visible .rowbg { fill: var(--grid); }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, timeZone, tokens }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const filter = (value) => {
+      const name = options.set;
+      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickable = (node, row, field, category) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => {
+        urbex.click(row, field);
+        if (category !== undefined) filter(category);
+      };
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+
+    const empty = (msg) => out.replaceChildren(el('p', { class: 'empty' }, msg));
+    if (!rows.length) return empty(t('Aucun resultat.', 'No results.'));
+
+    const labelField = fields[0];
+    if (!labelField) return empty(t('Il faut un champ de libelle.', 'A label field is needed.'));
+    const seriesField = fields.slice(1).find((f) => rows.some((r) => Array.isArray(r[f])));
+    if (!seriesField) return empty(t('Il faut un champ a plusieurs valeurs pour tracer les courbes.', 'A multi-value field is needed to draw the sparklines.'));
+
+    const one = (v) => Array.isArray(v) ? (v.map((x) => num(x)).find((x) => x !== null) ?? null) : num(v);
+    const numericFields = fields.filter((f) => f !== labelField && f !== seriesField && rows.some((r) => one(r[f]) !== null));
+    const unitSuffix = options.unit ? ' ' + String(options.unit) : '';
+    const statText = (v) => (v === null ? '—' : fmt(v) + unitSuffix);
+    const clampColor = (v) => Math.min(8, Math.max(1, Number(v) || 1));
+    const color = theme.colors['series-' + clampColor(options.color === undefined || options.color === null || options.color === '' ? 1 : options.color)];
+    const showStats = !(options.stats === '0' || options.stats === 0 || options.stats === false);
+
+    const data = rows.map((row) => {
+      const raw = Array.isArray(row[seriesField]) ? row[seriesField] : [];
+      const vals = raw.map((x) => num(x)).filter((v) => v !== null);
+      return {
+        row,
+        label: txt(row[labelField]),
+        vals,
+        last: vals.length ? vals[vals.length - 1] : null,
+        min: vals.length ? Math.min(...vals) : null,
+        max: vals.length ? Math.max(...vals) : null,
+        extra: numericFields.map((f) => one(row[f])),
+      };
+    });
+
+    const W = Math.max(300, innerWidth);
+    const maxLabelChars = Math.max(0, ...data.map((d) => d.label.length));
+    const labelW = Math.min(190, Math.max(72, 8 + 6.4 * Math.min(maxLabelChars, 26)));
+
+    const cols = [];
+    if (showStats) {
+      const keys = [
+        { key: 'last', name: t('dernier', 'last') },
+        { key: 'min', name: 'min' },
+        { key: 'max', name: 'max' },
+      ];
+      for (const k of keys) {
+        const maxChars = Math.max(k.name.length, ...data.map((d) => statText(d[k.key]).length));
+        cols.push({ kind: 'stat', key: k.key, name: k.name, w: Math.max(46, 10 + 6.2 * maxChars) });
+      }
+    }
+    numericFields.forEach((f, idx) => {
+      const shownName = f.length > 18 ? f.slice(0, 17) + '…' : f;
+      const maxChars = Math.max(shownName.length, ...data.map((d) => statText(d.extra[idx]).length), 4);
+      cols.push({ kind: 'extra', field: f, index: idx, name: shownName, title: f, w: Math.max(48, 10 + 6.2 * maxChars) });
+    });
+
+    let rightW = 0;
+    for (const c of cols) rightW += c.w + 8;
+    const minSparkW = 96;
+    const minTotal = labelW + 8 + minSparkW + 8 + rightW + 6;
+    const width = Math.max(W, minTotal);
+    const sparkW = Math.max(minSparkW, width - (labelW + 8) - 8 - rightW - 6);
+    const xSpark = labelW + 8;
+    let cx = xSpark + sparkW + 8;
+    for (const c of cols) { c.x = cx; cx += c.w + 8; }
+
+    const top = 6;
+    const headerH = 20;
+    const optH = Number(options.height);
+    let rowH = Number.isFinite(optH) && optH > 0 ? Math.max(14, optH) : 22;
+    if (options.fill) rowH = Math.max(14, (innerHeight - top - headerH - 8) / Math.max(1, data.length));
+    const height = top + headerH + data.length * rowH + 4;
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t('Tableau de courbes', 'Sparkline table') });
+    const headerY = top + 13;
+    const labHeaderChars = Math.floor((labelW - 6) / 6.2);
+    const labHeader = labelField.length > labHeaderChars ? labelField.slice(0, Math.max(1, labHeaderChars - 1)) + '…' : labelField;
+    const hLab = svg('text', { class: 'lbl', x: 4, y: headerY }, labHeader);
+    hLab.append(svg('title', {}, labelField));
+    root.append(hLab);
+    const seriesHeaderChars = Math.floor((sparkW + 4) / 6.2);
+    const seriesHeader = seriesField.length > seriesHeaderChars ? seriesField.slice(0, Math.max(1, seriesHeaderChars - 1)) + '…' : seriesField;
+    const hCurve = svg('text', { class: 'lbl', x: xSpark, y: headerY }, seriesHeader);
+    hCurve.append(svg('title', {}, seriesField));
+    root.append(hCurve);
+    cols.forEach((c) => {
+      const h = svg('text', { class: 'lbl', x: c.x + c.w - 4, y: headerY, 'text-anchor': 'end' }, c.name);
+      if (c.title) h.append(svg('title', {}, c.title));
+      root.append(h);
+    });
+    root.append(svg('line', { class: 'grid', x1: 0, x2: width, y1: top + headerH - 4, y2: top + headerH - 4 }));
+
+    data.forEach((d, i) => {
+      const rowY = top + headerH + i * rowH;
+      const midY = rowY + rowH / 2;
+      const yTop = rowY + 4;
+      const sparkH = Math.max(4, rowH - 8);
+      const g = svg('g', { class: 'pick' });
+      g.append(svg('rect', { class: 'rowbg', x: 0, y: rowY, width, height: rowH, fill: 'transparent' }));
+
+      const maxChars = Math.floor((labelW - 6) / 6.2);
+      const shown = d.label.length > maxChars ? d.label.slice(0, Math.max(1, maxChars - 1)) + '…' : d.label;
+      g.append(svg('text', { class: 'val', x: 4, y: midY + 4 }, shown));
+
+      if (d.vals.length) {
+        let lo = num(options.min);
+        let hi = num(options.max);
+        if (lo === null) lo = d.min;
+        if (hi === null) hi = d.max;
+        if (!(hi > lo)) { const pad = Math.abs(lo) * 0.1 || 1; lo -= pad; hi += pad; }
+        const yv = (v) => {
+          const raw = yTop + sparkH * (hi - v) / (hi - lo);
+          return Math.max(yTop, Math.min(yTop + sparkH, raw));
+        };
+        if (d.vals.length === 1) {
+          g.append(svg('circle', { cx: xSpark + sparkW / 2, cy: yv(d.vals[0]), r: 2, style: 'fill:' + color }));
+        } else {
+          const pts = d.vals.map((v, j) => (xSpark + sparkW * j / (d.vals.length - 1)) + ',' + yv(v)).join(' ');
+          g.append(svg('polyline', { points: pts, fill: 'none', stroke: color, 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+        }
+      }
+
+      cols.forEach((c) => {
+        const v = c.kind === 'stat' ? d[c.key] : d.extra[c.index];
+        g.append(svg('text', { class: 'val', x: c.x + c.w - 4, y: midY + 4, 'text-anchor': 'end' }, v === null ? '—' : fmt(v) + unitSuffix));
+      });
+
+      let tip = d.label + ' — ' + seriesField + ' : ' + (d.vals.length ? d.vals.length + ' ' + t('valeurs', 'values') : t('aucune valeur', 'no value'));
+      tip += ' · ' + t('dernier', 'last') + ' ' + statText(d.last) + ' · min ' + statText(d.min) + ' · max ' + statText(d.max);
+      numericFields.forEach((f, j) => { tip += ' · ' + f + ' ' + statText(d.extra[j]); });
+      g.append(svg('title', {}, tip));
+      root.append(pickable(g, d.row, labelField, d.label));
+    });
+
+    out.replaceChildren(root);
+  });
+</script>

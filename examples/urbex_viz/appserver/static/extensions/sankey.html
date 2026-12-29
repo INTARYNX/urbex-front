@@ -1,0 +1,179 @@
+<!--
+  sankey : un diagramme de flux, des noeuds en colonnes et des rubans dont la largeur suit la valeur.
+  Champs :  source, cible, puis la valeur (premier champ numerique qui suit). Plusieurs lignes pour un
+           meme couple sont additionnees ; les valeurs nulles, negatives ou les boucles sur un noeud
+           sont ignorees.
+  Options : unit (ecrit apres la valeur), color (1 a 8 : couleur de la premiere colonne),
+            set (nom d'un jeton confie : filtre au clic sur le noeud),
+            fill (1 : occuper la hauteur fixee par l'auteur).
+  Clic :    un ruban envoie sa ligne ; un noeud envoie la ligne de son plus grand ruban.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink); font-size: 12px; }
+  .val { fill: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .link { fill: none; stroke-opacity: 0.35; cursor: pointer; }
+  .link:hover, .link:focus-visible { stroke-opacity: 0.7; }
+  .node { cursor: pointer; }
+  .node:hover { stroke: var(--ink); stroke-width: 1.5; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .empty { color: var(--ink-soft); }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const filter = (value) => {
+      const name = options.set;
+      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickable = (node, row, field, category) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => {
+        urbex.click(row, field);
+        if (category !== undefined) filter(category);
+      };
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+
+    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+    const [sourceF, targetF] = fields;
+    const valueF = fields.slice(2).find((f) => rows.some((r) => num(r[f]) !== null));
+    if (!valueF) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ numerique apres la source et la cible.', 'A numeric field is needed after the source and the target.')));
+
+    // Un ruban par couple, une valeur additionnee.
+    const links = new Map();
+    for (const row of rows) {
+      const value = num(row[valueF]);
+      const source = txt(row[sourceF]);
+      const target = txt(row[targetF]);
+      if (value === null || value <= 0 || !source || !target || source === target) continue;
+      const key = `${source}\u0000${target}`;
+      const prev = links.get(key);
+      if (prev) prev.value += value; else links.set(key, { row, source, target, value });
+    }
+    if (!links.size) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun flux a tracer : il faut des valeurs positives entre deux champs distincts.', 'Nothing to draw: positive values between two distinct fields are needed.')));
+
+    const nodes = new Map();
+    const node = (name) => {
+      let n = nodes.get(name);
+      if (!n) nodes.set(name, n = { name, in: 0, out: 0, depth: 0, inTop: 0, outTop: 0 });
+      return n;
+    };
+    const list = [...links.values()];
+    for (const l of list) {
+      l.s = node(l.source);
+      l.t = node(l.target);
+      l.s.out += l.value;
+      l.t.in += l.value;
+    }
+    // Une colonne par etape : la profondeur d'un noeud est le plus long chemin qui y mene.
+    for (let pass = 0; pass < nodes.size; pass++) {
+      let changed = false;
+      for (const l of list) {
+        if (l.t.depth < l.s.depth + 1) {
+          l.t.depth = l.s.depth + 1;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    const columns = Array.from({ length: Math.max(...[...nodes.values()].map((n) => n.depth)) + 1 }, () => []);
+    for (const n of nodes.values()) columns[n.depth].push(n);
+
+    const start = Math.min(8, Math.max(1, Number(options.color) || 1));
+    const tint = (i) => theme.colors[`series-${((i + start - 1) % 8) + 1}`];
+
+    const W = Math.max(320, innerWidth);
+    const pad = 8;
+    // Une marge en haut et en bas : un ruban ni un libelle ne doit etre coupe par le bord du dessin.
+    const padY = 12;
+    const nodeW = 14;
+    const gap = 10;
+    const tallest = Math.max(...columns.map((c) => c.length));
+    const H = options.fill ? Math.max(160, innerHeight - 8) : Math.max(200, tallest * 26 + padY * 2);
+    const room = H - padY * 2;
+    const inner = W - pad * 2 - nodeW;
+    const colX = (d) => (columns.length === 1 ? pad + inner / 2 : pad + (inner * d) / (columns.length - 1));
+    const value = (n) => Math.max(n.in, n.out);
+    const height = (n, s) => Math.max(2, value(n) * s);
+    const tallestColumn = (s) => Math.max(...columns.map((c) => c.reduce((sum, n) => sum + height(n, s), 0) + (c.length - 1) * gap));
+    let scale = Math.min(...columns.map((c) => (room - (c.length - 1) * gap) / (c.reduce((s, n) => s + value(n), 0) || 1)));
+    // Un noeud minuscule garde 2 px : si une colonne deborde, l'echelle diminue jusqu'a ce qu'elle tienne.
+    for (let i = 0; i < 12 && tallestColumn(scale) > room; i++) scale *= (room / tallestColumn(scale)) * 0.97;
+    columns.forEach((column, d) => {
+      const heights = column.map((n) => height(n, scale));
+      const total = heights.reduce((a, b) => a + b, 0) + (column.length - 1) * gap;
+      let y = padY + Math.max(0, (room - total) / 2);
+      column.forEach((n, i) => {
+        n.x = colX(d);
+        n.y = y;
+        n.h = heights[i];
+        y += heights[i] + gap;
+      });
+    });
+    // Les rubans s'empilent sur chaque noeud, du plus grand au plus petit : les entrants a gauche du noeud,
+    // les sortants a droite. Un noeud qui recoit et qui donne a donc deux piles, sinon ses rubans deborderaient.
+    list.sort((a, b) => (a.s.depth - b.s.depth) || (a.t.depth - b.t.depth) || (b.value - a.value));
+    for (const l of list) {
+      l.w = Math.max(1, l.value * scale);
+      // Jamais plus large que la place restante sur le noeud : un ruban ne sort pas du dessin.
+      l.w = Math.min(l.w, Math.max(0.5, l.s.h - l.s.outTop), Math.max(0.5, l.t.h - l.t.inTop));
+      l.y0 = l.s.y + l.s.outTop + l.w / 2;
+      l.s.outTop += l.w;
+      l.y1 = l.t.y + l.t.inTop + l.w / 2;
+      l.t.inTop += l.w;
+    }
+
+    const root = svg('svg', { width: W, height: H, role: 'img', 'aria-label': t(`${nodes.size} noeuds et ${list.length} flux`, `${nodes.size} nodes and ${list.length} flows`) });
+    for (const l of list) {
+      const x0 = l.s.x + nodeW;
+      const xm = (x0 + l.t.x) / 2;
+      const path = svg('path', { class: 'link', d: `M${x0},${l.y0}C${xm},${l.y0} ${xm},${l.y1} ${l.t.x},${l.y1}`, 'stroke-width': l.w, style: `stroke:${tint(l.s.depth)}` });
+      path.append(svg('title', {}, `${l.source} → ${l.target} : ${nf.format(l.value)}${options.unit ? ` ${options.unit}` : ''}`));
+      root.append(pickable(path, l.row, sourceF));
+    }
+    const last = columns.length - 1;
+    for (const n of nodes.values()) {
+      const own = list.filter((l) => l.s === n || l.t === n).sort((a, b) => b.value - a.value)[0];
+      const rect = svg('rect', { class: 'node', x: n.x, y: n.y, width: nodeW, height: n.h, rx: 2, style: `fill:${tint(n.depth)}` });
+      rect.append(svg('title', {}, `${n.name} : ${nf.format(value(n))}${options.unit ? ` ${options.unit}` : ''}`));
+      root.append(pickable(rect, own.row, own.s === n ? sourceF : targetF, n.name));
+      const right = n.depth !== last;
+      const label = svg('text', { class: 'lbl', x: right ? n.x + nodeW + 6 : n.x - 6, y: n.y + n.h / 2, 'text-anchor': right ? 'start' : 'end', 'dominant-baseline': 'middle' }, n.name.length > 26 ? `${n.name.slice(0, 25)}…` : n.name);
+      label.append(svg('title', {}, n.name));
+      root.append(label, svg('text', { class: 'val', x: right ? n.x + nodeW + 6 : n.x - 6, y: Math.min(H - 3, n.y + n.h / 2 + 13), 'text-anchor': right ? 'start' : 'end' }, fmt(value(n)) + (options.unit ? ` ${options.unit}` : '')));
+    }
+
+    const legend = el('ul', { class: 'legend' }, columns.map((column, d) => el('li', {}, el('span', { class: 'key', style: `background:${tint(d)}` }), t(`Étape ${d + 1}`, `Stage ${d + 1}`))));
+    out.replaceChildren(root, legend);
+  });
+</script>

@@ -1,0 +1,297 @@
+<!--
+  violin : une densite a noyau gaussien par categorie, tracee en miroir sur un axe commun, avec sa boite a l'interieur.
+  Champs :  le premier champ est la categorie, le premier champ numerique qui suit est la valeur (une ligne par observation).
+           Un champ multivalue compte une observation par valeur ; les lignes sans valeur numerique sont ignorees.
+           Chaque violon occupe au plus la largeur de sa case (forme normalisee sur son propre sommet).
+  Options : unit (ecrit apres les valeurs), points (none | outliers | all ; defaut outliers),
+            bandwidth (largeur du noyau, dans l'unite de la valeur ; sinon regle de Silverman par categorie),
+            color (1 a 8 : couleur des violons, defaut 1), min, max (bornes de l'axe des valeurs),
+            fill (1 : occuper la hauteur fixee par l'auteur), set (jeton filtre au clic, facultatif).
+  Clic :    la crete ou la boite envoie la premiere ligne de la categorie (champ categorie) ;
+            un point envoie sa propre ligne (champ valeur). Avec set, la categorie cliquee est passee a urbex.set.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .s1 { fill: var(--series-1); stroke: var(--series-1); }
+  .s2 { fill: var(--series-2); stroke: var(--series-2); }
+  .s3 { fill: var(--series-3); stroke: var(--series-3); }
+  .s4 { fill: var(--series-4); stroke: var(--series-4); }
+  .s5 { fill: var(--series-5); stroke: var(--series-5); }
+  .s6 { fill: var(--series-6); stroke: var(--series-6); }
+  .s7 { fill: var(--series-7); stroke: var(--series-7); }
+  .s8 { fill: var(--series-8); stroke: var(--series-8); }
+  .violin { stroke-width: 1.4; stroke-opacity: .9; }
+  .violin:hover { fill-opacity: .5; }
+  .box { stroke-width: 1.5; }
+  .box:hover { fill-opacity: .45; }
+  .median { stroke: var(--ink); stroke-width: 2; pointer-events: none; }
+  .whisk { stroke: var(--ink-soft); stroke-width: 1.2; pointer-events: none; }
+  .cap { stroke: var(--ink-soft); stroke-width: 1.5; pointer-events: none; }
+  .obs { fill: var(--ink-soft); fill-opacity: .55; stroke: var(--surface); stroke-width: 1; }
+  .obs.out { fill: var(--ink); fill-opacity: 1; }
+  .obs:hover { fill: var(--accent); }
+  .tick { fill: var(--ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .cap-t { fill: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, tokens, theme, locale }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const pickable = (node, row, field) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => urbex.click(row, field);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+    const flag = (v, def) => (v === undefined || v === null || v === '' ? def : !(v === false || v === 0 || v === '0' || v === 'false'));
+    const niceTicks = (lo, hi, count) => {
+      if (!(hi > lo)) hi = lo + 1;
+      const raw = (hi - lo) / Math.max(1, count);
+      const mag = 10 ** Math.floor(Math.log10(raw));
+      const norm = raw / mag;
+      const stepT = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+      const start = Math.floor(lo / stepT) * stepT;
+      const end = Math.ceil(hi / stepT) * stepT;
+      const ticks = [];
+      for (let v = start; v <= end + stepT * 1e-6; v += stepT) ticks.push(Number(v.toPrecision(12)));
+      return { ticks, min: ticks[0], max: ticks[ticks.length - 1], step: stepT };
+    };
+    // Le jeton n'est change que depuis le geste, jamais depuis le dessin.
+    const filter = (value) => {
+      const name = options.set;
+      if (name && tokens && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickWithFilter = (node, row, field, value) => {
+      pickable(node, row, field);
+      node.addEventListener('click', () => filter(value));
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') filter(value); });
+      return node;
+    };
+
+    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun résultat.', 'No results.')));
+    const catF = fields[0];
+    const numF = fields.slice(1).find((f) => rows.some((r) => [r[f]].flat().some((v) => num(v) !== null)));
+    if (!catF || !numF) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ de catégorie puis un champ numérique.', 'A category field then a numeric field are required.')));
+    const unit = options.unit ? ` ${options.unit}` : '';
+
+    // Lecture : une observation par valeur numerique ; la premiere ligne de la categorie porte le clic de la crete.
+    const groups = new Map();
+    const order = [];
+    rows.forEach((row) => {
+      const cat = txt(row[catF]) || t('(sans catégorie)', '(no category)');
+      if (!groups.has(cat)) { groups.set(cat, { cat, firstRow: row, obs: [] }); order.push(cat); }
+      [row[numF]].flat().forEach((x) => {
+        const v = num(x);
+        if (v !== null) groups.get(cat).obs.push({ v, row });
+      });
+    });
+
+    // Etendue globale et largeur de noyau de secours (une seule valeur, ou groupe plat).
+    let allMin = Infinity, allMax = -Infinity;
+    order.forEach((cat) => groups.get(cat).obs.forEach((o) => { if (o.v < allMin) allMin = o.v; if (o.v > allMax) allMax = o.v; }));
+    const span0 = allMax - allMin;
+    const fallbackBw = span0 > 0 ? span0 / 10 : Math.max(1, Math.abs(allMin) * 0.1);
+    const bwOptRaw = num(options.bandwidth);
+    const bwOpt = bwOptRaw !== null && bwOptRaw > 0 ? bwOptRaw : null;
+
+    const stats = order.map((cat) => {
+      const g = groups.get(cat);
+      if (!g.obs.length) return null;
+      const sorted = g.obs.map((o) => o.v).sort((a, b) => a - b);
+      const n = sorted.length;
+      const quant = (p) => {
+        const idx = (n - 1) * p;
+        const lo2 = Math.floor(idx), hi2 = Math.ceil(idx);
+        return sorted[lo2] + (sorted[hi2] - sorted[lo2]) * (idx - lo2);
+      };
+      const q1 = quant(0.25), med = quant(0.5), q3 = quant(0.75);
+      const iqr = q3 - q1;
+      const fLo = q1 - 1.5 * iqr, fHi = q3 + 1.5 * iqr;
+      const inside = sorted.filter((v) => v >= fLo && v <= fHi);
+      const wLo = inside.length ? inside[0] : sorted[0];
+      const wHi = inside.length ? inside[inside.length - 1] : sorted[n - 1];
+      const mean = sorted.reduce((s, v) => s + v, 0) / n;
+      const sd = n > 1 ? Math.sqrt(sorted.reduce((s, v) => s + (v - mean) ** 2, 0) / (n - 1)) : 0;
+      const spread = Math.min(sd > 0 ? sd : Infinity, iqr > 0 ? iqr / 1.34 : Infinity);
+      let bw;
+      if (bwOpt !== null) bw = bwOpt;
+      else if (Number.isFinite(spread) && spread > 0) bw = 0.9 * spread * Math.pow(n, -0.2);
+      else bw = fallbackBw;
+      if (!(bw > 0)) bw = fallbackBw;
+      return { ...g, sorted, n, q1, med, q3, iqr, wLo, wHi, bw };
+    }).filter(Boolean);
+    if (!stats.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur numérique dans le résultat.', 'No numeric value in the result.')));
+
+    // Domaine de l'axe : les valeurs, elargies pour que la queue des noyaux retombe a zero.
+    const maxBw = Math.max(...stats.map((s) => s.bw));
+    const optMin = num(options.min), optMax = num(options.max);
+    const padAll = span0 > 0 ? Math.min(maxBw * 2.5, span0 * 0.4) : maxBw * 2.5;
+    let lo = optMin !== null ? optMin : allMin - padAll;
+    let hi = optMax !== null ? optMax : allMax + padAll;
+    if (!(hi > lo)) { const d = Math.max(1, Math.abs(lo) * 0.1); lo -= d; hi += d; }
+
+    // Mise en page : une case par categorie sur un axe vertical commun (meme ossature que boxplot).
+    const W = Math.max(300, innerWidth);
+    const nCat = stats.length;
+    const stretch = flag(options.fill, false);
+    const topPad = 20;
+    const maxCatChars = Math.max(...stats.map((s) => s.cat.length));
+    const preTk = niceTicks(lo, hi, 5);
+    let axisW = Math.max(34, 10 + 6.2 * Math.max(...preTk.ticks.map((v) => fmt(v).length)));
+    const slotW0 = Math.max(44, (W - axisW - 14) / nCat);
+    const rotated = maxCatChars * 6.2 > slotW0 - 8;
+    const bottom = rotated ? Math.min(112, 18 + 4.8 * Math.min(maxCatChars, 20)) : 22;
+    const plotH = stretch ? Math.max(100, innerHeight - topPad - bottom - 14) : 230;
+    const tk = niceTicks(lo, hi, Math.max(3, Math.min(7, Math.round(plotH / 44))));
+    axisW = Math.max(34, 10 + 6.2 * Math.max(...tk.ticks.map((v) => fmt(v).length)));
+    const plotX0 = axisW;
+    const plotX1 = Math.max(plotX0 + nCat * 44, W - 10);
+    const width = plotX1 + 10;
+    const slotW = (plotX1 - plotX0) / nCat;
+    const halfMax = Math.min(46, Math.max(6, slotW * 0.44));
+    const boxW = Math.max(6, Math.min(16, halfMax * 0.5));
+    const dMin = tk.ticks[0], dMax = tk.ticks[tk.ticks.length - 1];
+    const dSpan = dMax - dMin || 1;
+    const yRaw = (v) => topPad + plotH * (1 - (v - dMin) / dSpan);
+    const y = (v) => yRaw(Math.min(dMax, Math.max(dMin, v)));
+    const height = topPad + plotH + bottom;
+
+    // Densite a noyau gaussien, sur une grille commune a toutes les categories.
+    const N = Math.max(48, Math.min(160, Math.round(plotH / 2.4)));
+    const step = dSpan / (N - 1);
+    const dens = stats.map((s) => {
+      const arr = new Float64Array(N);
+      const bw = Math.max(s.bw, step * 0.6);
+      const norm = 1 / (s.n * bw * Math.sqrt(2 * Math.PI));
+      const half = 4.5 * bw;
+      for (const o of s.obs) {
+        if (o.v + half < dMin || o.v - half > dMax) continue;
+        const i0 = Math.max(0, Math.ceil((o.v - half - dMin) / step));
+        const i1 = Math.min(N - 1, Math.floor((o.v + half - dMin) / step));
+        if (i0 > i1) {
+          const iN = Math.min(N - 1, Math.max(0, Math.round((o.v - dMin) / step)));
+          arr[iN] += norm;
+          continue;
+        }
+        for (let k = i0; k <= i1; k++) {
+          const z = (dMin + k * step - o.v) / bw;
+          arr[k] += norm * Math.exp(-0.5 * z * z);
+        }
+      }
+      let peak = 0;
+      for (let k = 0; k < N; k++) if (arr[k] > peak) peak = arr[k];
+      return { arr, peak };
+    });
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t(`Violons de ${numF} par ${catF}`, `Violin plots of ${numF} by ${catF}`) });
+    root.append(svg('text', { class: 'cap-t', x: 2, y: 12 }, `${numF}${options.unit ? ` (${options.unit})` : ''}`));
+    tk.ticks.forEach((v) => {
+      const gy = y(v);
+      root.append(svg('line', { class: 'grid', x1: plotX0, x2: plotX1, y1: gy.toFixed(1), y2: gy.toFixed(1) }));
+      root.append(svg('text', { class: 'tick', x: plotX0 - 6, y: (gy + 3.5).toFixed(1), 'text-anchor': 'end' }, fmt(v)));
+    });
+    root.append(svg('line', { class: 'axis', x1: plotX0, x2: plotX0, y1: topPad, y2: topPad + plotH }));
+
+    const c = Math.min(8, Math.max(1, Math.round(num(options.color) || 1)));
+    const modeRaw = String(options.points ?? 'outliers');
+    const pointsMode = modeRaw === 'none' || modeRaw === 'all' ? modeRaw : 'outliers';
+
+    stats.forEach((s, i) => {
+      const d = dens[i];
+      const cx = plotX0 + slotW * (i + 0.5);
+      const g = svg('g');
+
+      // Crete en miroir autour du centre de la case, le long de l'axe commun.
+      if (d.peak > 0) {
+        const ys = [];
+        for (let k = 0; k < N; k++) ys.push(yRaw(dMin + k * step));
+        const wAt = (k) => (d.arr[k] / d.peak) * halfMax;
+        let path = `M${cx.toFixed(1)},${ys[0].toFixed(1)}`;
+        for (let k = 0; k < N; k++) path += ` L${(cx + wAt(k)).toFixed(1)},${ys[k].toFixed(1)}`;
+        for (let k = N - 1; k >= 0; k--) path += ` L${(cx - wAt(k)).toFixed(1)},${ys[k].toFixed(1)}`;
+        path += ' Z';
+        const tip = `${s.cat} — n = ${nf.format(s.n)} ; ${t('médiane', 'median')} ${fmt(s.med)}${unit} ; Q1 ${fmt(s.q1)}${unit} ; Q3 ${fmt(s.q3)}${unit} ; ${t('étendue', 'range')} ${fmt(s.sorted[0])} – ${fmt(s.sorted[s.n - 1])}${unit}`;
+        const shape = svg('path', { class: `violin pick s${c}`, d: path, 'fill-opacity': theme.dark ? 0.34 : 0.26, 'aria-label': tip });
+        shape.append(svg('title', {}, tip));
+        g.append(pickWithFilter(shape, s.firstRow, catF, s.cat));
+      }
+
+      // Boite interieure : moustaches, Q1-Q3, mediane.
+      const yQ1 = y(s.q1), yQ3 = y(s.q3), yMed = y(s.med), yLo = y(s.wLo), yHi = y(s.wHi);
+      const capW = Math.max(2, boxW * 0.5);
+      g.append(svg('line', { class: 'whisk', x1: cx.toFixed(1), x2: cx.toFixed(1), y1: yHi.toFixed(1), y2: yLo.toFixed(1) }));
+      g.append(svg('line', { class: 'cap', x1: (cx - capW).toFixed(1), x2: (cx + capW).toFixed(1), y1: yHi.toFixed(1), y2: yHi.toFixed(1) }));
+      g.append(svg('line', { class: 'cap', x1: (cx - capW).toFixed(1), x2: (cx + capW).toFixed(1), y1: yLo.toFixed(1), y2: yLo.toFixed(1) }));
+      const boxY = Math.min(yQ1, yQ3);
+      const boxH = Math.max(1.5, Math.abs(yQ1 - yQ3));
+      const boxTip = `${s.cat} — ${t('médiane', 'median')} ${fmt(s.med)}${unit} ; Q1 ${fmt(s.q1)}${unit} ; Q3 ${fmt(s.q3)}${unit}`;
+      const box = svg('rect', { class: `box pick s${c}`, x: (cx - boxW / 2).toFixed(1), y: boxY.toFixed(1), width: boxW.toFixed(1), height: boxH.toFixed(1), rx: 2, 'fill-opacity': theme.dark ? 0.42 : 0.3, 'aria-label': boxTip });
+      box.append(svg('title', {}, boxTip));
+      g.append(pickWithFilter(box, s.firstRow, catF, s.cat));
+      g.append(svg('line', { class: 'median', x1: (cx - boxW / 2).toFixed(1), x2: (cx + boxW / 2).toFixed(1), y1: yMed.toFixed(1), y2: yMed.toFixed(1) }));
+
+      // Points : valeurs extremes, ou toutes les observations ; position deterministe.
+      const drawn = pointsMode === 'all' ? s.obs : pointsMode === 'outliers' ? s.obs.filter((o) => o.v < s.wLo || o.v > s.wHi) : [];
+      const spreadX = Math.max(3.5, Math.min(halfMax * 0.6, boxW * 1.2));
+      drawn.forEach((o, k) => {
+        const py = yRaw(o.v);
+        if (py < topPad - 1 || py > topPad + plotH + 1) return;
+        const rnd = Math.abs(Math.sin((k + 1) * 12.9898 + (i + 1) * 78.233) * 43758.5453) % 1;
+        const px = cx + (rnd - 0.5) * 2 * spreadX;
+        const isOut = o.v < s.wLo || o.v > s.wHi;
+        const ptip = `${s.cat} : ${fmt(o.v)}${unit}`;
+        const dot = svg('circle', { class: `obs pick${isOut ? ' out' : ''}`, cx: px.toFixed(1), cy: py.toFixed(1), r: isOut ? 3.4 : 2.4, 'aria-label': ptip });
+        dot.append(svg('title', {}, ptip));
+        g.append(pickWithFilter(dot, o.row, numF, s.cat));
+      });
+
+      // Nom de la categorie sous sa case, en rotation si la place manque.
+      const shift = Math.min(14, halfMax);
+      const capChars = rotated
+        ? Math.min(20, Math.max(4, Math.floor((cx + shift - 2) / 4.4)))
+        : Math.max(3, Math.floor((slotW - 6) / 6.2));
+      const catShort = s.cat.length > capChars ? `${s.cat.slice(0, capChars - 1)}…` : s.cat;
+      const lbl = rotated
+        ? svg('text', { class: 'lbl', transform: `translate(${(cx + shift).toFixed(1)} ${topPad + plotH + 14}) rotate(-45)`, 'text-anchor': 'end' }, catShort)
+        : svg('text', { class: 'lbl', x: cx.toFixed(1), y: topPad + plotH + 16, 'text-anchor': 'middle' }, catShort);
+      lbl.append(svg('title', {}, s.cat));
+      g.append(lbl);
+      root.append(g);
+    });
+    out.replaceChildren(root);
+  });
+</script>

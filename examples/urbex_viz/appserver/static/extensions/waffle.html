@@ -1,0 +1,148 @@
+<!--
+  waffle : une grille de cases (100 par defaut) qui montre le poids de chaque categorie dans un total.
+  Champs :  nom, valeur. Les lignes sans valeur numerique sont ignorees ; une valeur negative ne compte pas.
+  Options : unit (ecrit apres les valeurs), columns (nombre de colonnes, defaut 10),
+            total (nombre de cases et base du calcul, defaut 100),
+            set (nom d'un jeton confie : filtre au clic sur la categorie),
+            color (1 a 8 : premiere couleur de la palette, defaut 1).
+  Clic :    une case envoie la ligne de sa categorie, pour le champ du nom.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .legend li { border-radius: 3px; }
+  .legend li.pick:hover { background: var(--grid); }
+  .cell { cursor: pointer; }
+  .cell:hover { stroke: var(--ink); stroke-width: 1.5; }
+  .void { fill: var(--grid); opacity: .65; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const filter = (value) => {
+      const name = options.set;
+      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickable = (node, row, field, category) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => {
+        urbex.click(row, field);
+        if (category !== undefined) filter(category);
+      };
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+    const msg = (m) => out.replaceChildren(el('p', { class: 'empty' }, m));
+    const pctText = (p) => nf.format(Math.round(p * 10) / 10) + ' %';
+
+    if (!rows.length) return msg(t('Aucun resultat.', 'No results.'));
+    if (fields.length < 2) return msg(t('Il faut un nom et une valeur numerique.', 'A name and a numeric value are needed.'));
+    const nameField = fields[0];
+    const valueField = fields[1];
+    const unit = options.unit ? ' ' + options.unit : '';
+
+    const items = [];
+    for (const row of rows) {
+      const v = num(row[valueField]);
+      if (v === null) continue;
+      items.push({ row, name: txt(row[nameField]), value: v });
+    }
+    if (!items.length) return msg(t('Il faut un champ numerique pour la valeur.', 'A numeric field is needed for the value.'));
+
+    const colorIdx = Math.min(8, Math.max(1, Math.round(Number(options.color)) || 1));
+    const colorOf = (i) => theme.colors['series-' + ((((colorIdx - 1 + i) % 8) + 8) % 8 + 1)];
+    const totalOpt = num(options.total);
+    const capacity = Math.min(2500, Math.max(1, Math.round(totalOpt !== null && totalOpt > 0 ? totalOpt : 100)));
+    const colsOpt = Math.round(num(options.columns) ?? 10);
+    const columns = Math.max(1, Math.min(capacity, colsOpt > 0 ? colsOpt : 10));
+    const base = capacity;
+
+    // Repartition aux plus forts restes : chaque categorie recoit sa part de cases sur la base totale.
+    const sum = items.reduce((a, it) => a + Math.max(0, it.value), 0);
+    const denom = sum > base ? sum : base;
+    const exact = items.map((it) => (Math.max(0, it.value) / denom) * capacity);
+    const totalExact = exact.reduce((a, b) => a + b, 0);
+    const target = Math.min(capacity, Math.max(0, Math.round(totalExact + 1e-9)));
+    const alloc = exact.map((x) => Math.floor(x + 1e-9));
+    let left = target - alloc.reduce((a, b) => a + b, 0);
+    const order = exact.map((x, i) => ({ i, frac: x - Math.floor(x + 1e-9) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+    for (let k = 0; k < order.length && left > 0; k++) { alloc[order[k].i] += 1; left -= 1; }
+    const seq = [];
+    items.forEach((it, i) => { for (let k = 0; k < alloc[i]; k++) seq.push(i); });
+    const filled = seq.length;
+    const emptyCount = Math.max(0, capacity - filled);
+    const partTxt = items.map((it) => pctText((Math.max(0, it.value) / denom) * 100));
+
+    const W = Math.max(300, innerWidth);
+    const gap = W / columns >= 14 ? 2 : 1;
+    const size = Math.max(3, Math.min(40, Math.floor((W - gap * (columns - 1)) / columns)));
+    const step = size + gap;
+    const nRows = Math.ceil(capacity / columns);
+    const gridW = columns * size + (columns - 1) * gap;
+    const gridH = nRows * size + (nRows - 1) * gap;
+    const rx = size >= 6 ? 2 : 1;
+
+    const root = svg('svg', { width: gridW, height: gridH, role: 'img', 'aria-label': t('Grille de cases par categorie', 'Categorical waffle grid') });
+    for (let idx = 0; idx < capacity; idx++) {
+      const x = (idx % columns) * step;
+      const y = Math.floor(idx / columns) * step;
+      if (idx < filled) {
+        const cat = seq[idx];
+        const it = items[cat];
+        const rect = svg('rect', { class: 'cell pick', x, y, width: size, height: size, rx, style: 'fill:' + colorOf(cat) });
+        rect.append(svg('title', {}, it.name + ' : ' + fmt(it.value) + unit + ' · ' + partTxt[cat]));
+        root.append(pickable(rect, it.row, nameField, it.name));
+      } else {
+        root.append(svg('rect', { class: 'void', x, y, width: size, height: size, rx }));
+      }
+    }
+
+    const legend = el('ul', { class: 'legend' });
+    items.forEach((it, i) => {
+      const txtLine = it.name + ' : ' + fmt(it.value) + unit + ' · ' + partTxt[i];
+      legend.append(pickable(el('li', { title: txtLine },
+        el('span', { class: 'key', style: 'background:' + colorOf(i) }),
+        el('span', {}, txtLine)), it.row, nameField, it.name));
+    });
+    if (emptyCount > 0) {
+      legend.append(el('li', {},
+        el('span', { class: 'key', style: 'background:var(--grid)' }),
+        el('span', {}, t('cases vides', 'empty cells') + ' : ' + emptyCount + ' (' + pctText((emptyCount / capacity) * 100) + ')')));
+    }
+    out.replaceChildren(root, legend);
+  });
+</script>

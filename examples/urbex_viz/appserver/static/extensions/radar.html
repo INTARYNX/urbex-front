@@ -1,0 +1,205 @@
+<!--
+  radar : un radar multivarie, un axe par champ numerique et une ligne par entite.
+  Champs :  si le premier champ n'est pas numerique, il nomme l'entite et les champs numeriques suivants sont les axes ;
+           si tous les champs sont numeriques, la premiere ligne forme une seule serie sans nom. Il faut au moins trois axes.
+  Options : unit (ecrit apres les valeurs), fill (0 | 1 : remplir le polygone, defaut 1),
+            max (impose le maximum de tous les axes), fillHeight (1 : occuper la hauteur fixee par l'auteur),
+            color (1 a 8 : couleur de la premiere serie, defaut 1).
+  Clic :    un sommet envoie la ligne de son entite, pour le champ d'entite (ou le premier champ d'axe).
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .web { fill: none; stroke: var(--grid); stroke-width: 1; }
+  .spoke { stroke: var(--axis); }
+  .s1 { fill: var(--series-1); stroke: var(--series-1); }
+  .s2 { fill: var(--series-2); stroke: var(--series-2); }
+  .s3 { fill: var(--series-3); stroke: var(--series-3); }
+  .s4 { fill: var(--series-4); stroke: var(--series-4); }
+  .s5 { fill: var(--series-5); stroke: var(--series-5); }
+  .s6 { fill: var(--series-6); stroke: var(--series-6); }
+  .s7 { fill: var(--series-7); stroke: var(--series-7); }
+  .s8 { fill: var(--series-8); stroke: var(--series-8); }
+  .key.s1 { background: var(--series-1); }
+  .key.s2 { background: var(--series-2); }
+  .key.s3 { background: var(--series-3); }
+  .key.s4 { background: var(--series-4); }
+  .key.s5 { background: var(--series-5); }
+  .key.s6 { background: var(--series-6); }
+  .key.s7 { background: var(--series-7); }
+  .key.s8 { background: var(--series-8); }
+  .poly { stroke-width: 2; stroke-linejoin: round; }
+  .poly.bare { fill: none; }
+  .dot { stroke: var(--surface); stroke-width: 1.2; }
+  .dot:hover { stroke: var(--ink); stroke-width: 2; }
+  .axmax { fill: var(--ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .ring { fill: var(--ink-soft); font-size: 9px; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, locale }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const pickable = (node, row, field) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => urbex.click(row, field);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+    const flag = (v, def) => (v === undefined || v === null || v === '' ? def : !(v === false || v === 0 || v === '0' || v === 'false'));
+
+    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+
+    const unit = options.unit ? ` ${options.unit}` : '';
+    const firstF = fields[0];
+    const firstVals = fields.length ? rows.map((r) => r[firstF]) : [];
+    const firstNumeric = fields.length > 0
+      && firstVals.some((v) => v !== undefined && v !== null && txt(v) !== '')
+      && firstVals.every((v) => v === undefined || v === null || txt(v) === '' || num(v) !== null);
+    const entityF = firstNumeric ? null : firstF;
+    const axisCandidates = entityF ? fields.slice(1) : fields;
+    const axisFields = axisCandidates.filter((f) => rows.some((r) => num(r[f]) !== null));
+    if (axisFields.length < 3) return out.replaceChildren(el('p', { class: 'empty' }, t('Un radar demande au moins trois champs numeriques pour ses axes.', 'A radar needs at least three numeric fields as axes.')));
+
+    const source = entityF ? rows : [rows[0]];
+    const entities = source.map((row) => ({
+      row,
+      name: entityF ? (txt(row[entityF]) || t('(sans nom)', '(unnamed)')) : '',
+      values: axisFields.map((f) => num(row[f])),
+    }));
+
+    const optMax = num(options.max);
+    const axisMaxs = axisFields.map((f, j) => {
+      if (optMax !== null && optMax > 0) return optMax;
+      const m = Math.max(0, ...entities.map((e) => (e.values[j] === null ? 0 : e.values[j])));
+      return m > 0 ? m : 1;
+    });
+    const fillPolys = flag(options.fill, true);
+    const fillHeight = flag(options.fillHeight, false);
+    const nA = axisFields.length;
+    const ang = (j) => -Math.PI / 2 + (2 * Math.PI * j) / nA;
+    const startColor = Math.min(8, Math.max(1, Math.round(num(options.color) || 1)));
+    const colorOf = (i) => ((startColor - 1 + i) % 8) + 1;
+
+    const W = Math.max(280, innerWidth);
+    const maxNameChars = Math.max(...axisFields.map((f) => f.length));
+    const maxMaxChars = Math.max(...axisFields.map((f, j) => `${t('max', 'max')} ${fmt(axisMaxs[j])}${unit}`.length));
+    const sideNeed = Math.min(84, 6 + 6.2 * Math.min(14, Math.max(maxNameChars, maxMaxChars)));
+    const labelNeed = 30;
+    const maxByWidth = Math.max(58, W / 2 - sideNeed - 6);
+    let R;
+    if (fillHeight) {
+      const availH = Math.max(200, innerHeight) - 2 * labelNeed - 16 - 28;
+      R = Math.max(46, Math.min(maxByWidth, availH / 2, 280));
+    } else {
+      R = Math.max(60, Math.min(maxByWidth, 170));
+    }
+    const cx = W / 2;
+    const cy = labelNeed + R + 8;
+    const width = W;
+    const height = cy + R + labelNeed;
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t('Radar multivarie', 'Multivariate radar') });
+    const ptAt = (j, k) => [cx + Math.cos(ang(j)) * R * k, cy + Math.sin(ang(j)) * R * k];
+
+    [0.25, 0.5, 0.75, 1].forEach((k) => {
+      const pts = axisFields.map((_, j) => { const p = ptAt(j, k); return `${p[0].toFixed(1)},${p[1].toFixed(1)}`; }).join(' ');
+      root.append(svg('polygon', { class: 'web', points: pts }));
+    });
+    axisFields.forEach((f, j) => {
+      const p = ptAt(j, 1);
+      root.append(svg('line', { class: 'spoke', x1: cx.toFixed(1), y1: cy.toFixed(1), x2: p[0].toFixed(1), y2: p[1].toFixed(1) }));
+    });
+    const bis = ang(0) + Math.PI / nA;
+    [0.5, 1].forEach((k) => {
+      const lx = cx + Math.cos(bis) * R * k;
+      const ly = cy + Math.sin(bis) * R * k;
+      root.append(svg('text', { class: 'ring', x: (lx + 3).toFixed(1), y: (ly - 3).toFixed(1) }, `${Math.round(k * 100)}%`));
+    });
+
+    const series = entities.map((e, si) => ({ e, c: colorOf(si) }));
+    series.forEach(({ e, c }) => {
+      const pts = axisFields.map((f, j) => {
+        const v = e.values[j];
+        const k = v === null ? 0 : Math.min(1, Math.max(0, v / axisMaxs[j]));
+        const p = ptAt(j, k);
+        return `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+      }).join(' ');
+      const poly = svg('polygon', { class: `poly s${c}${fillPolys ? '' : ' bare'}`, points: pts });
+      if (fillPolys) poly.setAttribute('fill-opacity', '0.16');
+      if (e.name) poly.append(svg('title', {}, e.name));
+      root.append(poly);
+    });
+    series.forEach(({ e, c }) => {
+      axisFields.forEach((f, j) => {
+        const v = e.values[j];
+        const k = v === null ? 0 : Math.min(1, Math.max(0, v / axisMaxs[j]));
+        const p = ptAt(j, k);
+        const valStr = v === null ? '—' : `${fmt(v)}${unit}`;
+        const tip = `${e.name ? `${e.name} — ` : ''}${f} : ${valStr} (${t('max', 'max')} ${fmt(axisMaxs[j])}${unit})`;
+        const dot = svg('circle', { class: `dot pick s${c}`, cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 3.6, 'aria-label': tip });
+        dot.append(svg('title', {}, tip));
+        root.append(pickable(dot, e.row, entityF || axisFields[0]));
+      });
+    });
+
+    const sideSpace = W / 2 - (R + 14) - 10;
+    axisFields.forEach((f, j) => {
+      const a = ang(j);
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const anchor = Math.abs(cos) < 0.35 ? 'middle' : cos > 0 ? 'start' : 'end';
+      const lr = R + 14;
+      const lx = cx + cos * lr;
+      const ly = cy + sin * lr;
+      const maxStr = `${t('max', 'max')} ${fmt(axisMaxs[j])}${unit}`;
+      const room = anchor === 'middle' ? W - 24 : Math.max(24, sideSpace);
+      const cap = Math.max(3, Math.floor(room / 6.2));
+      const short = (s) => (s.length > cap ? `${s.slice(0, cap - 1)}…` : s);
+      const tip = `${f} — ${t('max', 'max')} ${fmt(axisMaxs[j])}${unit}`;
+      const nameT = svg('text', { class: 'val', x: lx.toFixed(1), y: (ly - 2).toFixed(1), 'text-anchor': anchor }, short(f));
+      nameT.append(svg('title', {}, tip));
+      root.append(nameT);
+      const maxT = svg('text', { class: 'axmax', x: lx.toFixed(1), y: (ly + 10).toFixed(1), 'text-anchor': anchor }, short(maxStr));
+      maxT.append(svg('title', {}, tip));
+      root.append(maxT);
+    });
+
+    const showLegend = entities.length > 1 || Boolean(entities[0] && entities[0].name);
+    const legend = showLegend
+      ? el('ul', { class: 'legend' }, entities.map((e, si) => el('li', {}, el('span', { class: `key s${colorOf(si)}` }), e.name || t('(sans nom)', '(unnamed)'))))
+      : null;
+    out.replaceChildren(...[root, legend].filter(Boolean));
+  });
+</script>

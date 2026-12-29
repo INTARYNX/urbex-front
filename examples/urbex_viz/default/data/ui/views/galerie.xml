@@ -1,0 +1,667 @@
+<form>
+  <label>Galerie des visualisations</label>
+  <description>Chaque panneau montre une visualisation de l'application urbex_viz avec des données d'essai : aucune recherche ne lit un index. Changez la couleur pour voir les jetons à l'œuvre ; cliquez une catégorie d'un panneau filtrable pour remplir le jeton « choix ».</description>
+  <fieldset submitButton="false">
+    <input type="dropdown" token="couleur">
+      <label>Couleur</label>
+      <choice value="1">Bleu</choice>
+      <choice value="2">Orange</choice>
+      <choice value="3">Vert</choice>
+      <choice value="4">Jaune</choice>
+      <choice value="5">Rose</choice>
+      <choice value="6">Vert foncé</choice>
+      <choice value="7">Violet</choice>
+      <choice value="8">Rouge</choice>
+      <default>1</default>
+    </input>
+    <input type="text" token="choix">
+      <label>Choix (rempli par un clic sur une catégorie)</label>
+      <default>—</default>
+    </input>
+  </fieldset>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.heatmap">
+        <title>Matrice : événements par hôte et par heure</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="hote,heure,count
+web-01,08h,120
+web-01,09h,260
+web-01,10h,340
+web-01,11h,300
+web-02,08h,60
+web-02,09h,90
+web-02,10h,140
+web-02,11h,180
+web-03,08h,300
+web-03,09h,420
+web-03,10h,380
+web-03,11h,250
+app-01,08h,40
+app-01,09h,70
+app-01,10h,110
+app-01,11h,95"
+| table hote heure count]]></query>
+        </search>
+        <option name="urbex_viz.heatmap.unit">événements</option>
+        <option name="urbex_viz.heatmap.color">$couleur$</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.choropleth">
+        <title>Carte : événements par pays</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="pays,count
+France,1200
+Germany,900
+United States,4200
+Canada,640
+Brazil,1500
+China,3100
+India,2600
+Japan,880
+Australia,410
+South Africa,520
+Nigeria,730
+Egypt,380"
+| table pays count]]></query>
+        </search>
+        <option name="urbex_viz.choropleth.unit">événements</option>
+        <option name="urbex_viz.choropleth.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.choropleth.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.calendar">
+        <title>Calendrier : événements par jour</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="jour,count
+2026-03-02,120
+2026-03-03,180
+2026-03-04,90
+2026-03-05,240
+2026-03-06,300
+2026-03-07,60
+2026-03-08,40
+2026-03-09,150
+2026-03-10,210
+2026-03-11,260
+2026-03-12,180
+2026-03-13,320
+2026-03-14,70
+2026-03-15,50
+2026-03-16,190
+2026-03-17,230
+2026-03-18,280
+2026-03-19,140
+2026-03-20,310
+2026-03-21,90
+2026-03-22,60
+2026-03-23,220
+2026-03-24,260
+2026-03-25,180
+2026-03-26,290
+2026-03-27,240
+2026-03-28,80
+2026-03-29,45"
+| table jour count]]></query>
+        </search>
+        <option name="urbex_viz.calendar.unit">événements</option>
+        <option name="urbex_viz.calendar.color">$couleur$</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.bullet">
+        <title>Objectifs : charge des hôtes</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="hote,charge,cible
+web-01,72,80
+web-02,91,80
+web-03,45,80
+app-01,63,70
+app-02,88,70"
+| table hote charge cible]]></query>
+        </search>
+        <option name="urbex_viz.bullet.unit">%</option>
+        <option name="urbex_viz.bullet.color">$couleur$</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.funnel">
+        <title>Entonnoir : du panier à l'achat</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="etape,count
+Visites,4200
+Panier,1800
+Commande,640
+Paiement,410
+Livraison,380"
+| table etape count]]></query>
+        </search>
+        <option name="urbex_viz.funnel.unit">personnes</option>
+        <option name="urbex_viz.funnel.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.funnel.set">choix</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.waffle">
+        <title>Répartition des événements par gravité</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="gravite,count
+Information,720
+Avertissement,180
+Erreur,100"
+| table gravite count]]></query>
+        </search>
+        <option name="urbex_viz.waffle.unit">événements</option>
+        <option name="urbex_viz.waffle.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.waffle.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.pareto">
+        <title>Pareto : adresses les plus demandées</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="uri,count
+/,3200
+/produits,2400
+/static/app.js,1800
+/api/search,1200
+/panier,700
+/api/login,400
+/admin,120
+/autres,90"
+| table uri count]]></query>
+        </search>
+        <option name="urbex_viz.pareto.unit">requêtes</option>
+        <option name="urbex_viz.pareto.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.pareto.set">choix</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.dumbbell">
+        <title>Avant / après la mise à jour</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="hote,avant,apres
+web-01,820,410
+web-02,640,700
+web-03,1200,950
+app-01,430,300
+app-02,510,620"
+| table hote avant apres]]></query>
+        </search>
+        <option name="urbex_viz.dumbbell.unit">ms</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.slope">
+        <title>Pente : temps de réponse par version</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="service,version1,version2
+catalogue,420,310
+paiement,980,1120
+compte,260,180
+notification,640,590
+recherche,810,420"
+| table service version1 version2]]></query>
+        </search>
+        <option name="urbex_viz.slope.unit">ms</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.radar">
+        <title>Radar : ressources des hôtes</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="hote,cpu,memoire,disque,reseau
+web-01,72,64,41,88
+web-02,35,80,22,40
+web-03,91,48,77,63"
+| table hote cpu memoire disque reseau]]></query>
+        </search>
+        <option name="urbex_viz.radar.unit">%</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.boxplot">
+        <title>Distribution des durées par service</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="service,duree
+catalogue,120
+catalogue,180
+catalogue,240
+catalogue,300
+catalogue,360
+catalogue,900
+paiement,400
+paiement,520
+paiement,610
+paiement,700
+paiement,820
+paiement,2100
+compte,90
+compte,110
+compte,130
+compte,150
+compte,170
+compte,190
+notification,200
+notification,260
+notification,340
+notification,420
+notification,480
+notification,560"
+| table service duree]]></query>
+        </search>
+        <option name="urbex_viz.boxplot.unit">ms</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.boxplot.set">choix</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.histogram">
+        <title>Histogramme des durées</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="duree
+120
+180
+240
+300
+360
+900
+400
+520
+610
+700
+820
+2100
+90
+110
+130
+150
+170
+190
+200
+260
+340
+420
+480
+560
+95
+145
+275
+330
+450
+515"
+| table duree]]></query>
+        </search>
+        <option name="urbex_viz.histogram.unit">ms</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.candlestick">
+        <title>Chandeliers : latence du service de paiement</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="jour,open,high,low,close
+2026-03-16,420,480,390,460
+2026-03-17,460,520,430,440
+2026-03-18,440,470,380,410
+2026-03-19,410,530,400,510
+2026-03-20,510,560,480,490
+2026-03-23,490,540,460,530
+2026-03-24,530,610,500,580
+2026-03-25,580,600,520,540
+2026-03-26,540,650,530,620
+2026-03-27,620,680,590,610"
+| table jour open high low close]]></query>
+        </search>
+        <option name="urbex_viz.candlestick.unit">ms</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.swimlane">
+        <title>Couloirs : états des services</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="service,debut,fin,etat
+paiement,2026-03-26T08:00:00Z,2026-03-26T10:30:00Z,normal
+paiement,2026-03-26T10:30:00Z,2026-03-26T12:00:00Z,degrade
+paiement,2026-03-26T12:00:00Z,2026-03-26T18:00:00Z,normal
+catalogue,2026-03-26T08:00:00Z,2026-03-26T14:00:00Z,normal
+catalogue,2026-03-26T14:00:00Z,2026-03-26T15:30:00Z,arret
+catalogue,2026-03-26T15:30:00Z,2026-03-26T18:00:00Z,normal
+compte,2026-03-26T08:00:00Z,2026-03-26T11:00:00Z,normal
+compte,2026-03-26T11:00:00Z,2026-03-26T13:00:00Z,degrade
+compte,2026-03-26T13:00:00Z,2026-03-26T18:00:00Z,normal"
+| table service debut fin etat]]></query>
+        </search>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.sparklines">
+        <title>Courbes : charge des dix dernières minutes</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="hote,serie
+web-01,12 18 15 22 30 28 24 19 21 26
+web-02,40 38 35 30 28 26 25 27 29 31
+web-03,5 8 12 30 55 70 62 40 22 15
+app-01,20 22 21 24 23 25 26 24 22 20"
+| eval serie=split(serie, " ") | table hote serie]]></query>
+        </search>
+        <option name="urbex_viz.sparklines.unit">%</option>
+        <option name="urbex_viz.sparklines.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.sparklines.set">choix</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.waterfall">
+        <title>Cascade : variation du temps de réponse</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="poste,variation,total
+Depart,1200,1
+Cache,-180,0
+Base de donnees,240,0
+Reseau,-60,0
+Nouveaux appels,90,0
+Arrivee,0,1"
+| table poste variation total]]></query>
+        </search>
+        <option name="urbex_viz.waterfall.unit">ms</option>
+        <option name="urbex_viz.waterfall.total">total</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.parallel">
+        <title>Coordonnées parallèles : ressources des hôtes</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="hote,cpu,memoire,disque,reseau
+web-01,72,64,41,88
+web-02,35,80,22,40
+web-03,91,48,77,63
+app-01,55,71,30,52
+app-02,63,44,68,35
+db-01,84,92,80,28"
+| table hote cpu memoire disque reseau]]></query>
+        </search>
+        <option name="urbex_viz.parallel.unit">%</option>
+        <option name="urbex_viz.parallel.color">$couleur$</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.treemap">
+        <title>Treemap : volume par application</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="nom,valeur,groupe
+Recherche,4200,Web
+Panier,2600,Web
+Paiement,1800,Web
+Catalogue,1500,Web
+Comptes,900,Interne
+Notifications,640,Interne
+Sauvegarde,420,Interne
+Audit,180,Interne"
+| table nom valeur groupe]]></query>
+        </search>
+        <option name="urbex_viz.treemap.unit">événements</option>
+        <option name="urbex_viz.treemap.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.treemap.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.sunburst">
+        <title>Anneaux : événements par index, source et type</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="index,source,type,valeur
+web,nginx,acces,3200
+web,nginx,erreur,180
+web,app,info,900
+web,app,erreur,120
+securite,ssh,connexion,640
+securite,ssh,echec,260
+securite,audit,action,410
+systeme,systemd,service,520
+systeme,noyau,alerte,90"
+| table index source type valeur]]></query>
+        </search>
+        <option name="urbex_viz.sunburst.unit">événements</option>
+        <option name="urbex_viz.sunburst.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.sunburst.set">choix</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.ridgeline">
+        <title>Crêtes : densité des durées par service</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="service,duree
+catalogue,120
+catalogue,180
+catalogue,240
+catalogue,300
+catalogue,360
+catalogue,420
+catalogue,480
+paiement,400
+paiement,520
+paiement,610
+paiement,700
+paiement,820
+paiement,900
+paiement,1000
+compte,90
+compte,110
+compte,130
+compte,150
+compte,170
+compte,190
+compte,210
+notification,200
+notification,260
+notification,340
+notification,420
+notification,480
+notification,560
+notification,640"
+| table service duree]]></query>
+        </search>
+        <option name="urbex_viz.ridgeline.unit">ms</option>
+        <option name="urbex_viz.ridgeline.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.ridgeline.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <viz type="urbex_viz.sankey">
+        <title>Flux : parcours de navigation</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="source,cible,count
+Accueil,Recherche,4200
+Accueil,Panier,900
+Accueil,Compte,600
+Recherche,Panier,1800
+Recherche,Compte,700
+Panier,Commande,640
+Compte,Commande,220
+Commande,Paiement,410
+Paiement,Livraison,380"
+| table source cible count]]></query>
+        </search>
+        <option name="urbex_viz.sankey.unit">visites</option>
+        <option name="urbex_viz.sankey.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.sankey.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <viz type="urbex_viz.violin">
+        <title>Violons : distribution des durées par service</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="service,duree
+catalogue,120
+catalogue,180
+catalogue,240
+catalogue,300
+catalogue,360
+catalogue,900
+paiement,400
+paiement,520
+paiement,610
+paiement,700
+paiement,820
+paiement,2100
+compte,90
+compte,110
+compte,130
+compte,150
+compte,170
+compte,190
+notification,200
+notification,260
+notification,340
+notification,420
+notification,480
+notification,560"
+| table service duree]]></query>
+        </search>
+        <option name="urbex_viz.violin.unit">ms</option>
+        <option name="urbex_viz.violin.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.violin.set">choix</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.beeswarm">
+        <title>Essaim : une durée par requête</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="hote,duree
+web-01,120
+web-01,180
+web-01,240
+web-01,300
+web-01,360
+web-02,90
+web-02,110
+web-02,130
+web-02,150
+web-02,420
+app-01,200
+app-01,260
+app-01,340
+app-01,480
+app-01,900
+db-01,610
+db-01,700
+db-01,820
+db-01,1200
+db-01,2100"
+| table hote duree]]></query>
+        </search>
+        <option name="urbex_viz.beeswarm.unit">ms</option>
+        <option name="urbex_viz.beeswarm.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.beeswarm.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.chord">
+        <title>Cordes : échanges entre services</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="source,cible,count
+web,catalogue,900
+web,paiement,420
+catalogue,web,610
+paiement,web,380
+catalogue,paiement,140
+paiement,catalogue,90
+compte,web,260
+web,compte,180"
+| table source cible count]]></query>
+        </search>
+        <option name="urbex_viz.chord.unit">appels</option>
+        <option name="urbex_viz.chord.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.chord.set">choix</option>
+      </viz>
+    </panel>
+    <panel>
+      <viz type="urbex_viz.network">
+        <title>Graphe : qui parle à qui</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="source,cible,count
+web-01,db-01,420
+web-02,db-01,380
+web-01,cache-01,900
+web-02,cache-01,640
+app-01,db-01,260
+app-01,file-01,180
+app-02,file-01,220
+db-01,backup-01,120"
+| table source cible count]]></query>
+        </search>
+        <option name="urbex_viz.network.unit">appels</option>
+        <option name="urbex_viz.network.color">$couleur$</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.network.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <viz type="urbex_viz.pyramid">
+        <title>Pyramide : entrées et sorties par service</title>
+        <search>
+          <query><![CDATA[| makeresults format=csv data="service,entrees,sorties
+catalogue,1200,900
+paiement,640,520
+compte,880,760
+notification,420,690
+recherche,1500,1100"
+| table service entrees sorties]]></query>
+        </search>
+        <option name="urbex_viz.pyramid.unit">appels</option>
+        <option name="urbex.tokens">choix</option>
+        <option name="urbex_viz.pyramid.set">choix</option>
+      </viz>
+    </panel>
+  </row>
+</form>

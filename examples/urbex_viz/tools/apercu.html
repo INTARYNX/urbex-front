@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu des visualisations urbex_viz</title>
+<style>
+  :root { color-scheme: light dark; --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-soft: #666666; --grid: #e7e7e7; --axis: #c2c2c2; --accent: #008080; --critical: #dc3c3d; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
+  body.dark { --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-soft: #9c9c9c; --grid: #303030; --axis: #474747; --accent: #2fb3b3; --critical: #dc3c3d; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--grid); }
+  h1 { font-size: 15px; margin: 0 12px 0 0; }
+  label { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); }
+  select, input { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; }
+  main { display: grid; gap: 12px; padding: 12px; max-width: 1400px; margin: 0 auto; }
+  .card { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 12px; min-width: 0; }
+  .card h2 { font-size: 13px; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+  .card h2 small { color: var(--ink-soft); font-weight: 400; }
+  .frame { display: block; width: 100%; border: 0; background: transparent; }
+  .error { border-left: 3px solid var(--critical); padding: 4px 8px; margin: 0 0 8px; }
+  .click { color: var(--ink-soft); font-size: 12px; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aperçu des visualisations</h1>
+  <label>Scénario <select id="scenario"></select></label>
+  <label>Largeur <input type="range" id="width" min="320" max="1200" step="20" value="900"><span id="widthValue">900</span> px</label>
+  <label><input type="checkbox" id="dark"> Thème sombre</label>
+  <label><input type="checkbox" id="jeton"> Confier le jeton « choix »</label>
+  <label>Langue <select id="locale"><option value="fr-FR">français</option><option value="en-US">English</option></select></label>
+</header>
+<main id="list"></main>
+<script type="module">
+  // Cette page rejoue le cadre du front (web/src/extension) : même page, même pont, même isolement.
+  const base = new URL('../appserver/static/extensions/', location.href);
+  const bridge = await (await fetch('/web/src/extension/bridge.js')).text();
+  const index = await (await fetch('/__index.json')).json();
+
+  const ui = { scenario: document.querySelector('#scenario'), width: document.querySelector('#width'), dark: document.querySelector('#dark'), jeton: document.querySelector('#jeton'), locale: document.querySelector('#locale') };
+  const colors = () => {
+    const style = getComputedStyle(document.body);
+    return Object.fromEntries(['page', 'surface', 'ink', 'ink-soft', 'grid', 'axis', 'accent', 'critical', ...Array.from({ length: 8 }, (_, i) => `series-${i + 1}`)].map((c) => [c, style.getPropertyValue(`--${c}`).trim()]));
+  };
+  const page = (source, url, palette, lang) => {
+    const app = location.origin + url.split('/').slice(0, 5).join('/') + '/';
+    const policy = ["default-src 'none'", `script-src 'unsafe-inline' 'unsafe-eval' ${app}`, `style-src 'unsafe-inline' ${app}`, `img-src data: blob: ${app}`, `font-src data: ${app}`, "connect-src 'none'", "form-action 'none'", "base-uri 'none'"].join('; ');
+    const vars = Object.entries(palette).map(([k, v]) => `--${k}:${v}`).join(';');
+    return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><base href="${location.origin}${url.replace(/[^/]*$/, '')}"><meta http-equiv="Content-Security-Policy" content="${policy}">`
+      + `<style>:root{color-scheme:light dark;${vars}}*{box-sizing:border-box}body{margin:0;color:var(--ink);font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif}button,select,input{font:inherit}</style>`
+      + `<script>${bridge}<\/script></head><body>${source}`;
+  };
+
+  // ?nom=heatmap n'affiche qu'une visualisation ; ?nom=treemap,sunburst en affiche plusieurs.
+  const only = new URLSearchParams(location.search).get('nom')?.split(',').filter(Boolean);
+  const entries = [];
+  for (const { name, fixture } of index.extensions) {
+    if (only && !only.includes(name)) continue;
+    let scenarios = [{ label: 'données par défaut', fields: ['name', 'count'], rows: [{ name: 'a', count: '3' }, { name: 'b', count: '7' }] }];
+    if (fixture) scenarios = (await import(`./fixtures/${name}.mjs`)).default;
+    const source = await (await fetch(new URL(`${name}.html`, base))).text();
+    entries.push({ name, source, scenarios: Array.isArray(scenarios) ? scenarios : [scenarios] });
+  }
+  const most = Math.max(...entries.map((e) => e.scenarios.length));
+  for (let i = 0; i < most; i++) ui.scenario.append(new Option(`Scénario ${i + 1}`, String(i)));
+
+  const list = document.querySelector('#list');
+  const cards = entries.map((entry) => {
+    const card = document.createElement('section');
+    card.className = 'card';
+    const title = document.createElement('h2');
+    title.textContent = entry.name;
+    const label = document.createElement('small');
+    const problem = document.createElement('p');
+    problem.className = 'error';
+    problem.hidden = true;
+    const frame = document.createElement('iframe');
+    frame.className = 'frame';
+    frame.sandbox = 'allow-scripts';
+    frame.referrerPolicy = 'no-referrer';
+    frame.title = entry.name;
+    const click = document.createElement('p');
+    click.className = 'click';
+    card.append(title, problem, frame, click);
+    title.append(label);
+    list.append(card);
+    return { ...entry, card, label, problem, frame, click, ready: false };
+  });
+
+  function show() {
+    const dark = ui.dark.checked;
+    document.body.classList.toggle('dark', dark);
+    // Les couleurs se lisent apres le changement de theme, sinon le cadre reste clair.
+    const palette = colors();
+    const width = Number(ui.width.value);
+    const lend = ui.jeton.checked;
+    document.querySelector('#widthValue').textContent = width;
+    for (const item of cards) {
+      const scenario = item.scenarios[Math.min(Number(ui.scenario.value) || 0, item.scenarios.length - 1)];
+      item.label.textContent = scenario.label ?? '';
+      item.click.textContent = '';
+      item.problem.hidden = true;
+      item.ready = false;
+      const url = new URL(`${item.name}.html`, base).pathname;
+      item.frame.style.maxWidth = `${width}px`;
+      item.frame.srcdoc = page(item.source, url, palette, ui.locale.value.slice(0, 2));
+      item.state = {
+        fields: scenario.fields ?? [], rows: scenario.rows ?? [],
+        options: { ...(scenario.options ?? {}), ...(lend ? { set: 'choix' } : {}) }, tokens: lend ? { choix: '—' } : {},
+        theme: { dark, colors: palette }, locale: ui.locale.value, timeZone: 'Europe/Paris',
+      };
+    }
+  }
+
+  addEventListener('message', (event) => {
+    if (event.origin !== 'null') return;
+    const item = cards.find((c) => c.frame.contentWindow === event.source);
+    if (!item) return;
+    const m = event.data ?? {};
+    if (m.kind === 'ready') { item.ready = true; item.frame.contentWindow.postMessage({ state: item.state }, '*'); }
+    else if (m.kind === 'height') item.frame.style.height = `${Math.min(2000, Math.max(20, m.value))}px`;
+    else if (m.kind === 'error' || m.kind === 'blocked' || m.kind === 'silent') { item.problem.hidden = false; item.problem.textContent = `${m.kind} : ${m.text ?? ''}`; }
+    else if (m.kind === 'click') item.click.textContent = `Clic reçu : ${m.field} = ${JSON.stringify(m.row?.[m.field])}`;
+    else if (m.kind === 'set') {
+      item.click.textContent += ` — jeton ${m.name} = ${m.value}`;
+      item.state.tokens[m.name] = m.value;
+      item.frame.contentWindow.postMessage({ state: item.state }, '*');
+    }
+  });
+
+  for (const control of Object.values(ui)) control.addEventListener('input', show);
+  show();
+</script>
+</body>
+</html>

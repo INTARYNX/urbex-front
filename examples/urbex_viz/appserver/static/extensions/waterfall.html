@@ -1,0 +1,202 @@
+<!--
+  waterfall : une cascade de variations cumulees, avec une barre de total depuis zero.
+  Champs :  libelle, valeur (variation), puis eventuellement un champ qui marque une ligne de total.
+  Options : unit (ecrit apres les valeurs), total (nom du champ marquant un total, ou last : la derniere
+            ligne est le total), fill (1 : occuper la hauteur fixee par l'auteur).
+  Clic :    la ligne de la cascade, pour le champ du libelle.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .link { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 2; fill: none; }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .pick:hover .bar { opacity: 0.82; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, timeZone }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const pickable = (node, row, field) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => urbex.click(row, field);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+
+    const empty = (msg) => out.replaceChildren(el('p', { class: 'empty' }, msg));
+    if (!rows.length) return empty(t('Aucun resultat.', 'No results.'));
+
+    const one = (v) => Array.isArray(v) ? (v.map((x) => num(x)).find((x) => x !== null) ?? null) : num(v);
+    const labelField = fields[0];
+    const valueField = fields[1];
+    if (!labelField || !valueField) return empty(t('Il faut un libelle et une valeur.', 'A label and a value are needed.'));
+    if (!rows.some((r) => one(r[valueField]) !== null)) {
+      return empty(t('Il faut un champ de valeur numerique.', 'A numeric value field is needed.'));
+    }
+
+    const flag = (v) => {
+      const s = txt(v).trim().toLowerCase();
+      return s !== '' && !['0', 'false', 'non', 'no', 'faux'].includes(s);
+    };
+    const totalOpt = options.total === undefined || options.total === null ? '' : String(options.total).trim();
+    const lastIsTotal = totalOpt.toLowerCase() === 'last';
+    let markerField = null;
+    if (totalOpt && !lastIsTotal) {
+      if (fields.includes(totalOpt)) markerField = totalOpt;
+      else if (fields.includes(options.total)) markerField = String(options.total);
+    }
+    if (!markerField && !lastIsTotal) {
+      markerField = fields.slice(2).find((f) => rows.some((r) => flag(r[f]))) || null;
+    }
+
+    const items = [];
+    let running = 0;
+    rows.forEach((row, i) => {
+      const isTotal = lastIsTotal ? i === rows.length - 1 : (markerField ? flag(row[markerField]) : false);
+      const v = one(row[valueField]);
+      if (v === null) return;
+      const before = running;
+      const start = isTotal ? 0 : running;
+      const end = isTotal ? v : running + v;
+      items.push({ row, label: txt(row[labelField]), value: v, isTotal, before, start, end });
+      running = isTotal ? v : running + v;
+    });
+    if (!items.length) return empty(t('Aucune valeur exploitable.', 'No usable values.'));
+
+    const unitSuffix = options.unit ? ' ' + String(options.unit) : '';
+    const upColor = theme.colors['series-3'];
+    const downColor = theme.colors['series-8'];
+    const totalColor = theme.colors['series-1'];
+    const yText = (v) => fmt(v) + unitSuffix;
+    const signedText = (it) => it.isTotal
+      ? fmt(it.value) + unitSuffix
+      : (it.value >= 0 ? '+' : '−') + fmt(Math.abs(it.value)) + unitSuffix;
+
+    const niceScale = (min, max, count) => {
+      let lo = min;
+      let hi = max;
+      if (!(hi > lo)) { const d = Math.abs(lo) || 1; lo -= d * 0.5; hi += d * 0.5; }
+      const raw = (hi - lo) / Math.max(1, count);
+      const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      const k = raw / mag;
+      const step = (k < 1.5 ? 1 : k < 3 ? 2 : k < 7 ? 5 : 10) * mag;
+      const a = Math.floor(lo / step) * step;
+      const b = Math.ceil(hi / step) * step;
+      const ticks = [];
+      for (let v = a; v <= b + step * 1e-9; v += step) ticks.push(Number(v.toFixed(10)));
+      return { lo: a, hi: b, ticks };
+    };
+
+    const minV = Math.min(0, ...items.map((it) => Math.min(it.start, it.end, it.before)));
+    const maxV = Math.max(0, ...items.map((it) => Math.max(it.start, it.end, it.before)));
+    const scale = niceScale(minV, maxV, 5);
+    const maxYChars = Math.max(...scale.ticks.map((v) => yText(v).length));
+    const left = Math.min(96, Math.max(38, 10 + 6.4 * maxYChars));
+    const right = 14;
+    const top = 16;
+    const W = Math.max(300, innerWidth);
+    const n = items.length;
+    const plotW = Math.max(W - left - right, n * 30);
+    const slotW = plotW / n;
+    const width = left + plotW + right;
+
+    const maxAxisChars = Math.max(0, ...items.map((it) => Math.min(it.label.length, 20)));
+    const rotated = maxAxisChars * 6.2 > slotW - 6;
+    const bottom = rotated ? Math.min(116, 24 + maxAxisChars * 4.9) : 26;
+    const plotH = options.fill ? Math.max(120, innerHeight - top - bottom - 34) : 220;
+    const height = top + plotH + bottom;
+    const y = (v) => top + plotH * (scale.hi - v) / (scale.hi - scale.lo);
+    const barW = Math.max(4, Math.min(52, slotW * 0.62));
+
+    const root = svg('svg', { width, height, role: 'img', 'aria-label': t('Cascade de variations', 'Waterfall chart') });
+
+    scale.ticks.forEach((tick) => {
+      const yy = y(tick);
+      root.append(svg('line', { class: 'grid', x1: left, x2: left + plotW, y1: yy, y2: yy }));
+      root.append(svg('text', { class: 'lbl', x: left - 6, y: yy + 4, 'text-anchor': 'end' }, yText(tick)));
+    });
+    const y0 = y(0);
+    root.append(svg('line', { class: 'axis', x1: left, x2: left + plotW, y1: y0, y2: y0 }));
+
+    let prev = null;
+    items.forEach((it, i) => {
+      const cx = left + slotW * (i + 0.5);
+      const bx = cx - barW / 2;
+      if (prev) {
+        const yy = y(it.before);
+        root.append(svg('line', { class: 'link', x1: prev.cx + prev.barW / 2, x2: bx, y1: yy, y2: yy }));
+      }
+      const color = it.isTotal ? totalColor : (it.value >= 0 ? upColor : downColor);
+      const yStart = y(it.start);
+      const yEnd = y(it.end);
+      const ry = Math.min(yStart, yEnd);
+      const rh = Math.max(1, Math.abs(yEnd - yStart));
+      const word = it.isTotal ? t('Total', 'Total') : it.value >= 0 ? t('Hausse', 'Increase') : t('Baisse', 'Decrease');
+      const signed = signedText(it);
+
+      const g = svg('g', { class: 'pick' });
+      g.append(svg('rect', { class: 'bar', x: bx, y: ry, width: barW, height: rh, rx: 1.5, style: 'fill:' + color }));
+      if (slotW >= 46) {
+        const labelY = it.value >= 0 ? ry - 5 : ry + rh + 13;
+        g.append(svg('text', { class: 'val', x: cx, y: labelY, 'text-anchor': 'middle' }, signed));
+      }
+      if (rotated) {
+        const shown = it.label.length > 20 ? it.label.slice(0, 19) + '…' : it.label;
+        g.append(svg('text', { class: 'lbl', transform: 'translate(' + cx + ' ' + (top + plotH + 14) + ') rotate(-45)', 'text-anchor': 'end' }, shown));
+      } else {
+        const maxChars = Math.max(1, Math.floor((slotW - 4) / 6.2));
+        const shown = it.label.length > maxChars ? it.label.slice(0, Math.max(1, maxChars - 1)) + '…' : it.label;
+        g.append(svg('text', { class: 'lbl', x: cx, y: top + plotH + 17, 'text-anchor': 'middle' }, shown));
+      }
+      let tip = it.label + ' — ' + word + ' : ' + signed;
+      if (!it.isTotal) tip += ' · ' + t('Cumul', 'Running') + ' : ' + fmt(it.end) + unitSuffix;
+      g.append(svg('title', {}, tip));
+      root.append(pickable(g, it.row, labelField));
+      prev = { cx, barW };
+    });
+
+    const legend = el('ul', { class: 'legend' });
+    if (items.some((it) => !it.isTotal && it.value >= 0)) {
+      legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + upColor }), t('Hausse', 'Increase')));
+    }
+    if (items.some((it) => !it.isTotal && it.value < 0)) {
+      legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + downColor }), t('Baisse', 'Decrease')));
+    }
+    if (items.some((it) => it.isTotal)) {
+      legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + totalColor }), t('Total', 'Total')));
+    }
+    out.replaceChildren(root, legend);
+  });
+</script>

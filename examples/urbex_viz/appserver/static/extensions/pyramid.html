@@ -1,0 +1,216 @@
+<!--
+  pyramid : une pyramide à deux côtés (pyramide des âges, répartition par tranche et par groupe).
+  Champs :  le premier champ (ou tranche) nomme la ligne, obligatoire ; viennent ensuite deux champs numériques,
+            gauche et droite. Si gauche et droite manquent mais qu'un champ valeur et un champ groupe à exactement
+            deux valeurs distinctes existent, les deux côtés sont reconstruits par somme ; sinon un message clair
+            est affiché, rien n'est inventé.
+  Options : unit (écrit après les valeurs), color (1 à 8 : couleur de la série, défaut 1 ; le deuxième côté prend
+            la série suivante), fill (1 : occuper la hauteur fixée par l'auteur),
+            set (nom d'un jeton confié : filtre au clic sur la tranche).
+  Clic :    la ligne de la tranche (en reconstruction, la première ligne rencontrée pour cette tranche), pour le
+            champ de la tranche ; le jeton reçoit le libellé de la tranche.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .bar:hover, .bar:focus-visible { stroke: var(--ink); stroke-width: 1.5; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const filter = (value) => {
+      const name = options.set;
+      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickable = (node, row, field, category) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => {
+        urbex.click(row, field);
+        if (category !== undefined) filter(category);
+      };
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+    // Couleurs : le thème donne des valeurs, on en tire la luminance pour choisir la couleur du texte.
+    const rgb = (c) => {
+      const s = String(c).trim();
+      if (s[0] === '#') {
+        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
+        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+      }
+      const m = s.match(/[\d.]+/g);
+      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
+    };
+    const lum = (c) => {
+      const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const seriesColor = (i) => {
+      const k = ((Math.round(i) - 1) % 8 + 8) % 8 + 1;
+      return theme.colors['series-' + k] ?? theme.colors['series-1'] ?? '#257de0';
+    };
+    const cut = (s, max) => (max < 2 ? '' : (s.length <= max ? s : s.slice(0, Math.max(1, max - 1)) + '…'));
+    const msg = (m) => { out.replaceChildren(el('p', { class: 'empty' }, m)); };
+
+    if (!rows.length) return msg(t('Aucun résultat.', 'No results.'));
+    const has = (name) => fields.includes(name);
+    const labelF = has('tranche') ? 'tranche' : fields[0];
+    if (!labelF) return msg(t('Il faut un champ de tranche.', 'A band field is needed.'));
+    const unit = options.unit ? ' ' + options.unit : '';
+
+    const collectSides = (lf, rf) => {
+      const list = [];
+      for (const row of rows) {
+        const l = num(row[lf]);
+        const r = num(row[rf]);
+        if (l === null && r === null) continue;
+        list.push({ row, label: txt(row[labelF]), left: l, right: r });
+      }
+      return list;
+    };
+
+    let sideNames = [t('Gauche', 'Left'), t('Droite', 'Right')];
+    let entries = [];
+    if (has('gauche') && has('droite')) {
+      entries = collectSides('gauche', 'droite');
+    } else if (has('valeur') && has('groupe')) {
+      const groups = [];
+      for (const row of rows) {
+        const g = txt(row.groupe);
+        if (g !== '' && !groups.includes(g)) groups.push(g);
+      }
+      if (groups.length !== 2) {
+        return msg(t('Pour reconstruire les deux côtés, le champ groupe doit contenir exactement deux valeurs distinctes.', 'To rebuild both sides, the group field must hold exactly two distinct values.'));
+      }
+      sideNames = [groups[0], groups[1]];
+      const byBand = new Map();
+      for (const row of rows) {
+        const v = num(row.valeur);
+        if (v === null) continue;
+        const g = txt(row.groupe);
+        const side = g === groups[0] ? 'left' : g === groups[1] ? 'right' : null;
+        if (!side) continue;
+        const label = txt(row[labelF]);
+        let e = byBand.get(label);
+        if (!e) { e = { row, label, left: 0, right: 0 }; byBand.set(label, e); entries.push(e); }
+        e[side] += v;
+      }
+    } else if (fields.length >= 3) {
+      entries = collectSides(fields[1], fields[2]);
+    } else {
+      return msg(t('Il faut un champ de tranche et deux champs numériques (gauche et droite), ou un champ valeur et un champ groupe à deux valeurs.', 'A band field and two numeric fields (left and right), or a value field and a two-value group field, are needed.'));
+    }
+    if (!entries.length) {
+      return msg(t('Aucune valeur numérique à représenter sur les deux côtés.', 'No numeric value to show on either side.'));
+    }
+
+    let peak = 0;
+    for (const e of entries) {
+      if (e.left !== null && e.left > peak) peak = e.left;
+      if (e.right !== null && e.right > peak) peak = e.right;
+    }
+    const baseIdx = Math.min(8, Math.max(1, Math.round(Number(options.color)) || 1));
+    const leftColor = seriesColor(baseIdx);
+    const rightColor = seriesColor(baseIdx + 1);
+    const fill = /^(1|true|oui|yes)$/i.test(String(options.fill ?? ''));
+
+    const W = Math.max(300, innerWidth);
+    const H = Number(innerHeight) || 600;
+    const n = entries.length;
+    const longest = Math.max(0, ...entries.map((e) => e.label.length));
+    const gutterW = Math.min(Math.min(150, W * 0.34), Math.max(44, 6.2 * Math.min(longest, 24) + 14));
+    const sideW = Math.max(10, (W - gutterW) / 2);
+    const axisL = sideW;
+    const axisR = W - sideW;
+    const maxChars = Math.max(2, Math.floor((gutterW - 8) / 6.2));
+    const top = 6;
+    const bottom = 6;
+    const rowH = fill ? Math.max(14, Math.floor((H - top - bottom - 12) / n)) : 26;
+    const gap = Math.min(4, Math.max(1, Math.round(rowH * 0.18)));
+    const barH = Math.max(2, rowH - gap);
+    const height = top + rowH * n + bottom;
+    const scale = peak > 0 ? (sideW - 2) / peak : 0;
+
+    const root = svg('svg', { width: W, height, role: 'img', 'aria-label': t('Pyramide à deux côtés', 'Two-sided pyramid') });
+    root.append(
+      svg('line', { class: 'axis', x1: axisL, y1: top, x2: axisL, y2: top + rowH * n }),
+      svg('line', { class: 'axis', x1: axisR, y1: top, x2: axisR, y2: top + rowH * n }));
+
+    entries.forEach((e, i) => {
+      const y = top + rowH * i;
+      const cy = y + rowH / 2;
+      const full = e.label || t('(sans tranche)', '(no band)');
+      const lbl = svg('text', { class: 'lbl', x: W / 2, y: cy + 4, 'text-anchor': 'middle' }, cut(full, maxChars));
+      lbl.append(svg('title', {}, full));
+      root.append(lbl);
+
+      const drawSide = (isLeft, value) => {
+        const w = value === null ? 0 : Math.min(sideW - 2, Math.max(0, value) * scale);
+        const x = isLeft ? axisL - w : axisR;
+        const color = isLeft ? leftColor : rightColor;
+        const nameTxt = isLeft ? sideNames[0] : sideNames[1];
+        const vTxt = value === null ? '—' : fmt(value) + unit;
+        const rect = svg('rect', { class: 'bar pick', x, y: y + (rowH - barH) / 2, width: Math.max(1, w), height: barH, rx: 2, style: 'fill:' + color });
+        rect.append(svg('title', {}, full + ' · ' + nameTxt + ' : ' + vTxt));
+        root.append(pickable(rect, e.row, labelF, e.label));
+        const vw = vTxt.length * 6.2;
+        const outer = isLeft ? x : x + w;
+        const roomOut = isLeft ? outer - 4 - vw : W - (outer + 4) - vw;
+        let tx = null;
+        let anchor = null;
+        let ink = null;
+        if (roomOut >= 0) {
+          tx = isLeft ? outer - 4 : outer + 4;
+          anchor = isLeft ? 'end' : 'start';
+        } else if (w >= vw + 8) {
+          ink = lum(color) > 0.55 ? '#111' : '#fff';
+          tx = isLeft ? outer + 4 : outer - 4;
+          anchor = isLeft ? 'start' : 'end';
+        }
+        if (tx !== null) root.append(svg('text', { class: 'val', x: tx, y: cy + 4, 'text-anchor': anchor, style: ink ? 'fill:' + ink : null }, vTxt));
+      };
+      drawSide(true, e.left);
+      drawSide(false, e.right);
+    });
+
+    const key = (c) => el('span', { class: 'key', style: 'background:' + c });
+    const legend = el('ul', { class: 'legend' },
+      el('li', {}, key(leftColor), '\u2190 ' + sideNames[0]),
+      el('li', {}, key(rightColor), sideNames[1] + ' \u2192'));
+    out.replaceChildren(root, legend);
+  });
+</script>

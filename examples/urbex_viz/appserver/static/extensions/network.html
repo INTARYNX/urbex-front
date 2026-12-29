@@ -1,0 +1,318 @@
+<!--
+  network : un graphe de relations entre entités, chaque ligne du résultat est un lien.
+  Champs :  source (premier champ), cible (deuxième champ), puis poids (troisième champ, facultatif : sans lui ou
+           s'il n'est pas un nombre positif, chaque lien vaut 1). Un couple source/cible répété est additionné ;
+           une ligne sans source ou sans cible est ignorée. Les nœuds sont les valeurs distinctes de source et de
+           cible, et le poids d'un nœud est la somme des poids de ses liens. Si un champ manque, un message le dit.
+  Options : unit (écrit après les valeurs), color (1 à 8 : teinte des nœuds, 1 par défaut), max (poids maximal
+            servant d'échelle à la taille des nœuds et à l'épaisseur des liens), set (nom d'un jeton confié :
+            filtre au clic sur le nœud ou sur « source → cible »), fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    un nœud envoie la ligne d'où il vient, pour le champ (source ou cible) où il figure ; un lien envoie
+            sa ligne, pour le champ source.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .link { stroke: var(--axis); stroke-linecap: round; }
+  .link:hover, .link:focus-visible { stroke: var(--accent); stroke-dasharray: 5 3; }
+  .node { stroke: var(--surface); stroke-width: 1.5; }
+  .node:hover, .node:focus-visible { stroke: var(--accent); stroke-width: 2.5; }
+  .nm { fill: var(--ink); font-size: 11px; pointer-events: none; }
+  .nm-val { fill: var(--ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .note { color: var(--ink-soft); font-size: 11px; margin: 4px 0 0; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, tokens, theme, locale }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    // Le jeton n'est changé que depuis le geste, jamais depuis le dessin.
+    const filter = (value) => {
+      const name = options.set;
+      if (name && tokens && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickable = (node, row, field, category) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => {
+        urbex.click(row, field);
+        if (category !== undefined) filter(category);
+      };
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+    const flag = (v, def) => (v === undefined || v === null || v === '' ? def : !(v === false || v === 0 || v === '0' || v === 'false'));
+    const cut = (s, max) => (max < 2 ? '' : (s.length <= max ? s : s.slice(0, Math.max(1, max - 1)) + '…'));
+    // Couleurs : les valeurs viennent du thème, on mélange la surface et la série pour la rampe des nœuds.
+    const rgb = (c) => {
+      const s = String(c).trim();
+      if (s[0] === '#') {
+        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
+        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+      }
+      const m = s.match(/[\d.]+/g);
+      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
+    };
+    const mix = (a, b, k) => { const [x, y] = [rgb(a), rgb(b)]; return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
+
+    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun résultat.', 'No results.')));
+    const srcF = fields[0];
+    const dstF = fields[1];
+    if (!srcF || !dstF) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ source puis un champ cible.', 'A source field and then a target field are needed.')));
+    const wF = fields[2];
+    const unit = options.unit ? ` ${options.unit}` : '';
+    const unitParen = options.unit ? ` (${options.unit})` : '';
+
+    // Lecture : chaque ligne est un lien ; un couple répété est additionné, une ligne sans source ou cible est ignorée.
+    const nodeMap = new Map();
+    const edgeMap = new Map();
+    let skipped = 0;
+    const nodeOf = (name) => {
+      let nd = nodeMap.get(name);
+      if (!nd) {
+        nd = { name, weight: 0, row: null, field: srcF, order: nodeMap.size };
+        nodeMap.set(name, nd);
+      }
+      return nd;
+    };
+    for (const row of rows) {
+      const source = txt(row[srcF]).trim();
+      const target = txt(row[dstF]).trim();
+      if (!source || !target) { skipped++; continue; }
+      const raw = wF ? num(row[wF]) : null;
+      const weight = raw !== null && raw > 0 ? raw : 1;
+      const s = nodeOf(source);
+      const d = nodeOf(target);
+      if (!s.row) { s.row = row; s.field = srcF; }
+      if (!d.row) { d.row = row; d.field = dstF; }
+      const key = JSON.stringify([source, target]);
+      const prev = edgeMap.get(key);
+      if (prev) prev.weight += weight;
+      else edgeMap.set(key, { source, target, weight, row, s, t: d });
+    }
+    if (!edgeMap.size) {
+      return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun lien à tracer : chaque ligne a besoin d’une source et d’une cible.', 'Nothing to draw: every row needs a source and a target.')));
+    }
+    const links = [...edgeMap.values()];
+    const nodes = [...nodeMap.values()];
+    for (const l of links) {
+      l.s.weight += l.weight;
+      if (l.t !== l.s) l.t.weight += l.weight;
+    }
+
+    const n = nodes.length;
+    const optMax = num(options.max);
+    let maxNodeW = 0;
+    let maxLinkW = 0;
+    for (const nd of nodes) if (nd.weight > maxNodeW) maxNodeW = nd.weight;
+    for (const l of links) if (l.weight > maxLinkW) maxLinkW = l.weight;
+    const nodeRef = optMax !== null && optMax > 0 ? optMax : Math.max(maxNodeW, 1e-9);
+    const linkRef = optMax !== null && optMax > 0 ? optMax : Math.max(maxLinkW, 1e-9);
+    const baseIdx = Math.min(8, Math.max(1, Math.round(num(options.color) || 1)));
+    const tint = theme.colors[`series-${baseIdx}`] ?? theme.colors.accent;
+
+    const W = Math.max(320, innerWidth);
+    const stretch = flag(options.fill, false);
+    const H = stretch ? Math.max(240, innerHeight - 28) : Math.max(240, Math.min(560, Math.round(W * 0.62)));
+    const captionH = 20;
+    const padX = 14;
+    const padBottom = 22;
+    const rMax = n <= 18 ? 14 : n <= 60 ? 10 : n <= 150 ? 7 : 4.5;
+    const rMin = n <= 18 ? 6 : n <= 60 ? 4.5 : n <= 150 ? 3.2 : 2.2;
+    const nodeR = (nd) => rMin + (rMax - rMin) * Math.sqrt(Math.min(1, nd.weight / nodeRef));
+    const box = {
+      x: padX + rMax,
+      y: captionH + rMax,
+      w: Math.max(10, W - 2 * (padX + rMax)),
+      h: Math.max(10, H - captionH - padBottom - 2 * rMax),
+    };
+
+    // Placement déterministe : spirale d'or puis simulation de forces à nombre d'itérations fixe, sans hasard.
+    // Au-delà de 150 nœuds, des anneaux concentriques (le plus fort au centre) restent lisibles et rapides.
+    const ordered = nodes.slice().sort((a, b) => (b.weight - a.weight) || (a.order - b.order));
+    if (n === 1) {
+      ordered[0].x = 0;
+      ordered[0].y = 0;
+    } else if (n > 150) {
+      ordered[0].x = 0;
+      ordered[0].y = 0;
+      let rings = 1;
+      while (1 + 3 * rings * (rings + 1) < n) rings++;
+      let idx = 1;
+      for (let ring = 1; ring <= rings && idx < n; ring++) {
+        const count = Math.min(6 * ring, n - idx);
+        const rad = ring / rings;
+        for (let j = 0; j < count; j++, idx++) {
+          const ang = (j / count) * Math.PI * 2 + ring * 0.6180339887498949;
+          ordered[idx].x = Math.cos(ang) * rad;
+          ordered[idx].y = Math.sin(ang) * rad;
+        }
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const ang = i * 2.399963229728653;
+        const rad = Math.sqrt((i + 0.5) / n);
+        ordered[i].x = Math.cos(ang) * rad;
+        ordered[i].y = Math.sin(ang) * rad;
+      }
+      const iterations = 160;
+      const k = Math.sqrt(4 / n);
+      const tempMax = Math.min(0.3, k);
+      for (let it = 0; it < iterations; it++) {
+        for (const nd of ordered) { nd.fx = 0; nd.fy = 0; }
+        for (let i = 0; i < n; i++) {
+          const a = ordered[i];
+          for (let j = i + 1; j < n; j++) {
+            const b = ordered[j];
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let d2 = dx * dx + dy * dy;
+            if (d2 < 1e-8) { dx = ((i % 5) - 2) * 0.002 + 0.001; dy = ((j % 5) - 2) * 0.002 - 0.001; d2 = dx * dx + dy * dy || 1e-8; }
+            const d = Math.sqrt(d2);
+            const f = (k * k) / d;
+            const ux = dx / d;
+            const uy = dy / d;
+            a.fx -= ux * f; a.fy -= uy * f;
+            b.fx += ux * f; b.fy += uy * f;
+          }
+        }
+        for (const l of links) {
+          if (l.s === l.t) continue;
+          const a = l.s;
+          const b = l.t;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 1e-6) continue;
+          const f = (d * d) / k;
+          const ux = dx / d;
+          const uy = dy / d;
+          a.fx += ux * f; a.fy += uy * f;
+          b.fx -= ux * f; b.fy -= uy * f;
+        }
+        const temp = tempMax * (1 - it / iterations) + 1e-4;
+        for (const nd of ordered) {
+          const disp = Math.sqrt(nd.fx * nd.fx + nd.fy * nd.fy);
+          if (disp > 1e-9) {
+            const step = Math.min(disp, temp) / disp;
+            nd.x += nd.fx * step;
+            nd.y += nd.fy * step;
+          }
+          const rr = Math.sqrt(nd.x * nd.x + nd.y * nd.y);
+          if (rr > 1) { nd.x /= rr; nd.y /= rr; }
+        }
+      }
+    }
+
+    // Ajustement dans le cadre : échelle uniforme, centré.
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const nd of nodes) {
+      if (nd.x < minX) minX = nd.x;
+      if (nd.x > maxX) maxX = nd.x;
+      if (nd.y < minY) minY = nd.y;
+      if (nd.y > maxY) maxY = nd.y;
+    }
+    const spanX = maxX - minX;
+    const spanY = maxY - minY;
+    const fit = Math.min(spanX > 1e-6 ? box.w / spanX : Infinity, spanY > 1e-6 ? box.h / spanY : Infinity);
+    const sc = Number.isFinite(fit) ? fit : 0;
+    const offX = box.x + (box.w - spanX * sc) / 2;
+    const offY = box.y + (box.h - spanY * sc) / 2;
+    for (const nd of nodes) {
+      nd.px = spanX > 1e-6 ? offX + (nd.x - minX) * sc : box.x + box.w / 2;
+      nd.py = spanY > 1e-6 ? offY + (nd.y - minY) * sc : box.y + box.h / 2;
+    }
+
+    const root = svg('svg', {
+      width: W,
+      height: H,
+      role: 'img',
+      'aria-label': t(`Graphe de ${nodes.length} nœuds et ${links.length} liens`, `Graph of ${nodes.length} nodes and ${links.length} links`),
+    });
+    root.append(svg('text', { class: 'lbl', x: 2, y: 13 }, `${srcF} → ${dstF}${unitParen}`));
+
+    // Les liens, sous les nœuds ; l'épaisseur suit le poids.
+    const linkLayer = svg('g');
+    for (const l of links) {
+      const sw = 1 + 7 * Math.min(1, l.weight / linkRef);
+      const tip = `${l.source} → ${l.target} : ${fmt(l.weight)}${unit}`;
+      let shape;
+      if (l.s === l.t) {
+        const ringR = nodeR(l.s) + 4 + sw;
+        shape = svg('circle', { class: 'link pick', cx: l.s.px.toFixed(2), cy: l.s.py.toFixed(2), r: ringR.toFixed(2), fill: 'none', 'stroke-width': sw.toFixed(2), 'aria-label': tip });
+      } else {
+        shape = svg('line', { class: 'link pick', x1: l.s.px.toFixed(2), y1: l.s.py.toFixed(2), x2: l.t.px.toFixed(2), y2: l.t.py.toFixed(2), 'stroke-width': sw.toFixed(2), 'aria-label': tip });
+      }
+      shape.append(svg('title', {}, tip));
+      linkLayer.append(pickable(shape, l.row, srcF, `${l.source} → ${l.target}`));
+    }
+    root.append(linkLayer);
+
+    // Les nœuds, les plus petits d'abord pour que les plus forts restent au-dessus.
+    const nodeLayer = svg('g');
+    for (const nd of ordered.slice().reverse()) {
+      const r = nodeR(nd);
+      const rel = Math.min(1, nd.weight / nodeRef);
+      const fill = mix(theme.colors.surface, tint, 0.45 + 0.55 * rel);
+      const tip = `${nd.name} : ${fmt(nd.weight)}${unit}`;
+      const dot = svg('circle', { class: 'node pick', cx: nd.px.toFixed(2), cy: nd.py.toFixed(2), r: r.toFixed(2), style: `fill:${fill}`, 'aria-label': tip });
+      dot.append(svg('title', {}, tip));
+      nodeLayer.append(pickable(dot, nd.row, nd.field, nd.name));
+    }
+    // Noms : tous quand le graphe est petit, les douze plus forts sinon.
+    const labelled = new Set(n <= 30 ? ordered : ordered.slice(0, 12));
+    const maxLabelChars = Math.max(4, Math.min(22, Math.floor((W - 12) / 6.2 / 2)));
+    const showVals = n <= 18;
+    for (const nd of ordered) {
+      if (!labelled.has(nd)) continue;
+      const r = nodeR(nd);
+      const nameTxt = cut(nd.name, maxLabelChars);
+      const half = (nameTxt.length * 6.2) / 2;
+      const lx = Math.min(W - half - 3, Math.max(half + 3, nd.px));
+      const ly = Math.min(H - (showVals ? 13 : 4), nd.py + r + 12);
+      const label = svg('text', { class: 'nm', x: lx.toFixed(1), y: ly.toFixed(1), 'text-anchor': 'middle' }, nameTxt);
+      label.append(svg('title', {}, nd.name));
+      nodeLayer.append(label);
+      if (showVals) nodeLayer.append(svg('text', { class: 'nm-val', x: lx.toFixed(1), y: (ly + 11).toFixed(1), 'text-anchor': 'middle' }, fmt(nd.weight) + unit));
+    }
+    root.append(nodeLayer);
+
+    const note = el('p', { class: 'note' },
+      t(
+        `Taille du nœud et épaisseur du lien selon le poids${unitParen} ; ${nodes.length} nœuds, ${links.length} liens${skipped ? `, ${skipped} ligne${skipped > 1 ? 's' : ''} sans source ou cible ignorée${skipped > 1 ? 's' : ''}` : ''}.`,
+        `Node size and link width follow the weight${unitParen} ; ${nodes.length} nodes, ${links.length} links${skipped ? `, ${skipped} row${skipped > 1 ? 's' : ''} without source or target ignored` : ''}.`,
+      ));
+    out.replaceChildren(root, note);
+  });
+</script>

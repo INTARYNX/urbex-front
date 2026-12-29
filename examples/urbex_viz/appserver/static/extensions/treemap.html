@@ -1,0 +1,267 @@
+<!--
+  treemap : un treemap « squarifié » : la surface de chaque case est proportionnelle à sa valeur.
+  Champs :  le premier champ nomme la case, le deuxième donne sa valeur, le troisième (facultatif) donne son groupe.
+            Les valeurs nulles, non numériques ou négatives sont ignorées.
+  Options : unit (écrit après les valeurs), color (1 à 8 : couleur du premier groupe, ou de la série quand il
+            n'y a pas de groupe ; 1 par défaut), set (nom d'un jeton confié : filtre au clic sur la case),
+            fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    la ligne de la case, pour le champ du nom.
+-->
+<style>
+  html { background: var(--surface); }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .lbl { fill: var(--ink-soft); font-size: 11px; }
+  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { stroke: var(--grid); }
+  .axis { stroke: var(--axis); }
+  .pick { cursor: pointer; }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .empty { color: var(--ink-soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
+  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+  .cell:hover { stroke: var(--ink); stroke-width: 1.5; }
+  .cell-txt { font-size: 11px; pointer-events: none; }
+  .cell-val { font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+</style>
+<div class="wrap"><div id="out"></div></div>
+<script>
+  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+    const out = document.querySelector('#out');
+    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
+    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
+    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
+    const el = (tag, attrs, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+      }
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const svg = (tag, attrs, ...kids) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+      return n;
+    };
+    const filter = (value) => {
+      const name = options.set;
+      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
+    };
+    const pickable = (node, row, field, category) => {
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      const go = () => {
+        urbex.click(row, field);
+        if (category !== undefined) filter(category);
+      };
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return node;
+    };
+
+    // Couleurs : le thème donne des valeurs, on en tire la luminance pour choisir la couleur du texte.
+    const rgb = (c) => {
+      const s = String(c).trim();
+      if (s[0] === '#') {
+        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
+        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+      }
+      const m = s.match(/[\d.]+/g);
+      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
+    };
+    const lum = (c) => {
+      const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const seriesColor = (i) => {
+      const k = ((Math.round(i) - 1) % 8 + 8) % 8 + 1;
+      return theme.colors['series-' + k] ?? theme.colors['series-1'] ?? '#257de0';
+    };
+    const cut = (s, max) => (max < 2 ? '' : (s.length <= max ? s : s.slice(0, Math.max(1, max - 1)) + '…'));
+
+    const nameF = fields[0];
+    const valF = fields[1];
+    const grpF = fields[2];
+    if (!nameF || !valF) {
+      return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ de nom et un champ de valeur.', 'A name field and a value field are needed.')));
+    }
+    const hasGroup = Boolean(grpF) && rows.some((r) => txt(r[grpF]) !== '');
+    const unit = options.unit ? ' ' + options.unit : '';
+
+    // Lecture : on ignore les valeurs absentes, non numériques, nulles ou négatives.
+    const items = [];
+    for (const row of rows) {
+      const v = num(row[valF]);
+      if (v === null || !(v > 0)) continue;
+      items.push({
+        name: txt(row[nameF]) || t('(sans nom)', '(unnamed)'),
+        value: v,
+        row,
+        group: hasGroup ? (txt(row[grpF]) || t('Sans groupe', 'Ungrouped')) : null,
+      });
+    }
+    if (!items.length) {
+      return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur positive à représenter.', 'No positive value to show.')));
+    }
+
+    const total = items.reduce((s, d) => s + d.value, 0);
+    const baseIdx = Math.min(8, Math.max(1, Math.round(Number(options.color)) || 1));
+
+    let groupList;
+    if (hasGroup) {
+      const map = new Map();
+      for (const it of items) {
+        let g = map.get(it.group);
+        if (!g) { g = { name: it.group, value: 0, items: [] }; map.set(it.group, g); }
+        g.value += it.value;
+        g.items.push(it);
+      }
+      groupList = [...map.values()].sort((a, b) => b.value - a.value);
+      groupList.forEach((g, i) => { g.color = seriesColor(baseIdx + i); });
+    } else {
+      groupList = [{ name: null, value: total, items, color: seriesColor(baseIdx) }];
+    }
+
+    // Placement « squarifié » : les plus grosses valeurs d'abord, chaque rangée sur le côté le plus court.
+    const squarify = (list, x, y, w, h) => {
+      const placed = [];
+      const sorted = list.slice().sort((a, b) => b.value - a.value);
+      const sum = sorted.reduce((s, d) => s + d.value, 0);
+      if (!(sum > 0) || !(w > 0) || !(h > 0)) return placed;
+      const scale = (w * h) / sum;
+      let rx = x, ry = y, rw = w, rh = h;
+      let i = 0;
+      while (i < sorted.length && rw > 0 && rh > 0) {
+        const side = Math.min(rw, rh);
+        const row = [];
+        let rowSum = 0, rowMax = 0, rowMin = Infinity, worst = Infinity;
+        while (i < sorted.length) {
+          const a = sorted[i].value * scale;
+          const nSum = rowSum + a;
+          const nMax = Math.max(rowMax, a);
+          const nMin = Math.min(rowMin, a);
+          const nWorst = Math.max((side * side * nMax) / (nSum * nSum), (nSum * nSum) / (side * side * nMin));
+          if (row.length && nWorst > worst) break;
+          row.push({ item: sorted[i], area: a });
+          rowSum = nSum; rowMax = nMax; rowMin = nMin; worst = nWorst;
+          i++;
+        }
+        if (!row.length) break;
+        if (rw >= rh) {
+          // côté le plus court : la hauteur ; la rangée est une bande verticale.
+          const stripW = Math.min(rw, rowSum / rh);
+          let cy = ry;
+          for (const d of row) {
+            const hgt = stripW > 0 ? Math.max(0, Math.min(rh - (cy - ry), d.area / stripW)) : 0;
+            placed.push({ item: d.item, x: rx, y: cy, w: stripW, h: hgt });
+            cy += hgt;
+          }
+          rx += stripW; rw -= stripW;
+        } else {
+          // côté le plus court : la largeur ; la rangée est une bande horizontale.
+          const stripH = Math.min(rh, rowSum / rw);
+          let cx = rx;
+          for (const d of row) {
+            const wid = stripH > 0 ? Math.max(0, Math.min(rw - (cx - rx), d.area / stripH)) : 0;
+            placed.push({ item: d.item, x: cx, y: ry, w: wid, h: stripH });
+            cx += wid;
+          }
+          ry += stripH; rh -= stripH;
+        }
+      }
+      return placed;
+    };
+
+    const W = Math.max(320, innerWidth);
+    const H = options.fill ? Math.max(140, innerHeight - 6) : Math.max(220, Math.min(560, Math.round(W * 0.56)));
+    const pad = 2;
+    const root = svg('svg', {
+      width: W, height: H + pad * 2, role: 'img',
+      'aria-label': t('Treemap de ' + nameF + ' par ' + valF, 'Treemap of ' + nameF + ' by ' + valF),
+    });
+
+    // Une case : rectangle coloré, info-bulle complète, clic sur la ligne, étiquette si la place le permet.
+    const drawCells = (parent, cells, color, rect, groupName) => {
+      const placed = squarify(cells, rect.x, rect.y, rect.w, rect.h);
+      for (const c of placed) {
+        if (!(c.w >= 1 && c.h >= 1)) continue;
+        const x = c.x + 0.5;
+        const y = c.y + 0.5;
+        const w = Math.max(1, c.w - 1);
+        const h = Math.max(1, c.h - 1);
+        const it = c.item;
+        const box = svg('rect', {
+          class: 'pick cell',
+          x: x.toFixed(2), y: y.toFixed(2), width: w.toFixed(2), height: h.toFixed(2),
+          rx: Math.min(3, w / 4, h / 4).toFixed(2),
+          style: 'fill:' + color,
+        });
+        const share = total > 0 ? (it.value / total) * 100 : 0;
+        box.append(svg('title', {}, it.name + (groupName ? ' — ' + groupName : '') + ' : ' + nf.format(it.value) + unit + ' (' + nf.format(share) + ' %)'));
+        pickable(box, it.row, nameF, it.name);
+        parent.append(box);
+
+        // Étiquette : largeurs estimées à 6,2 px par caractère.
+        const aw = w - 8;
+        const ah = h - 6;
+        const maxChars = Math.floor(aw / 6.2);
+        if (maxChars >= 3 && ah >= 13) {
+          const ink = lum(color) > 0.42 ? '#111111' : '#ffffff';
+          const valTxt = fmt(it.value) + unit;
+          const twoLines = ah >= 29 && maxChars >= 6;
+          const nameTxt = cut(it.name, maxChars);
+          let lines;
+          if (twoLines) lines = valTxt.length <= maxChars ? [nameTxt, valTxt] : [nameTxt];
+          else lines = [nameTxt];
+          const baseY = y + (h - lines.length * 13) / 2 + 9;
+          lines.forEach((s, i) => {
+            parent.append(svg('text', {
+              class: i === 0 ? 'cell-txt' : 'cell-val',
+              x: (x + 4).toFixed(2),
+              y: (baseY + i * 13).toFixed(2),
+              style: 'fill:' + ink,
+            }, s));
+          });
+        }
+      }
+    };
+
+    const groupRects = squarify(groupList, pad, pad, Math.max(10, W - pad * 2), H);
+    for (const gr of groupRects) {
+      const g = gr.item;
+      const gx = gr.x, gy = gr.y, gw = gr.w, gh = gr.h;
+      if (!(gw >= 1 && gh >= 1)) continue;
+      const headerH = 17;
+      const showHead = hasGroup && gw >= 56 && gh >= headerH + 14;
+      let inner;
+      if (hasGroup) {
+        if (showHead) {
+          root.append(svg('rect', { x: (gx + 4).toFixed(2), y: (gy + 4).toFixed(2), width: 8, height: 8, rx: 2, style: 'fill:' + g.color }));
+          const maxC = Math.floor((gw - 21) / 6.2);
+          const label = svg('text', { class: 'lbl', x: (gx + 17).toFixed(2), y: (gy + 12).toFixed(2) }, cut(g.name, maxC));
+          label.append(svg('title', {}, g.name + ' : ' + fmt(g.value) + unit));
+          root.append(label);
+          inner = { x: gx + 1, y: gy + headerH, w: Math.max(1, gw - 2), h: Math.max(1, gh - headerH - 1) };
+        } else {
+          inner = { x: gx + 1, y: gy + 1, w: Math.max(1, gw - 2), h: Math.max(1, gh - 2) };
+        }
+      } else {
+        inner = { x: gx, y: gy, w: gw, h: gh };
+      }
+      drawCells(root, g.items, g.color, inner, hasGroup ? g.name : null);
+    }
+
+    const legend = hasGroup
+      ? el('ul', { class: 'legend' }, groupList.map((g) => el('li', {},
+          el('i', { class: 'key', style: 'background:' + g.color }),
+          g.name + ' — ' + fmt(g.value) + unit)))
+      : null;
+    out.replaceChildren(...[root, legend].filter(Boolean));
+  });
+</script>
