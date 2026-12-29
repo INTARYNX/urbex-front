@@ -93,8 +93,8 @@ export const getEvents = (sid, offset, count, signal) =>
   call(`${JOBS_PATH}/${sid}/events`, { params: { offset, count }, signal }).then((r) => r.results ?? []);
 
 /** `post` : suite de commandes appliquée aux résultats, sans relancer la recherche. */
-export const getResults = async (sid, count, signal, { app, post } = {}) =>
-  call(`${await inApp(app, JOBS_PATH)}/${sid}/results`, { method: post ? 'POST' : 'GET', params: post ? { count, search: post } : { count }, signal }).then((r) => ({
+export const getResults = async (sid, count, signal, { app, post, offset = 0 } = {}) =>
+  call(`${await inApp(app, JOBS_PATH)}/${sid}/results`, { method: post ? 'POST' : 'GET', params: { count, ...(post && { search: post }), ...(offset && { offset }) }, signal }).then((r) => ({
     fields: (r.fields ?? []).map((f) => f.name ?? f),
     rows: r.results ?? [],
   }));

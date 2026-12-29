@@ -19,6 +19,9 @@ export function fmtSize(mb) {
   return new Intl.NumberFormat(locale, { style: 'unit', unit: UNITS[i], maximumFractionDigits: n < 1 ? 2 : n < 10 ? 1 : 0 }).format(n);
 }
 
+/** Taille d'un fichier, en octets : au moins un kilooctet, comme un explorateur. */
+export const fmtBytes = (n) => (n < 1048576 ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 0 }).format(Math.ceil(n / 1024)) : fmtSize(n / 1048576));
+
 export const toDays = (seconds) => +(seconds / DAY).toFixed(2);
 export const toGb = (mb) => +(mb / 1024).toFixed(2);
 
