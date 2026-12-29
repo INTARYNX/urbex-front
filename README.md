@@ -77,14 +77,17 @@ Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selo
 
 ## Administration
 
-L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des applications, des comptes ou des rôles, sur urbex comme sur Splunk :
+L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des applications, la configuration, des comptes ou des rôles, sur urbex comme sur Splunk :
 
 - **Serveur** : version, démarrage, taille des index, place sur les disques.
 - **Index** : événements, taille, dates ; créer, supprimer, régler la durée et les tailles gardées, le dossier d'archive ; « Buckets » montre les fichiers de l'index par état (hot, warm, cold) et ferme ceux en écriture.
 - **Entrées** : fichiers surveillés, ports TCP et UDP, jetons HTTP et port de la collecte ; créer, régler, couper, supprimer.
 - **Applications** : version, état ; activer, désactiver, supprimer. Avec urbex, déposer une archive montre ce qu'elle contient avant de l'installer ; avec Splunk, l'installation passe par Splunk Web.
+- **Configuration** : les fichiers `.conf` du serveur, avec les mêmes écrans et les mêmes appels sur Splunk et urbex : serveur, chiffrement, cluster, courriel, types de source, transformations, ports chiffrés, macros, types d'événements, tags. Avec urbex s'ajoutent les sources distantes, les sorties et les lookups de bases. « Tous les fichiers .conf » ouvre le reste, clé par clé. Il faut `admin_all_objects`.
 - **Comptes** : créer, modifier, supprimer ; rôles, mot de passe, fuseau.
 - **Rôles** : héritage, index lisibles, filtre d'événements, capacités.
+
+Quand un changement attend un redémarrage, un bandeau le dit et propose de redémarrer (`restart_splunkd`). urbex nomme les réglages en attente ; Splunk n'annonce rien pour un fichier `.conf`, le bandeau suit alors la page modifiée. Changer l'adresse ou le chiffrement de l'API demande de changer aussi `SPLUNK_URL`.
 
 Baisser une limite d'un index en retire les plus anciens événements ; l'écran le demande avant.
 
