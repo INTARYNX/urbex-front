@@ -61,6 +61,7 @@
     {#if f.type === 'bool'}
       <label>{f.label}
         <select bind:value={draft.values[f.key]}><option value="">{tr('By default')}</option><option value="1">{tr('Yes')}</option><option value="0">{tr('No')}</option></select>
+        {#if f.help}<small class="muted">{f.help}</small>{/if}
       </label>
     {:else}
       <label class:wide={f.wide} class:full={f.type === 'long'}>{f.label}
