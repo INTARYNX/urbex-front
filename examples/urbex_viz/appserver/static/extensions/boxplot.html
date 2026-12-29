@@ -1,26 +1,15 @@
 <!--
-  boxplot : une boite a moustaches par categorie (Q1, mediane, Q3, moustaches a 1,5 x IQR, valeurs extremes en points).
-  Champs :  le premier champ est la categorie, le premier champ numerique suivant est la valeur (une ligne par observation).
-           Sans champ numerique, un message le signale ; les lignes sans valeur numerique sont ignorees.
-  Options : unit (ecrit apres les valeurs), points (none | outliers | all ; defaut outliers),
-            fill (1 : occuper la hauteur fixee par l'auteur), min, max (bornes de l'axe vertical),
-            set (nom d'un jeton confie : filtre au clic sur la categorie),
-            color (1 a 8 : couleur des boites, defaut 1).
-  Clic :    la boite envoie la premiere ligne de la categorie (champ categorie) ; un point envoie sa propre ligne (champ valeur).
+  boxplot : une boîte à moustaches par catégorie (Q1, médiane, Q3, moustaches à 1,5 x IQR, valeurs extrêmes en points).
+  Champs :  le premier champ est la catégorie, le premier champ numérique suivant est la valeur (une ligne par observation).
+           Sans champ numérique, un message le signale ; les lignes sans valeur numérique sont ignorées.
+  Options : unit (écrit après les valeurs), points (none | outliers | all ; défaut outliers),
+            fill (1 : occuper la hauteur fixée par l'auteur), min, max (bornes de l'axe vertical),
+            set (nom d'un jeton confié : filtre au clic sur la catégorie),
+            color (1 à 8 : couleur des boîtes, défaut 1).
+  Clic :    la boîte envoie la première ligne de la catégorie (champ catégorie) ; un point envoie sa propre ligne (champ valeur).
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  .wrap { overflow-x: auto; }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
-  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); }
-  .axis { stroke: var(--axis); }
-  .pick { cursor: pointer; }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .empty { color: var(--ink-soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
   .s1 { fill: var(--series-1); stroke: var(--series-1); }
   .s2 { fill: var(--series-2); stroke: var(--series-2); }
   .s3 { fill: var(--series-3); stroke: var(--series-3); }
@@ -41,70 +30,24 @@
   .cap-t { fill: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
 </style>
 <div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, locale, tokens }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options } = recu;
+    const { t, num, txt, nf, svg, fmt, pickable, flag, niceTicks, empty } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const filter = (value) => {
-      const name = options.set;
-      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
-    };
-    const pickable = (node, row, field, category) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => {
-        urbex.click(row, field);
-        if (category !== undefined) filter(category);
-      };
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
-    const flag = (v, def) => (v === undefined || v === null || v === '' ? def : !(v === false || v === 0 || v === '0' || v === 'false'));
-    const niceTicks = (lo, hi, count) => {
-      if (!(hi > lo)) hi = lo + 1;
-      const raw = (hi - lo) / Math.max(1, count);
-      const mag = 10 ** Math.floor(Math.log10(raw));
-      const norm = raw / mag;
-      const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
-      const start = Math.floor(lo / step) * step;
-      const end = Math.ceil(hi / step) * step;
-      const ticks = [];
-      for (let v = start; v <= end + step * 1e-6; v += step) ticks.push(Number(v.toPrecision(12)));
-      return { ticks, min: ticks[0], max: ticks[ticks.length - 1], step };
-    };
 
-    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
 
     const catF = fields[0];
     const numF = fields.slice(1).find((f) => rows.some((r) => [r[f]].flat().some((v) => num(v) !== null)));
-    if (!numF) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ de categorie puis un champ numerique.', 'A category field then a numeric field are required.')));
+    if (!numF) return empty(t('Il faut un champ de catégorie puis un champ numérique.', 'A category field then a numeric field are required.'));
     const unit = options.unit ? ` ${options.unit}` : '';
 
     const groups = new Map();
     const order = [];
     rows.forEach((row) => {
-      const cat = txt(row[catF]) || t('(sans categorie)', '(no category)');
+      const cat = txt(row[catF]) || t('(sans catégorie)', '(no category)');
       if (!groups.has(cat)) { groups.set(cat, { cat, firstRow: row, obs: [] }); order.push(cat); }
       [row[numF]].flat().forEach((x) => {
         const v = num(x);
@@ -131,7 +74,7 @@
       const outliers = g.obs.filter((o) => o.v < wLo || o.v > wHi);
       return { ...g, sorted, q1, med, q3, iqr, wLo, wHi, outliers };
     }).filter(Boolean);
-    if (!stats.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur numerique dans le resultat.', 'No numeric value in the result.')));
+    if (!stats.length) return empty(t('Aucune valeur numérique dans le résultat.', 'No numeric value in the result.'));
 
     const allVals = stats.flatMap((s) => s.sorted);
     const optMin = num(options.min), optMax = num(options.max);
@@ -161,7 +104,7 @@
     const yRaw = (v) => topPad + plotH * (1 - (v - dMin) / (dMax - dMin || 1));
     const y = (v) => yRaw(Math.min(dMax, Math.max(dMin, v)));
 
-    const root = svg('svg', { width, height: topPad + plotH + bottom, role: 'img', 'aria-label': t(`Boites a moustaches de ${numF} par ${catF}`, `Box plots of ${numF} by ${catF}`) });
+    const root = svg('svg', { width, height: topPad + plotH + bottom, role: 'img', 'aria-label': t(`Boîtes à moustaches de ${numF} par ${catF}`, `Box plots of ${numF} by ${catF}`) });
     root.append(svg('text', { class: 'cap-t', x: 2, y: 12 }, `${numF}${options.unit ? ` (${options.unit})` : ''}`));
     tk.ticks.forEach((v) => {
       const gy = y(v);
@@ -185,7 +128,7 @@
       const capW = Math.min(11, half * 0.8);
       g.append(svg('line', { class: 'cap', x1: (cx - capW).toFixed(1), x2: (cx + capW).toFixed(1), y1: yHi.toFixed(1), y2: yHi.toFixed(1) }));
       g.append(svg('line', { class: 'cap', x1: (cx - capW).toFixed(1), x2: (cx + capW).toFixed(1), y1: yLo.toFixed(1), y2: yLo.toFixed(1) }));
-      const tip = `${s.cat} — n = ${nf.format(s.obs.length)} ; Q1 ${fmt(s.q1)}${unit} ; ${t('mediane', 'median')} ${fmt(s.med)}${unit} ; Q3 ${fmt(s.q3)}${unit} ; ${t('moustaches', 'whiskers')} ${fmt(s.wLo)} - ${fmt(s.wHi)}${unit} ; ${t('extremes', 'outliers')} ${nf.format(s.outliers.length)}`;
+      const tip = `${s.cat} — n = ${nf.format(s.obs.length)} ; Q1 ${fmt(s.q1)}${unit} ; ${t('médiane', 'median')} ${fmt(s.med)}${unit} ; Q3 ${fmt(s.q3)}${unit} ; ${t('moustaches', 'whiskers')} ${fmt(s.wLo)} - ${fmt(s.wHi)}${unit} ; ${t('extrêmes', 'outliers')} ${nf.format(s.outliers.length)}`;
       const box = svg('rect', { class: `box pick s${c}`, x: (cx - half).toFixed(1), y: boxTop.toFixed(1), width: boxW.toFixed(1), height: boxH.toFixed(1), rx: 2, 'fill-opacity': 0.22, 'aria-label': tip });
       box.append(svg('title', {}, tip));
       g.append(pickable(box, s.firstRow, catF, s.cat));

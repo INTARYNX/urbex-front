@@ -12,7 +12,7 @@ export default [
       { etape: 'Commandes', valeur: '610' },
       { etape: 'Paiements', valeur: '540' },
     ],
-    options: { unit: 'evenements', color: '1' },
+    options: { unit: 'événements', color: '1' },
     clicks: true,
     expect: /Paiements/,
   },

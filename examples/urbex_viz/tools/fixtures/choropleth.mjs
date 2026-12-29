@@ -13,8 +13,7 @@ export default [
     label: 'pays par nom anglais',
     fields: ['country', 'iso', 'events'],
     rows,
-    options: { unit: 'evenements' },
-    scripts: ['world.js'],
+    options: { unit: 'événements' },
     clicks: true,
     expect: /France/,
   },
@@ -23,7 +22,6 @@ export default [
     fields: ['iso', 'events'],
     rows: rows.map((r) => ({ iso: r.iso, events: r.events })),
     options: { color: '3', values: '1', projection: 'equirect' },
-    scripts: ['world.js'],
     dark: true,
   },
   {
@@ -34,7 +32,6 @@ export default [
       { pays: 'Narnia', total: '3' }, { pays: 'Atlantide', total: '1' },
     ],
     options: {},
-    scripts: ['world.js'],
     expect: /Narnia/,
   },
 ];

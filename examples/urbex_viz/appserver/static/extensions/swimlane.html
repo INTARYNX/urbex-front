@@ -1,63 +1,25 @@
 <!--
-  swimlane : des couloirs temporels, un couloir par entite, des segments colores par etat.
-  Champs :  entite, debut (_time ou une colonne de dates), puis fin (date) ou duree en secondes
-            (champ duration, duree ou duree_s, ou valeurs numeriques petites), puis eventuellement un etat.
-  Options : unit (unite affichee des durees, defaut s), state (nom du champ d'etat, defaut le champ suivant),
-            fill (1 : occuper la hauteur fixee par l'auteur).
-  Clic :    le segment : la ligne du segment, pour le champ de l'entite.
+  swimlane : des couloirs temporels, un couloir par entité, des segments colorés par état.
+  Champs :  entité, début (_time ou une colonne de dates), puis fin (date) ou durée en secondes
+            (champ duration, durée ou duree_s, ou valeurs numériques petites), puis éventuellement un état.
+  Options : unit (unité affichée des durées, défaut s), state (nom du champ d'état, défaut le champ suivant),
+            fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    le segment : la ligne du segment, pour le champ de l'entité.
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  .wrap { overflow-x: auto; }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
-  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); }
-  .axis { stroke: var(--axis); }
-  .pick { cursor: pointer; }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .pick:hover .seg { opacity: 0.85; }
   .pick:focus-visible .seg { stroke: var(--accent); stroke-width: 2; }
-  .empty { color: var(--ink-soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 </style>
 <div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, theme, locale, timeZone }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options, theme, locale, timeZone } = recu;
+    const { t, num, txt, el, svg, fmt, pickable, empty } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const pickable = (node, row, field) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => urbex.click(row, field);
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
 
-    const empty = (msg) => out.replaceChildren(el('p', { class: 'empty' }, msg));
-    if (!rows.length) return empty(t('Aucun resultat.', 'No results.'));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
 
     const parseDate = (v) => {
       if (v === undefined || v === null || v === '') return null;
@@ -75,11 +37,11 @@
     const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
     const entityField = fields[0];
-    if (!entityField) return empty(t('Il faut un champ d\'entite.', 'An entity field is needed.'));
+    if (!entityField) return empty(t('Il faut un champ d\'entité.', 'An entity field is needed.'));
     const startField = fields.includes('_time') && rows.some((r) => parseDate(r._time))
       ? '_time'
       : fields.slice(1).find((f) => rows.some((r) => isDateLike(r[f])));
-    if (!startField) return empty(t('Il faut un champ de debut (_time ou une colonne de dates).', 'A start field is needed (_time or a date column).'));
+    if (!startField) return empty(t('Il faut un champ de début (_time ou une colonne de dates).', 'A start field is needed (_time or a date column).'));
 
     const rest = fields.filter((f) => f !== entityField && f !== startField);
     const durNames = ['duration', 'duree', 'duree_s'];
@@ -92,7 +54,7 @@
       if (dates > 0 && dates >= nums.length) { endField = f; endIsDuration = false; break; }
       if (nums.length > 0 && Math.max(...nums.map((v) => Math.abs(v))) < 1e8) { endField = f; endIsDuration = true; break; }
     }
-    if (!endField) return empty(t('Il faut un champ de fin ou de duree.', 'An end or duration field is needed.'));
+    if (!endField) return empty(t('Il faut un champ de fin ou de durée.', 'An end or duration field is needed.'));
 
     const stateOpt = options.state && fields.includes(String(options.state)) ? String(options.state) : null;
     const stateField = stateOpt || rest.find((f) => f !== endField) || null;
@@ -123,11 +85,25 @@
 
     const states = [];
     for (const s of segments) if (s.state !== null && !states.includes(s.state)) states.push(s.state);
+    // Un état connu garde sa couleur habituelle ; les autres prennent celles qui restent.
+    const USUAL = [
+      ['critical', /err|fail|down|crit|incident|panne|echec|arret|fatal|^ko$/],
+      ['series-4', /warn|avert|attente|wait|pend|degrad|slow|lent/],
+      ['series-3', /^ok$|actif|active|^up$|nominal|normal|run|success|succes/],
+    ];
+    const known = new Map();
+    for (const st of states) {
+      const word = norm(st);
+      const [name] = USUAL.find(([n, pattern]) => pattern.test(word) && !/inacti|abnormal|anormal/.test(word) && ![...known.values()].includes(n)) ?? [];
+      if (name) known.set(st, name);
+    }
+    // Ni rouge, ni jaune, ni vert pour un état dont on ne sait rien.
+    const free = [1, 2, 5, 7].map((n) => `series-${n}`);
+    states.filter((st) => !known.has(st)).forEach((st, i) => known.set(st, free[i % free.length]));
     const neutralColor = theme.colors['ink-soft'];
     const stateColor = (st) => {
       if (st === null) return neutralColor;
-      const i = states.indexOf(st);
-      return theme.colors['series-' + ((i % 8) + 1)];
+      return theme.colors[known.get(st)];
     };
 
     const lo = Math.min(...segments.map((s) => s.start));
@@ -195,7 +171,7 @@
       const x2 = Math.max(x1 + 2, x(s.end));
       const yy = top + lane * laneH + (laneH - segH) / 2;
       const color = stateColor(s.state);
-      const stateWord = s.state === null ? t('Sans etat', 'No state') : s.state;
+      const stateWord = s.state === null ? t('Sans état', 'No state') : s.state;
       const g = svg('g', { class: 'pick' });
       g.append(
         svg('rect', { class: 'seg', x: x1, y: yy, width: Math.max(2, x2 - x1), height: segH, rx: 2, style: 'fill:' + color }),
@@ -207,7 +183,7 @@
     const legend = el('ul', { class: 'legend' });
     for (const st of states) legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + stateColor(st) }), st));
     if (segments.some((s) => s.state === null)) {
-      legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + neutralColor }), t('Sans etat', 'No state')));
+      legend.append(el('li', {}, el('span', { class: 'key', style: 'background:' + neutralColor }), t('Sans état', 'No state')));
     }
     out.replaceChildren(root, legend);
   });

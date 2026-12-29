@@ -25,7 +25,7 @@ const COLORS = {
 const only = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 const files = readdirSync(dir)
   .filter((f) => f.endsWith('.html') && (!only.length || only.includes(f.replace(/\.html$/, ''))))
-  .filter((f) => /options\.set/.test(readFileSync(path.join(dir, f), 'utf8')));
+  .filter((f) => /Options[\s\S]*?\bset \([\s\S]*?-->/.test(readFileSync(path.join(dir, f), 'utf8')));
 
 /** Dessine un essai, puis declenche `geste` sur chaque element cliquable jusqu'a un premier effet. */
 function run(source, scenario, { lend, gesture }) {
@@ -41,7 +41,7 @@ function run(source, scenario, { lend, gesture }) {
       pretendToBeVisual: true,
       virtualConsole,
       beforeParse(window) {
-        for (const file of scenario.scripts ?? []) window.eval(readFileSync(path.join(dir, file), 'utf8'));
+        for (const [, file] of source.matchAll(/<script src="([^"?]+)[^"]*"/g)) window.eval(readFileSync(path.join(dir, file), 'utf8'));
         Object.defineProperty(window, 'innerWidth', { value: scenario.width ?? 900, configurable: true });
         Object.defineProperty(window, 'innerHeight', { value: 600, configurable: true });
         window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };

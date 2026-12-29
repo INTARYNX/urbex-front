@@ -7,78 +7,21 @@
             fill (1 : occuper la hauteur fixée par l'auteur).
   Clic :    la ligne de la case, pour le champ du nom.
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  .wrap { overflow-x: auto; }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
-  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); }
-  .axis { stroke: var(--axis); }
-  .pick { cursor: pointer; }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .empty { color: var(--ink-soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
   .cell:hover { stroke: var(--ink); stroke-width: 1.5; }
   .cell-txt { font-size: 11px; pointer-events: none; }
   .cell-val { font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
 </style>
 <div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, nf, el, svg, fmt, pickable, lum, empty } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const filter = (value) => {
-      const name = options.set;
-      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
-    };
-    const pickable = (node, row, field, category) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => {
-        urbex.click(row, field);
-        if (category !== undefined) filter(category);
-      };
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
 
     // Couleurs : le thème donne des valeurs, on en tire la luminance pour choisir la couleur du texte.
-    const rgb = (c) => {
-      const s = String(c).trim();
-      if (s[0] === '#') {
-        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
-        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-      }
-      const m = s.match(/[\d.]+/g);
-      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-    };
-    const lum = (c) => {
-      const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
     const seriesColor = (i) => {
       const k = ((Math.round(i) - 1) % 8 + 8) % 8 + 1;
       return theme.colors['series-' + k] ?? theme.colors['series-1'] ?? '#257de0';
@@ -89,7 +32,7 @@
     const valF = fields[1];
     const grpF = fields[2];
     if (!nameF || !valF) {
-      return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ de nom et un champ de valeur.', 'A name field and a value field are needed.')));
+      return empty(t('Il faut un champ de nom et un champ de valeur.', 'A name field and a value field are needed.'));
     }
     const hasGroup = Boolean(grpF) && rows.some((r) => txt(r[grpF]) !== '');
     const unit = options.unit ? ' ' + options.unit : '';
@@ -107,7 +50,7 @@
       });
     }
     if (!items.length) {
-      return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur positive à représenter.', 'No positive value to show.')));
+      return empty(t('Aucune valeur positive à représenter.', 'No positive value to show.'));
     }
 
     const total = items.reduce((s, d) => s + d.value, 0);

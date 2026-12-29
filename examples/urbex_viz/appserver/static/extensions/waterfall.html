@@ -1,69 +1,31 @@
 <!--
-  waterfall : une cascade de variations cumulees, avec une barre de total depuis zero.
-  Champs :  libelle, valeur (variation), puis eventuellement un champ qui marque une ligne de total.
-  Options : unit (ecrit apres les valeurs), total (nom du champ marquant un total, ou last : la derniere
-            ligne est le total), fill (1 : occuper la hauteur fixee par l'auteur).
-  Clic :    la ligne de la cascade, pour le champ du libelle.
+  waterfall : une cascade de variations cumulées, avec une barre de total depuis zéro.
+  Champs :  libellé, valeur (variation), puis éventuellement un champ qui marque une ligne de total ;
+            sans valeur, cette ligne montre le cumul.
+  Options : unit (écrit après les valeurs), total (nom du champ marquant un total, ou last : la dernière
+            ligne est le total), fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    la ligne de la cascade, pour le champ du libellé.
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  .wrap { overflow-x: auto; }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
-  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); }
-  .axis { stroke: var(--axis); }
   .link { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 2; fill: none; }
-  .pick { cursor: pointer; }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .pick:hover .bar { opacity: 0.82; }
-  .empty { color: var(--ink-soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 </style>
 <div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, theme, locale, timeZone }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, txt, el, svg, fmt, pickable, empty, one } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const pickable = (node, row, field) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => urbex.click(row, field);
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
 
-    const empty = (msg) => out.replaceChildren(el('p', { class: 'empty' }, msg));
-    if (!rows.length) return empty(t('Aucun resultat.', 'No results.'));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
 
-    const one = (v) => Array.isArray(v) ? (v.map((x) => num(x)).find((x) => x !== null) ?? null) : num(v);
     const labelField = fields[0];
     const valueField = fields[1];
-    if (!labelField || !valueField) return empty(t('Il faut un libelle et une valeur.', 'A label and a value are needed.'));
+    if (!labelField || !valueField) return empty(t('Il faut un libellé et une valeur.', 'A label and a value are needed.'));
     if (!rows.some((r) => one(r[valueField]) !== null)) {
-      return empty(t('Il faut un champ de valeur numerique.', 'A numeric value field is needed.'));
+      return empty(t('Il faut un champ de valeur numérique.', 'A numeric value field is needed.'));
     }
 
     const flag = (v) => {
@@ -85,7 +47,8 @@
     let running = 0;
     rows.forEach((row, i) => {
       const isTotal = lastIsTotal ? i === rows.length - 1 : (markerField ? flag(row[markerField]) : false);
-      const v = one(row[valueField]);
+      // Un total sans valeur prend le cumul.
+      const v = one(row[valueField]) ?? (isTotal ? running : null);
       if (v === null) return;
       const before = running;
       const start = isTotal ? 0 : running;

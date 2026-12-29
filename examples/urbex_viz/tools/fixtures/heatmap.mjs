@@ -9,7 +9,7 @@ export default [
     label: 'matrice hote par heure',
     fields: ['host', 'hour', 'count'],
     rows,
-    options: { unit: 'evenements', values: '1' },
+    options: { unit: 'événements', values: '1' },
     clicks: true,
     expect: /web-01/,
   },

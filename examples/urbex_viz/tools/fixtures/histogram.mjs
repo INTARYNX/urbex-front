@@ -13,7 +13,7 @@ export default [
     rows,
     options: { unit: 'ms', bins: '10' },
     clicks: true,
-    expect: /mediane/,
+    expect: /médiane/,
   },
   {
     label: 'sombre, sans statistiques, occuper la hauteur',

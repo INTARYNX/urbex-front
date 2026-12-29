@@ -1,23 +1,13 @@
 <!--
-  funnel : un entonnoir de conversion, une barre centree par etape, dans l'ordre de la recherche.
-  Champs :  etape, valeur. Les lignes sans valeur numerique sont ignorees.
-  Options : unit (ecrit apres les valeurs), percent (0 | 1, defaut 1 : montrer la part de la premiere etape),
-            set (nom d'un jeton confie : filtre au clic sur la categorie),
-            color (1 a 8 : couleur de la serie, defaut 1).
-  Clic :    la ligne de l'etape, pour le champ de l'etape.
+  funnel : un entonnoir de conversion, une barre centrée par étape, dans l'ordre de la recherche.
+  Champs :  étape, valeur. Les lignes sans valeur numérique sont ignorées.
+  Options : unit (écrit après les valeurs), percent (0 | 1, défaut 1 : montrer la part de la première étape),
+            set (nom d'un jeton confié : filtre au clic sur la catégorie),
+            color (1 à 8 : couleur de la série, défaut 1).
+  Clic :    la ligne de l'étape, pour le champ de l'étape.
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
-  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); }
-  .axis { stroke: var(--axis); }
-  .pick { cursor: pointer; }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .empty { color: var(--ink-soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
   .funnel { display: flex; flex-direction: column; gap: 4px; }
   .stage { display: flex; flex-direction: column; gap: 2px; padding: 3px 4px; border-radius: 4px; }
   .stage:hover { background: var(--grid); }
@@ -30,60 +20,15 @@
   .rate { font-size: 11px; color: var(--ink-soft); text-align: center; font-variant-numeric: tabular-nums; }
 </style>
 <div id="out"></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, el, fmt, pickable, lum, empty, pctText } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const filter = (value) => {
-      const name = options.set;
-      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
-    };
-    const pickable = (node, row, field, category) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => {
-        urbex.click(row, field);
-        if (category !== undefined) filter(category);
-      };
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
-    const rgb = (c) => {
-      const s = String(c).trim();
-      if (s[0] === '#') {
-        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
-        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-      }
-      const m = s.match(/[\d.]+/g);
-      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-    };
-    const lum = (c) => { const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-    const msg = (m) => out.replaceChildren(el('p', { class: 'empty' }, m));
-    const pctText = (p) => nf.format(Math.round(p * 10) / 10) + ' %';
 
-    if (!rows.length) return msg(t('Aucun resultat.', 'No results.'));
-    if (fields.length < 2) return msg(t('Il faut une etape et une valeur numerique.', 'A stage and a numeric value are needed.'));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
+    if (fields.length < 2) return empty(t('Il faut une étape et une valeur numérique.', 'A stage and a numeric value are needed.'));
     const stageField = fields[0];
     const valueField = fields[1];
     const unit = options.unit ? ' ' + options.unit : '';
@@ -94,7 +39,7 @@
       if (v === null) continue;
       stages.push({ row, name: txt(row[stageField]), value: v });
     }
-    if (!stages.length) return msg(t('Il faut un champ numerique pour la valeur.', 'A numeric field is needed for the value.'));
+    if (!stages.length) return empty(t('Il faut un champ numérique pour la valeur.', 'A numeric field is needed for the value.'));
 
     const showPct = String(options.percent ?? '1') !== '0';
     const first = stages[0].value;
@@ -123,11 +68,11 @@
       const bar = el('div', { class: 'bar', style: 'width:' + wPct + '%;background:' + barColor },
         fits ? el('span', { style: 'color:' + textColor }, shareTxt) : null);
       const tip = s.name + ' : ' + fmt(s.value) + unit
-        + (shareTxt !== null ? ' (' + shareTxt + ' ' + t('de la premiere etape', 'of first step') + ')' : '')
+        + (shareTxt !== null ? ' (' + shareTxt + ' ' + t('de la première étape', 'of first step') + ')' : '')
         + (rateTxt ? ' · ' + rateTxt : '');
       const node = el('div', { class: 'stage', title: tip },
         el('div', { class: 'head' },
-          el('span', { class: 'name', title: s.name || null }, s.name || t('(sans etape)', '(no stage)')),
+          el('span', { class: 'name', title: s.name || null }, s.name || t('(sans étape)', '(no stage)')),
           el('span', { class: 'amount' }, amountTxt)),
         el('div', { class: 'track' }, bar),
         rateTxt ? el('div', { class: 'rate' }, rateTxt) : null);

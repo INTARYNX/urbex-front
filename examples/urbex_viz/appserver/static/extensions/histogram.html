@@ -1,25 +1,14 @@
 <!--
-  histogram : la distribution d'un champ numerique, en classes d'egale largeur.
-  Champs :  le premier champ qui contient des valeurs numeriques.
-           Sans champ numerique, un message le signale.
-  Options : bins (nombre de classes ; sinon Freedman-Diaconis, borne entre 5 et 60), unit (ecrit apres les valeurs),
-            stats (0 | 1 : afficher n, moyenne et mediane, defaut 1), fill (1 : occuper la hauteur fixee par l'auteur),
-            min, max (bornes de l'axe horizontal), color (1 a 8 : couleur des barres, defaut 1).
-  Clic :    la barre envoie la premiere ligne de la classe (champ numerique).
+  histogram : la distribution d'un champ numérique, en classes d'égale largeur.
+  Champs :  le premier champ qui contient des valeurs numériques.
+           Sans champ numérique, un message le signale.
+  Options : bins (nombre de classes ; sinon Freedman-Diaconis, borné entre 5 et 60), unit (écrit après les valeurs),
+            stats (0 | 1 : afficher n, moyenne et médiane, défaut 1), fill (1 : occuper la hauteur fixée par l'auteur),
+            min, max (bornes de l'axe horizontal), color (1 à 8 : couleur des barres, défaut 1).
+  Clic :    la barre envoie la première ligne de la classe (champ numérique).
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  .wrap { overflow-x: auto; }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
-  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); }
-  .axis { stroke: var(--axis); }
-  .pick { cursor: pointer; }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .empty { color: var(--ink-soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
   .s1 { fill: var(--series-1); }
   .s2 { fill: var(--series-2); }
   .s3 { fill: var(--series-3); }
@@ -37,56 +26,17 @@
   .cap-t { fill: var(--ink-soft); font-size: 11px; }
 </style>
 <div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, locale }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options } = recu;
+    const { t, num, nf, el, svg, fmt, pickable, flag, niceTicks, empty } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const pickable = (node, row, field) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => urbex.click(row, field);
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
-    const flag = (v, def) => (v === undefined || v === null || v === '' ? def : !(v === false || v === 0 || v === '0' || v === 'false'));
-    const niceTicks = (lo, hi, count) => {
-      if (!(hi > lo)) hi = lo + 1;
-      const raw = (hi - lo) / Math.max(1, count);
-      const mag = 10 ** Math.floor(Math.log10(raw));
-      const norm = raw / mag;
-      const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
-      const start = Math.floor(lo / step) * step;
-      const end = Math.ceil(hi / step) * step;
-      const ticks = [];
-      for (let v = start; v <= end + step * 1e-6; v += step) ticks.push(Number(v.toPrecision(12)));
-      return { ticks, min: ticks[0], max: ticks[ticks.length - 1], step };
-    };
 
-    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
 
     const numF = fields.find((f) => rows.some((r) => [r[f]].flat().some((v) => num(v) !== null)));
-    if (!numF) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ numerique.', 'A numeric field is required.')));
+    if (!numF) return empty(t('Il faut un champ numérique.', 'A numeric field is required.'));
     const unit = options.unit ? ` ${options.unit}` : '';
 
     const obs = [];
@@ -96,7 +46,7 @@
         if (v !== null) obs.push({ v, row });
       });
     });
-    if (!obs.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur numerique dans le resultat.', 'No numeric value in the result.')));
+    if (!obs.length) return empty(t('Aucune valeur numérique dans le résultat.', 'No numeric value in the result.'));
 
     const sorted = obs.map((o) => o.v).sort((a, b) => a - b);
     const n = sorted.length;
@@ -131,7 +81,7 @@
       if (!firstRow[idx]) firstRow[idx] = o.row;
     });
     const maxCount = Math.max(...counts);
-    if (!(maxCount > 0)) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucune valeur dans les bornes demandees.', 'No value within the requested bounds.')));
+    if (!(maxCount > 0)) return empty(t('Aucune valeur dans les bornes demandées.', 'No value within the requested bounds.'));
 
     const intTicks = (top2, target) => {
       const raw = Math.max(1, top2) / Math.max(1, target);
@@ -210,14 +160,14 @@
     if (mx >= xx0 && mx <= xx1) {
       root.append(svg('line', { class: 'median', x1: mx.toFixed(1), x2: mx.toFixed(1), y1: topPad, y2: base }));
       const flip = mx > xx1 - 60;
-      root.append(svg('text', { class: 'med-lbl', x: (mx + (flip ? -4 : 4)).toFixed(1), y: topPad + 11, 'text-anchor': flip ? 'end' : 'start' }, t('mediane', 'median')));
+      root.append(svg('text', { class: 'med-lbl', x: (mx + (flip ? -4 : 4)).toFixed(1), y: topPad + 11, 'text-anchor': flip ? 'end' : 'start' }, t('médiane', 'median')));
     }
 
     const statsEl = statsOn
       ? el('p', { class: 'stats' },
           el('span', {}, `${t('n', 'n')} = ${nf.format(n)}`),
           el('span', {}, `${t('moyenne', 'mean')} = ${fmt(mean)}${unit}`),
-          el('span', {}, `${t('mediane', 'median')} = ${fmt(median)}${unit}`))
+          el('span', {}, `${t('médiane', 'median')} = ${fmt(median)}${unit}`))
       : null;
     out.replaceChildren(...[statsEl, root].filter(Boolean));
   });

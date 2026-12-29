@@ -1,78 +1,32 @@
 <!--
-  sparklines : un tableau de courbes, une ligne par entite avec sa tendance et ses valeurs cles.
-  Champs :  libelle, puis un champ a plusieurs valeurs (liste de nombres) pour la courbe ; les autres champs
-            numeriques s'ecrivent a droite. Une valeur non numerique de la liste est ignoree.
-  Options : unit (ecrit apres les valeurs), color (1 a 8 : couleur de la courbe, defaut 1),
-            stats (0 | 1 : afficher dernier, min et max, defaut 1), height (hauteur d'une ligne, defaut 22),
-            min, max (bornes de la courbe), set (nom d'un jeton confie : filtre au clic sur le libelle),
-            fill (1 : occuper la hauteur fixee par l'auteur).
-  Clic :    la ligne du tableau, pour le champ du libelle.
+  sparklines : un tableau de courbes, une ligne par entité avec sa tendance et ses valeurs clés.
+  Champs :  libellé, puis un champ à plusieurs valeurs (liste de nombres) pour la courbe ; les autres champs
+            numériques s'écrivent à droite. Une valeur non numérique de la liste est ignorée.
+  Options : unit (écrit après les valeurs), color (1 à 8 : couleur de la courbe, défaut 1),
+            stats (0 | 1 : afficher dernier, min et max, défaut 1), height (hauteur d'une ligne, défaut 22),
+            min, max (bornes de la courbe), set (nom d'un jeton confié : filtre au clic sur le libellé),
+            fill (1 : occuper la hauteur fixée par l'auteur).
+  Clic :    la ligne du tableau, pour le champ du libellé.
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  .wrap { overflow-x: auto; }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
-  .val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); }
-  .axis { stroke: var(--axis); }
-  .pick { cursor: pointer; }
-  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .pick:hover .rowbg, .pick:focus-visible .rowbg { fill: var(--grid); }
-  .empty { color: var(--ink-soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-  .legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 </style>
 <div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, theme, locale, timeZone, tokens }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, svg, fmt, pickable, empty, one } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const filter = (value) => {
-      const name = options.set;
-      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
-    };
-    const pickable = (node, row, field, category) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => {
-        urbex.click(row, field);
-        if (category !== undefined) filter(category);
-      };
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
 
-    const empty = (msg) => out.replaceChildren(el('p', { class: 'empty' }, msg));
-    if (!rows.length) return empty(t('Aucun resultat.', 'No results.'));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
 
     const labelField = fields[0];
-    if (!labelField) return empty(t('Il faut un champ de libelle.', 'A label field is needed.'));
+    if (!labelField) return empty(t('Il faut un champ de libellé.', 'A label field is needed.'));
     const seriesField = fields.slice(1).find((f) => rows.some((r) => Array.isArray(r[f])));
-    if (!seriesField) return empty(t('Il faut un champ a plusieurs valeurs pour tracer les courbes.', 'A multi-value field is needed to draw the sparklines.'));
+    if (!seriesField) return empty(t('Il faut un champ à plusieurs valeurs pour tracer les courbes.', 'A multi-value field is needed to draw the sparklines.'));
 
-    const one = (v) => Array.isArray(v) ? (v.map((x) => num(x)).find((x) => x !== null) ?? null) : num(v);
     const numericFields = fields.filter((f) => f !== labelField && f !== seriesField && rows.some((r) => one(r[f]) !== null));
     const unitSuffix = options.unit ? ' ' + String(options.unit) : '';
     const statText = (v) => (v === null ? '—' : fmt(v) + unitSuffix);

@@ -62,7 +62,7 @@ function run(name, source, scenario) {
       virtualConsole,
       beforeParse(window) {
         // Les fichiers de l'application que l'extension charge par une adresse relative.
-        for (const file of scenario.scripts ?? []) window.eval(readFileSync(path.join(dir, file), 'utf8'));
+        for (const [, file] of source.matchAll(/<script src="([^"?]+)[^"]*"/g)) window.eval(readFileSync(path.join(dir, file), 'utf8'));
         Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
         Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
         window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };

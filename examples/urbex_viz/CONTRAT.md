@@ -1,6 +1,6 @@
 # Contrat des visualisations de `urbex_viz`
 
-Chaque visualisation de cette application est **un seul fichier HTML** :
+Chaque visualisation de cette application est **un fichier HTML** :
 `appserver/static/extensions/<nom>.html`, appelé dans un tableau classique par
 `<viz type="urbex_viz.<nom>">` et dans une Suite par `--- extension name=urbex_viz.<nom>`.
 Le fichier se relit à chaque ouverture : pas d'étape de construction.
@@ -37,7 +37,7 @@ urbex.render(({ fields, rows, options, tokens, theme, locale, timeZone }) => { /
 3. **Une couleur ne dit jamais seule un état** : ajouter un mot, un signe ou une icône.
 4. **Pas de `urbex.set` dans la fonction qui dessine** : la recherche repartirait sans fin.
 5. **Ni module, ni police externe, ni réseau** : le cadre les refuse. Un fichier de la même
-   application se charge par une adresse relative (`<script src="world.js">`).
+   application se charge par une adresse relative, comme `commun.js` ou `world.js`.
 6. **Pas de mesure de texte** (`getBBox`, `getComputedTextLength`, `measureText`) : estimer la
    place avec le nombre de caractères, environ 6,2 px par caractère en 11 px.
 7. **Les couleurs calculées viennent de `theme.colors`**, les couleurs écrites dans un style
@@ -46,60 +46,41 @@ urbex.render(({ fields, rows, options, tokens, theme, locale, timeZone }) => { /
    hauteur que l'auteur a fixée (`innerHeight`).
 9. **Les mots affichés suivent la langue** : `t('français', 'English')`.
 
-## Le bloc d'aides commun
+## Les fichiers communs
 
-Copié tel quel dans chaque fichier, avant le dessin :
+Chaque visualisation charge `commun.css` et `commun.js`, posés à côté d'elle, puis demande les aides
+dont elle a besoin :
 
-```js
-const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-const fmt = (v) => (Math.abs(v) >= 1e4 ? cf : nf).format(v);
-const el = (tag, attrs, ...kids) => {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-  }
-  n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-  return n;
-};
-const svg = (tag, attrs, ...kids) => {
-  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-  n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-  return n;
-};
-const pickable = (node, row, field) => {
-  node.setAttribute('role', 'button');
-  node.setAttribute('tabindex', '0');
-  const go = () => urbex.click(row, field);
-  node.addEventListener('click', go);
-  node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-  return node;
-};
+```html
+<link rel="stylesheet" href="commun.css?v=2">
+<div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
+<script>
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, svg, pickable, empty } = commun(recu);
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
+    // …
+  });
+</script>
 ```
 
-`el` et `svg` acceptent `null` et `false` parmi les enfants (ils sont ignorés), ce qui évite les
-`if` dans les listes. Pour un `<button>` HTML, un simple `onclick` suffit : le clavier vient avec.
+| Aide | Rôle |
+|---|---|
+| `t(fr, en)` | le mot dans la langue de la personne |
+| `num`, `one`, `txt`, `flag` | lire une valeur : nombre ou `null`, premier nombre d'une liste, texte, oui ou non |
+| `nf`, `cf`, `fmt`, `pctText` | écrire un nombre : entier, abrégé, l'un ou l'autre selon sa taille, pourcentage |
+| `el`, `svg` | créer un élément ; `null` et `false` sont ignorés parmi les enfants |
+| `empty(texte)` | remplacer le dessin par une phrase, dans `#out` |
+| `pickable(élément, ligne, champ, catégorie)` | rendre cliquable, au clavier aussi ; `catégorie` remplit le jeton confié |
+| `mix`, `lum`, `rgb` | mélanger deux couleurs, choisir un texte noir ou blanc |
+| `niceTicks(min, max, nombre)` | graduations rondes |
 
-## Le style commun
+Après un changement dans un fichier commun, augmenter `?v=` partout : Splunk Web et le navigateur gardent
+l'ancien tant que son adresse ne change pas.
 
-```css
-html { background: var(--surface); }
-svg { display: block; }
-.lbl { fill: var(--ink-soft); font-size: 11px; }
-.val { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-.grid { stroke: var(--grid); }
-.axis { stroke: var(--axis); }
-.pick { cursor: pointer; }
-.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.empty { color: var(--ink-soft); }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-soft); }
-.legend .key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
-```
+`commun.css` donne les classes `.lbl`, `.val`, `.grid`, `.axis`, `.pick`, `.empty`, `.legend` et `.wrap` (défile
+en largeur). Le `<style>` de la visualisation ne garde que ce qui lui est propre.
 
 ## Options communes
 
@@ -123,15 +104,7 @@ Quand `options.set` nomme un jeton que `tokens` contient, un clic sur une catég
 `urbex.set(options.set, valeur)` **en plus** de `urbex.click(row, champ)`. La valeur est celle de la
 catégorie cliquée, en texte. Jamais depuis la fonction qui dessine : seulement depuis le geste.
 
-```js
-const filter = (value) => {
-  const name = options.set;
-  if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
-};
-```
-
-La fonction qui dessine reçoit donc `tokens` en plus des autres clés. Sans jeton confié, `filter`
-ne fait rien : la visualisation se comporte comme avant.
+`pickable` s'en charge quand on lui donne la catégorie. Sans jeton confié, rien ne change.
 
 ## En-tête obligatoire
 

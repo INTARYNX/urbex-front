@@ -32,7 +32,7 @@ export default [
     label: 'une seule ligne, libelle tres long, cible fixe',
     fields: ['libelle', 'valeur'],
     rows: [{ libelle: longLabel, valeur: '37' }],
-    options: { unit: 'evenements', target: '50' },
+    options: { unit: 'événements', target: '50' },
     expect: /sous la cible/,
   },
 ];

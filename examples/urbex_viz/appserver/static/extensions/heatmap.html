@@ -1,74 +1,33 @@
 <!--
   heatmap : une matrice de couleurs, une case par couple de deux champs.
-  Champs :  les deux premiers champs nomment la ligne et la colonne ; la mesure est le premier champ numerique qui suit.
-           Plusieurs lignes pour une meme case sont additionnees.
-  Options : unit (ecrit apres la valeur), color (1 a 8 : couleur de la serie), scale (linear | log),
-            values (0 | 1 : ecrire la valeur dans la case), min, max (bornes de la couleur),
-            fill (1 : occuper la hauteur fixee par l'auteur).
+  Champs :  les deux premiers champs nomment la ligne et la colonne ; la mesure est le premier champ numérique qui suit.
+           Plusieurs lignes pour une même case sont additionnées.
+  Options : unit (écrit après la valeur), color (1 à 8 : couleur de la série), scale (linear | log),
+            values (0 | 1 : écrire la valeur dans la case), min, max (bornes de la couleur),
+            fill (1 : occuper la hauteur fixée par l'auteur).
   Clic :    la ligne de la case.
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  .wrap { overflow-x: auto; }
-  svg { display: block; }
-  .lbl { fill: var(--ink-soft); font-size: 11px; }
   .val { font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
   .cell { cursor: pointer; }
   .cell:hover { stroke: var(--ink); stroke-width: 1.5; }
   .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .scale { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-soft); }
   .scale i { flex: 1; min-width: 40px; height: 8px; border-radius: 2px; }
-  .empty { color: var(--ink-soft); }
 </style>
 <div class="wrap"><div id="out"></div></div>
+<script src="commun.js?v=2"></script>
 <script>
-  urbex.render(({ fields, rows, options, theme, locale }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, nf, cf, el, svg, pickable, mix, lum, empty } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    // Couleurs : le theme donne des valeurs, on les melange pour la gamme.
-    const rgb = (c) => {
-      const s = String(c).trim();
-      if (s[0] === '#') {
-        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
-        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-      }
-      const m = s.match(/[\d.]+/g);
-      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-    };
-    const mix = (a, b, k) => { const [x, y] = [rgb(a), rgb(b)]; return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
-    const lum = (c) => { const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-    const pickable = (node, row, field) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => urbex.click(row, field);
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
 
-    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
     const [rowF, colF] = fields;
     const measure = fields.slice(2).find((f) => rows.some((r) => num(r[f]) !== null));
-    if (!measure) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ numerique en plus des deux champs de la matrice.', 'A numeric field is needed next to the two matrix fields.')));
+    if (!measure) return empty(t('Il faut un champ numérique en plus des deux champs de la matrice.', 'A numeric field is needed next to the two matrix fields.'));
 
     const rowKeys = [...new Set(rows.map((r) => txt(r[rowF])))];
     const colKeys = [...new Set(rows.map((r) => txt(r[colF])))];

@@ -1,18 +1,17 @@
 <!--
-  choropleth : une carte du monde coloree par pays.
-  Champs :  le premier champ nomme le pays : nom anglais (celui de `iplocation`), nom francais, code ISO 3166-1
-           alpha-2 ou numerique. La mesure est le premier champ numerique qui suit ; plusieurs lignes pour un
-           meme pays sont additionnees. Les pays viennent de world.js, un fichier de la meme application.
-  Options : unit (ecrit apres la valeur), color (1 a 8 : couleur de la gamme), min, max (bornes de la gamme),
-            projection (naturalEarth | equirect), values (0 | 1 : ecrire la valeur sur les grands pays),
-            antarctica (1 : montrer l'Antarctique, qui prend la moitie de la carte),
-            set (nom d'un jeton confie : filtre au clic sur le pays),
-            fill (1 : occuper la hauteur fixee par l'auteur).
+  choropleth : une carte du monde colorée par pays.
+  Champs :  le premier champ nomme le pays : nom anglais (celui de `iplocation`), nom français, code ISO 3166-1
+           alpha-2 ou numérique. La mesure est le premier champ numérique qui suit ; plusieurs lignes pour un
+           même pays sont additionnées. Les pays viennent de world.js, un fichier de la même application.
+  Options : unit (écrit après la valeur), color (1 à 8 : couleur de la gamme), min, max (bornes de la gamme),
+            projection (naturalEarth | equirect), values (0 | 1 : écrire la valeur sur les grands pays),
+            antarctica (1 : montrer l'Antarctique, qui prend la moitié de la carte),
+            set (nom d'un jeton confié : filtre au clic sur le pays),
+            fill (1 : occuper la hauteur fixée par l'auteur).
   Clic :    la ligne du pays.
 -->
+<link rel="stylesheet" href="commun.css?v=2">
 <style>
-  html { background: var(--surface); }
-  svg { display: block; }
   .land { stroke: var(--surface); stroke-width: 0.6; stroke-linejoin: round; }
   .land.pick { cursor: pointer; }
   .land.pick:hover { stroke: var(--ink); stroke-width: 1.2; }
@@ -21,12 +20,12 @@
   .scale { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-soft); }
   .scale i { flex: 1; min-width: 40px; height: 8px; border-radius: 2px; }
   .note { margin: 6px 0 0; font-size: 11px; color: var(--ink-soft); }
-  .empty { color: var(--ink-soft); }
 </style>
 <script src="world.js"></script>
 <div id="out"></div>
+<script src="commun.js?v=2"></script>
 <script>
-  // Les contours projetes sont gardes d'un dessin a l'autre : la carte ne change pas de forme.
+  // Les contours projetés sont gardes d'un dessin à l'autre : la carte ne change pas de forme.
   const shapes = {};
   const bounds = (rings) => {
     const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
@@ -43,7 +42,7 @@
     if (shapes[key]) return shapes[key];
     const clamp = (lon) => Math.max(-180, Math.min(180, lon));
     const list = window.urbexWorld.countries
-      // L'Antarctique prend la moitie de la carte : on ne le montre que si l'auteur le demande.
+      // L'Antarctique prend la moitié de la carte : on ne le montre que si l'auteur le demande.
       .filter((country) => polar || country.id !== '010')
       .map((country) => {
         const rings = country.rings.map((ring) => {
@@ -51,14 +50,14 @@
           for (let i = 0; i < ring.length; i += 2) points.push(project(ring[i], ring[i + 1]));
           return points;
         });
-        // Les bornes se prennent sur la carte, pas sur ce qui deborde de l'antimeridien.
+        // Les bornes se prennent sur la carte, pas sur ce qui déborde de l'antimeridien.
         const inMap = country.rings.map((ring) => {
           const points = [];
           for (let i = 0; i < ring.length; i += 2) points.push(project(clamp(ring[i]), ring[i + 1]));
           return points;
         });
         const box = bounds(inMap);
-        // Le plus grand anneau donne le centre du pays, pour y ecrire la valeur.
+        // Le plus grand anneau donne le centre du pays, pour y écrire la valeur.
         const main = inMap.reduce((a, b) => (b.length > a.length ? b : a), inMap[0] ?? []);
         const cx = main.reduce((s, p) => s + p[0], 0) / (main.length || 1);
         const cy = main.reduce((s, p) => s + p[1], 0) / (main.length || 1);
@@ -71,61 +70,17 @@
     return (shapes[key] = { list, box });
   }
 
-  urbex.render(({ fields, rows, options, theme, locale, tokens }) => {
+  urbex.render((recu) => {
+    const { fields, rows, options, theme } = recu;
+    const { t, num, txt, nf, cf, el, svg, pickable, mix, lum, empty } = commun(recu);
     const out = document.querySelector('#out');
-    const t = (fr, en) => (String(locale).startsWith('fr') ? fr : en);
-    const num = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-    const txt = (v) => [v].flat().filter((x) => x !== undefined && x !== null).join(', ');
-    const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const cf = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-    const el = (tag, attrs, ...kids) => {
-      const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) {
-        if (v === undefined || v === null || v === false) continue;
-        if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
-      }
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const svg = (tag, attrs, ...kids) => {
-      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [k, v] of Object.entries(attrs ?? {})) if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
-      n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
-      return n;
-    };
-    const filter = (value) => {
-      const name = options.set;
-      if (name && Object.hasOwn(tokens, name)) urbex.set(name, String(value));
-    };
-    const pickable = (node, row, field, category) => {
-      node.setAttribute('role', 'button');
-      node.setAttribute('tabindex', '0');
-      const go = () => {
-        urbex.click(row, field);
-        if (category !== undefined) filter(category);
-      };
-      node.addEventListener('click', go);
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return node;
-    };
-    const rgb = (c) => {
-      const s = String(c).trim();
-      if (s[0] === '#') {
-        const h = s.length === 4 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1, 7);
-        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-      }
-      const m = s.match(/[\d.]+/g);
-      return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-    };
-    const mix = (a, b, k) => { const [x, y] = [rgb(a), rgb(b)]; return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
-    const lum = (c) => { const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 
-    if (!window.urbexWorld) return out.replaceChildren(el('p', { class: 'empty' }, t('Le fichier world.js de l\'application n\'a pas ete charge.', 'The world.js file of the app did not load.')));
-    if (!rows.length) return out.replaceChildren(el('p', { class: 'empty' }, t('Aucun resultat.', 'No results.')));
+    if (!window.urbexWorld) return empty(t('Le fichier world.js de l\'application n\'a pas été chargé.', 'The world.js file of the app did not load.'));
+    if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
 
     const [nameF] = fields;
     const measure = fields.slice(1).find((f) => rows.some((r) => num(r[f]) !== null));
-    if (!measure) return out.replaceChildren(el('p', { class: 'empty' }, t('Il faut un champ numerique apres le nom du pays.', 'A numeric field is needed after the country name.')));
+    if (!measure) return empty(t('Il faut un champ numérique après le nom du pays.', 'A numeric field is needed after the country name.'));
 
     const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const index = new Map();
@@ -145,7 +100,7 @@
     }
     if (!data.size) {
       const names = [...missed].slice(0, 8).join(', ');
-      return out.replaceChildren(el('p', { class: 'empty' }, t(`Aucun pays reconnu${names ? ` : ${names}` : ''}.`, `No country recognised${names ? `: ${names}` : ''}.`)));
+      return empty(t(`Aucun pays reconnu${names ? ` : ${names}` : ''}.`, `No country recognised${names ? `: ${names}` : ''}.`));
     }
 
     const values = [...data.values()].map((d) => d.value);
@@ -173,7 +128,7 @@
     const px = (x) => ((x - box.x0) * scale).toFixed(1);
     const py = (y) => ((y - box.y0) * scale).toFixed(1);
 
-    const root = svg('svg', { width, height: H, role: 'img', 'aria-label': t(`${data.size} pays representes`, `${data.size} countries shown`) });
+    const root = svg('svg', { width, height: H, role: 'img', 'aria-label': t(`${data.size} pays représentés`, `${data.size} countries shown`) });
     for (const { country, rings, box: b, cx, cy } of list) {
       const d = rings.map((ring) => `M${ring.map(([x, y]) => `${px(x)},${py(y)}`).join('L')}Z`).join('');
       const entry = data.get(country.id);
