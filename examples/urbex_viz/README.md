@@ -7,9 +7,14 @@ isolé du front, sans session, sans réseau et sans droit particulier. Elles se 
 affichages natifs — thème clair et sombre, jetons, clic qui joue le `<drilldown>`, clavier, largeurs
 étroites.
 
-**Limite à connaître** : elles ne se lisent que dans le front qui sait les lire. Dans Splunk Web, un
-panneau `<viz type="urbex_viz.nom">` affiche un simple tableau : Splunk attend d'autres objets (des
-visualisations `visualization.js`) pour ce genre de panneau.
+**Dans Splunk Web aussi** : le même tableau, avec les mêmes panneaux `<viz type="urbex_viz.nom">`, s'ouvre
+dans Splunk. Les visualisations y figurent dans le choix d'affichage, avec leurs options dans « Format ».
+`tools/splunk.mjs` fabrique les fichiers que Splunk attend ; le dessin reste celui de `extensions/<nom>.html`.
+
+- Dans un `<drilldown>`, écrire `$row.champ$` : Splunk ne remplit pas `$click.value$` pour ces panneaux.
+- Avec l'option `set`, un clic change le jeton sans ouvrir la recherche ; un `<drilldown>` écrit est joué aussi.
+- `set` et `urbex.tokens` à `form.choix` remplissent la saisie `choix` ; à `choix`, seulement le jeton.
+- Les Suites ne se voient que dans le front.
 
 Ce que le front dessine déjà (colonnes, barres, courbes, aires, secteurs, nuages, bulles, jauges,
 tableaux, valeurs uniques, événements, cartes à points, petits graphiques) n'est pas refait ici :
@@ -206,6 +211,7 @@ le vérifie, avec la présence des fichiers et la cohérence des jetons.
 | `node tools/check-set.mjs` | vérifie le filtrage au clic : un clic et la touche Entrée changent le jeton confié, et rien ne part quand aucun jeton n'est confié |
 | `node tools/check-galerie.mjs` | vérifie `galerie.xml` : XML lisible, pas de « `\r` » littéral dans les recherches, fichiers présents, jetons cohérents |
 | `node tools/build-world.mjs` | refabrique `world.js` à partir de Natural Earth |
+| `node tools/splunk.mjs` | refabrique `appserver/static/visualizations/` et `default/visualizations.conf` pour Splunk Web ; `--check` dit s'ils sont à jour |
 | `node tools/doc.mjs` | régénère le catalogue ci-dessus à partir des en-têtes des fichiers |
 
 `tools/fixtures/<nom>.mjs` donne les données d'essai de chaque visualisation ; `CONTRAT.md` dit ce

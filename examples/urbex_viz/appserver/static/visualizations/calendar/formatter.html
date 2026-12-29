@@ -1,0 +1,20 @@
+<form class="splunk-formatter-section" section-label="Options">
+  <splunk-control-group label="unit" help="écrit après la valeur">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.unit"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="color" help="1 à 8 : couleur de la série, défaut 1">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.color"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="min" help="bornes de la couleur">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.min"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="max" help="bornes de la couleur">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.max"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="firstDay" help="1 = lundi par défaut, 0 = dimanche">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.firstDay"></splunk-text-input>
+  </splunk-control-group>
+  <splunk-control-group label="values" help="0 | 1 : écrire la valeur dans la case quand la place le permet">
+    <splunk-text-input name="{{VIZ_NAMESPACE}}.values"></splunk-text-input>
+  </splunk-control-group>
+</form>

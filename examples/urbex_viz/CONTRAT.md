@@ -79,6 +79,10 @@ dont elle a besoin :
 Après un changement dans un fichier commun, augmenter `?v=` partout : Splunk Web et le navigateur gardent
 l'ancien tant que son adresse ne change pas.
 
+Après un changement d'en-tête, d'option, de `tools/adaptateur.js` ou du cadre du front (`web/src/extension`),
+lancer `node tools/splunk.mjs`. Avant de livrer, augmenter `build` dans `default/app.conf` : c'est lui qui fait
+relire aux navigateurs les fichiers de Splunk Web.
+
 `commun.css` donne les classes `.lbl`, `.val`, `.grid`, `.axis`, `.pick`, `.empty`, `.legend` et `.wrap` (défile
 en largeur). Le `<style>` de la visualisation ne garde que ce qui lui est propre.
 

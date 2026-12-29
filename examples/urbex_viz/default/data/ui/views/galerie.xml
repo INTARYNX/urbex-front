@@ -69,8 +69,8 @@ Egypt,380"
         </search>
         <option name="urbex_viz.choropleth.unit">événements</option>
         <option name="urbex_viz.choropleth.color">$couleur$</option>
-        <option name="urbex.tokens">choix</option>
-        <option name="urbex_viz.choropleth.set">choix</option>
+        <option name="urbex.tokens">form.choix</option>
+        <option name="urbex_viz.choropleth.set">form.choix</option>
       </viz>
     </panel>
   </row>
@@ -148,8 +148,8 @@ Livraison,380"
         </search>
         <option name="urbex_viz.funnel.unit">personnes</option>
         <option name="urbex_viz.funnel.color">$couleur$</option>
-        <option name="urbex.tokens">choix</option>
-        <option name="urbex_viz.funnel.set">choix</option>
+        <option name="urbex.tokens">form.choix</option>
+        <option name="urbex_viz.funnel.set">form.choix</option>
       </viz>
     </panel>
     <panel>
@@ -169,8 +169,8 @@ Livraison,380"
         </search>
         <option name="urbex_viz.pareto.unit">requêtes</option>
         <option name="urbex_viz.pareto.color">$couleur$</option>
-        <option name="urbex.tokens">choix</option>
-        <option name="urbex_viz.pareto.set">choix</option>
+        <option name="urbex.tokens">form.choix</option>
+        <option name="urbex_viz.pareto.set">form.choix</option>
       </viz>
     </panel>
   </row>
@@ -208,8 +208,8 @@ notification,560"
 | table service duree]]></query>
         </search>
         <option name="urbex_viz.boxplot.unit">ms</option>
-        <option name="urbex.tokens">choix</option>
-        <option name="urbex_viz.boxplot.set">choix</option>
+        <option name="urbex.tokens">form.choix</option>
+        <option name="urbex_viz.boxplot.set">form.choix</option>
       </viz>
     </panel>
     <panel>
@@ -286,8 +286,8 @@ app-01,20 22 21 24 23 25 26 24 22 20"
         </search>
         <option name="urbex_viz.sparklines.unit">%</option>
         <option name="urbex_viz.sparklines.color">$couleur$</option>
-        <option name="urbex.tokens">choix</option>
-        <option name="urbex_viz.sparklines.set">choix</option>
+        <option name="urbex.tokens">form.choix</option>
+        <option name="urbex_viz.sparklines.set">form.choix</option>
       </viz>
     </panel>
   </row>
@@ -327,8 +327,8 @@ Audit,180,Interne"
         </search>
         <option name="urbex_viz.treemap.unit">événements</option>
         <option name="urbex_viz.treemap.color">$couleur$</option>
-        <option name="urbex.tokens">choix</option>
-        <option name="urbex_viz.treemap.set">choix</option>
+        <option name="urbex.tokens">form.choix</option>
+        <option name="urbex_viz.treemap.set">form.choix</option>
       </viz>
     </panel>
   </row>
@@ -352,8 +352,8 @@ Paiement,Livraison,380"
         </search>
         <option name="urbex_viz.sankey.unit">visites</option>
         <option name="urbex_viz.sankey.color">$couleur$</option>
-        <option name="urbex.tokens">choix</option>
-        <option name="urbex_viz.sankey.set">choix</option>
+        <option name="urbex.tokens">form.choix</option>
+        <option name="urbex_viz.sankey.set">form.choix</option>
       </viz>
     </panel>
   </row>
