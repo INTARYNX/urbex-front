@@ -1,4 +1,4 @@
-// Modifie un tableau Simple XML sans toucher à ce qu'il contient d'autre : tout passe par le document lui-même.
+// Modifies a Simple XML dashboard without touching what else it contains: everything goes through the document itself.
 import { names, substitute } from './tokens.js';
 
 export const VISUALS = ['chart', 'table', 'single', 'event', 'map', 'html'];
@@ -9,7 +9,7 @@ export const sub = (node, ...tags) => subs(node, ...tags)[0];
 export const textAt = (node, tag) => sub(node, tag)?.textContent ?? '';
 const root = (node) => (node.documentElement ?? node.ownerDocument.documentElement);
 
-// Rang des balises dans leur parent, tel que Splunk les écrit.
+// Rank of the tags in their parent, as Splunk writes them.
 const ORDER = ['label', 'description', 'init', 'title', 'search', 'fieldset', 'row', 'choice', 'fieldForLabel', 'fieldForValue', 'prefix', 'suffix', 'valuePrefix', 'valueSuffix', 'delimiter',
   'default', 'initialValue', 'selectFirstChoice', 'change', 'query', 'earliest', 'latest', 'sampleRatio', 'refresh', 'refreshType', 'fields', 'option', 'format', 'drilldown'];
 const rank = (node) => ORDER.indexOf(node.tagName);
@@ -20,7 +20,7 @@ export function write(doc, before = '') {
   return head ? `${head}\n${xml}` : xml;
 }
 
-/** Position d'un nœud, valable après relecture du même texte. */
+/** Position of a node, valid after rereading the same text. */
 export function pathOf(node) {
   const path = [];
   for (let n = node; n?.parentElement; n = n.parentElement) path.unshift([...n.parentElement.children].indexOf(n));
@@ -28,12 +28,12 @@ export function pathOf(node) {
 }
 export const nodeAt = (doc, path) => path?.reduce((n, i) => n?.children[i], doc.documentElement);
 
-// Insertion et retrait, avec les retours à la ligne.
+// Insertion and removal, with line breaks.
 const pad = (node) => { let n = 0; for (let p = node; p.parentElement; p = p.parentElement) n++; return `\n${'  '.repeat(n)}`; };
 export function insert(parent, node, before = null) {
   const doc = parent.ownerDocument;
   if (!parent.lastChild || parent.lastChild.nodeType !== 3) parent.append(doc.createTextNode(pad(parent)));
-  // Se placer après l'espace qui précède `before`, ou avant celui qui ferme le parent.
+  // Stand after the space that precedes `before`, or before the one that closes the parent.
   parent.insertBefore(node, before ?? parent.lastChild);
   if (before) parent.insertBefore(doc.createTextNode(pad(before)), before);
   else parent.insertBefore(doc.createTextNode(pad(node)), node);
@@ -51,7 +51,7 @@ export function remove(node) {
   if (parent?.tagName === 'row' && !parent.children.length) detach(parent);
 }
 
-/** Crée `<tag attributs>` ; `content` : texte, ou liste de nœuds. */
+/** Creates `<tag attributes>`; `content`: text, or list of nodes. */
 export function make(near, tag, attributes = {}, content = '') {
   const node = (near.ownerDocument ?? near).createElement(tag);
   for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, v);
@@ -60,7 +60,7 @@ export function make(near, tag, attributes = {}, content = '') {
   return node;
 }
 
-/** Range un nouvel enfant à sa place habituelle. */
+/** Puts a new child in its usual place. */
 export function place(parent, node) {
   const r = rank(node);
   return insert(parent, node, r < 0 ? null : [...parent.children].find((c) => rank(c) > r || (rank(c) < 0 && !['option', 'format', 'drilldown', 'change', 'row'].includes(node.tagName))) ?? null);
@@ -72,7 +72,7 @@ function fill(node, text) {
   else node.textContent = text;
 }
 
-/** Texte d'un enfant ; vide, l'enfant disparaît sauf demande contraire. */
+/** Text of a child; empty, the child disappears unless asked otherwise. */
 export function setText(node, tag, text, { keep = false } = {}) {
   const found = sub(node, tag);
   if (!text && !keep) return void (found && remove(found));
@@ -108,7 +108,7 @@ export function setVisual(node, type) {
   return rename(node, type);
 }
 
-// Nouveaux éléments.
+// New elements.
 export function newVisual(near, type, { title = '', query = '', earliest = '-24h@h', latest = 'now' } = {}) {
   if (type === 'html') return make(near, 'html', {}, [make(near, 'p', {}, title || '…')]);
   const search = make(near, 'search', {}, [make(near, 'query', {}, query), make(near, 'earliest', {}, earliest), make(near, 'latest', {}, latest)]);
@@ -117,7 +117,7 @@ export function newVisual(near, type, { title = '', query = '', earliest = '-24h
   return node;
 }
 
-/** Panneau neuf, sur une nouvelle ligne avant `before` (à la fin sinon). */
+/** New panel, on a new row before `before` (at the end otherwise). */
 export function addRow(doc, content, before = null) {
   const top = root(doc);
   const panel = make(doc, 'panel', {}, content ? [content] : []);
@@ -126,7 +126,7 @@ export function addRow(doc, content, before = null) {
   return panel;
 }
 
-/** Ajoute un panneau au texte d'un tableau, sur une nouvelle ligne ou à côté du dernier. */
+/** Adds a panel to the text of a dashboard, on a new row or beside the last one. */
 export function withPanel(xml, type, settings, beside = false) {
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
   const node = newVisual(doc, type, settings);
@@ -136,7 +136,7 @@ export function withPanel(xml, type, settings, beside = false) {
   return write(doc, xml);
 }
 
-/** Tableau vide, et le nom de fichier tiré de son titre. */
+/** Empty dashboard, and the file name drawn from its title. */
 export function blank(title) {
   const doc = new DOMParser().parseFromString('<dashboard version="1.1">\n</dashboard>', 'text/xml');
   setText(doc.documentElement, 'label', title.replaceAll('$', () => '$$'));
@@ -146,7 +146,7 @@ export const slug = (title) => title.normalize('NFD').replace(/[\u0300-\u036f]/g
 
 export function addInput(doc, type, label) {
   let top = root(doc);
-  // Un tableau à saisies s'appelle <form>.
+  // A dashboard with inputs is called <form>.
   if (top.tagName === 'dashboard') top = rename(top, 'form');
   const fieldset = sub(top, 'fieldset') ?? place(top, make(doc, 'fieldset', { submitButton: 'false' }));
   const taken = new Set([...doc.querySelectorAll('input')].map((i) => i.getAttribute('token')));
@@ -164,7 +164,7 @@ export function addInput(doc, type, label) {
   return node;
 }
 
-// Remet le retrait d'un morceau neuf ou déplacé, sans toucher aux textes.
+// Sets the indentation of a new or moved piece again, without touching the texts.
 function reindent(node) {
   if (node.tagName === 'html') return;
   const mixed = [...node.childNodes].some((c) => c.nodeType !== 1 && c.nodeType !== 8 && c.data?.trim());
@@ -179,7 +179,7 @@ function reindent(node) {
 
 export function duplicate(node) {
   const copy = node.cloneNode(true);
-  // Un identifiant ou un jeton de saisie ne sert qu'une fois.
+  // An identifier or an input token is only used once.
   for (const n of [copy, ...copy.querySelectorAll('*')]) {
     if (copy.tagName === 'html' || n.closest('html')) continue;
     n.removeAttribute('id');
@@ -189,7 +189,7 @@ export function duplicate(node) {
   return copy;
 }
 
-/** Déplace un panneau ou un élément dans `parent`, avant `before`. */
+/** Moves a panel or an element into `parent`, before `before`. */
 export function moveTo(node, parent, before = null) {
   if (node === before || node.contains(parent)) return node;
   const from = node.parentElement;
@@ -199,7 +199,7 @@ export function moveTo(node, parent, before = null) {
   if (from !== parent && from.tagName === 'row' && !from.children.length) detach(from);
   return node;
 }
-/** Déplace un panneau sur une ligne à lui, avant la ligne `before`. */
+/** Moves a panel onto a row of its own, before the row `before`. */
 export function moveToRow(panel, before = null) {
   const from = panel.parentElement;
   if (from.children.length === 1 && (from === before || from.nextElementSibling === before)) return panel;
@@ -207,7 +207,7 @@ export function moveToRow(panel, before = null) {
   return moveTo(panel, row);
 }
 
-/** Un pas à gauche, à droite, en haut ou en bas ; rend false si c'est impossible. */
+/** One step left, right, up or down; returns false if it is impossible. */
 export function step(node, way) {
   const parent = node.parentElement;
   if (way === 'left' || (way === 'up' && node.tagName !== 'panel')) {
@@ -219,7 +219,7 @@ export function step(node, way) {
     if (!next) return false;
     moveTo(node, parent, next.nextElementSibling);
   } else {
-    // D'une ligne à l'autre ; seul sur la première ou la dernière, il ne bouge plus.
+    // From one row to another; alone on the first or the last, it no longer moves.
     const near = way === 'up' ? parent.previousElementSibling : parent.nextElementSibling;
     const alone = parent.children.length === 1;
     if (near?.tagName === 'row') {
@@ -231,7 +231,7 @@ export function step(node, way) {
   return true;
 }
 
-/** Réécrit les anciennes balises comme le fait l'éditeur de Splunk : <panel> autour des éléments, <search> pour les recherches. */
+/** Rewrites the old tags as Splunk's editor does: <panel> around the elements, <search> for the searches. */
 export function modernize(doc) {
   for (const row of subs(root(doc), 'row')) {
     const loose = [...row.children].filter((c) => c.tagName !== 'panel');
@@ -279,10 +279,10 @@ export function modernize(doc) {
   }
 }
 
-// Fournis par Splunk au moment du clic, de la fin d'une recherche ou de la saisie.
+// Supplied by Splunk at the time of the click, of the end of a search or of the input.
 const GIVEN = /^(click|row|result|job|trellis|form)\.|^env:|^(value|label|earliest|latest|start|end)$/;
 
-/** Jetons du tableau : `{ nom: { set: [balises], used: [nœuds] } }`. */
+/** Tokens of the dashboard: `{ name: { set: [tags], used: [nodes] } }`. */
 export function tokensOf(doc) {
   const out = {};
   const at = (name) => (out[name] ??= { set: [], used: [] });

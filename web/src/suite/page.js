@@ -1,4 +1,4 @@
-// Une Suite est un texte : des pages « === », faites de blocs « --- », un composant et sa recherche.
+// A Suite is a text: "===" pages, made of "---" blocks, a component and its search.
 //   title="Web" range=-7d
 //   === host title="Host $name$"
 //   --- table title="Codes" link="status?code=$row.status$"
@@ -15,20 +15,20 @@ export const ATTRIBUTES = {
   extension: ['name', 'title', 'link', 'options', 'sets', 'height', 'width'],
 };
 export const CHARTS = ['line', 'area', 'column', 'bar', 'pie'];
-// Largeurs d'un bloc, en douzièmes de la page.
+// Widths of a block, in twelfths of the page.
 export const WIDTHS = { '1/2': 6, '1/3': 4, '2/3': 8, '1/4': 3, '3/4': 9 };
-// Déjà pris par les autres adresses de l'application.
+// Already taken by the other addresses of the application.
 const RESERVED = /^(p|d|q|r|alerts|page|tab|earliest|latest)$/;
 
 const plain = (name) => /^[a-z_]\w*$/i.test(name) && !RESERVED.test(name);
 
-/** Valeur par défaut d'un champ qui ne filtre pas. */
+/** Default value of a field that does not filter. */
 export const EVERY = '*';
 
 /**
- * Lit une Suite. `names` d'une page : les paramètres qu'elle attend ; `inputs` : ses champs ;
- * `defaults` : la valeur d'un champ que l'adresse ne donne pas ; `tabs` : ses onglets, sous les blocs
- * communs. `uses` d'un bloc : ses paramètres.
+ * Reads a Suite. `names` of a page: the parameters it expects; `inputs`: its fields;
+ * `defaults`: the value of a field the address does not give; `tabs`: its tabs, under the common
+ * blocks. `uses` of a block: its parameters.
  */
 export function parse(source) {
   const suite = { title: '', range: '-24h', pages: [] };
@@ -55,14 +55,14 @@ export function parse(source) {
   let page;
   let blocks;
   let places;
-  // Champs propres au bloc lu : ils ne viennent pas de l'adresse.
+  // Fields specific to the block read: they do not come from the address.
   let own = [];
-  // Bloc qui écrit, tant que ne le suivent que des descriptions de ses champs.
+  // Block that writes, as long as only descriptions of its fields follow it.
   let writer;
   const links = [];
   const link = (target, line) => { checkLink(target, line); links.push([target, line]); };
 
-  // Paramètres d'un texte ; `$row.…$` n'a de sens que dans le lien d'un tableau.
+  // Parameters of a text; `$row.…$` only makes sense in the link of a table.
   const use = (text, line, row = false) => [...(text ?? '').matchAll(TOKEN)].filter((m) => m[1]).map((m) => {
     if (row && m[1].startsWith('row.') && !m[2]) return m;
     if (m[2] || !plain(m[1])) fail(line, tr('“{token}” cannot be used here. A parameter is a plain name, always escaped, without a filter; write $$ for a dollar sign.', { token: m[0] }));
@@ -95,7 +95,7 @@ export function parse(source) {
       page.names = names;
       continue;
     }
-    // Une recherche et ses paramètres, chacun à une place où ses guillemets le protègent.
+    // A search and its parameters, each in a place where its quotes protect it.
     const search = () => {
       for (const m of use(text, line)) {
         if (!alone(text, m)) fail(line, tr('{token} must stand alone as a value, outside quotes and macros: host={token}', { token: m[0] }));
@@ -197,7 +197,7 @@ export function parse(source) {
     const name = target.split('?')[0];
     if (!/^https?:/i.test(target) && !suite.pages.some((p) => p.name === name)) fail(line, tr('No page named “{name}”.', { name }));
   }
-  // Plusieurs valeurs ne tiennent que dans une liste. Vérifié à la fin : un champ peut suivre la recherche qu'il filtre.
+  // Several values only fit in a list. Checked at the end: a field may follow the search it filters.
   for (const p of suite.pages) {
     const several = p.inputs.filter((i) => i.multiple).map((i) => i.name);
     const wrong = p.places.find((u) => several.includes(u.name) && !u.listed);
@@ -216,10 +216,10 @@ export function parse(source) {
   return suite;
 }
 
-// Une page aux longueurs démesurées bloquerait le navigateur.
+// A page with excessive lengths would freeze the browser.
 const MOST = 500;
 
-/** Remplace chaque « include » par les blocs de la page visée ; les paramètres et les champs suivent. */
+/** Replaces each "include" with the blocks of the targeted page; the parameters and fields follow. */
 function included(sections) {
   const pages = new Map();
   let own;
@@ -227,7 +227,7 @@ function included(sections) {
     if (s.type === 'page') pages.set(s.name, (own = []));
     else own?.push(s);
   }
-  // Une page déjà développée ne l'est pas une seconde fois.
+  // A page already expanded is not expanded a second time.
   const done = new Map();
   const expand = (name, above) => done.get(name) ?? done.set(name, pages.get(name).flatMap((s) => {
     if (s.type !== 'include') return s;
@@ -237,7 +237,7 @@ function included(sections) {
     if (!pages.has(target)) fail(s.line, tr('No page named “{name}”.', { name: target }));
     if ([...above, name].includes(target)) fail(s.line, tr('the page “{name}” would include itself.', { name: target }));
     const inside = expand(target, [...above, name]);
-    // Les blocs écrits après l'inclusion tomberaient dans le dernier de ces onglets.
+    // Blocks written after the inclusion would fall into the last of these tabs.
     if (inside.some((i) => i.type === 'tab')) fail(s.line, tr('the page “{name}” has tabs, it cannot be included.', { name: target }));
     if (inside.length > MOST) fail(s.line, tr('this page has too many blocks.'));
     return inside;
@@ -266,8 +266,8 @@ function attributes(component, text, line) {
   return out;
 }
 
-// Un paramètre devient une chaîne entre guillemets : il doit être une valeur entière, hors chaîne,
-// hors macro ou commentaire, et jamais à la place d'une commande.
+// A parameter becomes a quoted string: it must be a whole value, outside a string,
+// outside a macro or comment, and never in place of a command.
 const CLOSED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|\\./gs;
 function alone(query, { 0: token, index }) {
   const before = query.slice(0, index);
@@ -276,24 +276,24 @@ function alone(query, { 0: token, index }) {
 
 const listed = (query, { 0: token, index }) => /\bIN\s*\(([^()]*,)?\s*$/i.test(query.slice(0, index)) && /^\s*[,)]/.test(query.slice(index + token.length));
 
-// La destination est écrite dans la page, jamais tirée d'un paramètre, et rien d'autre n'agit. Une
-// macro ou un commentaire (`) cacherait une commande à la confirmation.
+// The destination is written in the page, never drawn from a parameter, and nothing else acts. A
+// macro or a comment (`) would hide a command from the confirmation.
 const TABLE = /^outputlookup\s+((?:\w+=\w+\s+)*)("?)([\w.-]+)\2((?:\s+\w+=\w+)*)$/i;
 const INDEX = /^collect((?:\s+(?:index|source|sourcetype|host|marker|addtime)=(?:"[^"\\$]*"|[^\s"$]+))+)$/i;
 
-/** Où écrit une recherche : { target, mode }, `mode` vaut add, replace ou index. */
+/** Where a search writes: { target, mode }, `mode` is add, replace or index. */
 function destination(query, line) {
   if (query.includes('`')) fail(line, tr('a search that writes takes no macro and no comment.'));
   const last = commands(query).at(-1);
   const [, before, , table, after] = last.match(TABLE) ?? [];
-  // Les index internes (« _… ») restent au serveur.
+  // Internal indexes ("_…") remain the server's.
   const given = [...(last.match(INDEX)?.[1] ?? '').matchAll(/(\w+)=(?:"([^"]*)"|(\S+))/g)].filter((m) => /^index$/i.test(m[1])).map((m) => m[2] ?? m[3]);
   const index = given.length === 1 && /^[a-z0-9][\w-]*$/i.test(given[0]) ? given[0] : undefined;
   if (!(table || index) || [...query.matchAll(new RegExp(RISKY, 'gi'))].length !== 1) fail(line, tr('end the search with a single outputlookup or collect, its destination written here: | outputlookup append=true notes.csv'));
   return index ? { target: index, mode: 'index' } : { target: table, mode: /\bappend=(t|true|1)\b/i.test(`${before}${after}`) ? 'add' : 'replace' };
 }
 
-/** Seuils d'une valeur unique : du vert au rouge, ou l'inverse s'ils décroissent. */
+/** Thresholds of a single value: from green to red, or the reverse if they decrease. */
 function levels(text, line) {
   if (!text) return undefined;
   const list = text.split(',').map((v) => (v.trim() ? Number(v) : NaN));
@@ -304,18 +304,18 @@ function levels(text, line) {
   return down ? { steps: list.toReversed(), colors: colors.toReversed(), down } : { steps: list, colors, down };
 }
 
-// Même entre guillemets, « * » et une plage d'adresses élargissent une recherche, et rien ne les échappe.
-// urbex retire aussi les commentaires ``` écrits dans une chaîne.
+// Even between quotes, "*" and an address range widen a search, and nothing escapes them.
+// urbex also removes the ``` comments written in a string.
 const WIDE = /\*|```|(^|\s)([\d.]+|[\da-f:]*:[\da-f:.]*)\/\d+(\s|$)/i;
 
-// Dans un `eval`, une chaîne n'est qu'une valeur : elle n'élargit rien.
+// In an `eval`, a string is only a value: it widens nothing.
 const harmless = (query, name) => {
   const token = `$${name}$`;
   const [first, ...rest] = commands(query);
   return !first.includes(token) && rest.every((c) => !c.includes(token) || (/^eval\s/i.test(c) && !c.includes('[')));
 };
 
-/** Pose les paramètres dans une recherche, entre guillemets et échappés. `defaults` : écrites par l'auteur, ces valeurs peuvent tout prendre. */
+/** Places the parameters in a search, between quotes and escaped. `defaults`: written by the author, these values may take anything. */
 export function fillSearch(query, get, defaults) {
   const { text, missing } = substitute(query, (name) => {
     const value = get(name);
@@ -327,17 +327,17 @@ export function fillSearch(query, get, defaults) {
   return text;
 }
 
-// Une autre page, ou une adresse http(s) dont le serveur est écrit dans la page.
+// Another page, or an http(s) address whose server is written in the page.
 function checkLink(target, line) {
   if (!/^[\w-]+(\?(?!(.*&)?(p|page)=)[^#\s]*)?$/.test(target) && !/^https?:\/\/[\w.-]+(:\d+)?([/?#]\S*)?$/i.test(target)) fail(line, tr('“{target}” is neither a page nor an http address.', { target }));
 }
 
 const checkRange = (range, line) => MODIFIER.test(range) || fail(line, tr('“{value}” is not a period. Use -7d or @d, for example.', { value: range }));
 
-// Écriture de Splunk ; une recherche en temps réel (« rt ») ne finirait pas.
+// Splunk's writing; a real-time search ("rt") would never finish.
 export const MODIFIER = /^(?!rt)[-+@\w.]{1,40}$/;
 
-/** Période d'une page : celle de l'adresse, sinon la sienne. */
+/** Time range of a page: that of the address, otherwise its own. */
 export function period(page, get) {
   const [earliest, latest] = [get('earliest'), get('latest')];
   const range = earliest || latest ? { earliest: earliest ?? '0', latest: latest ?? 'now' } : { earliest: page.range, latest: 'now' };
@@ -346,9 +346,9 @@ export function period(page, get) {
 }
 
 /**
- * Adresse d'un lien, valeurs encodées ; undefined s'il en manque une. Vers une page de la même
- * Suite, la période de l'adresse suit, sauf si le lien donne la sienne. Un champ resté sur « tous »
- * ne se transmet pas : la page visée prend sa propre valeur. Plusieurs valeurs se répètent.
+ * Address of a link, values encoded; undefined if one is missing. Towards a page of the same
+ * Suite, the time range of the address follows, unless the link gives its own. A field left on "all"
+ * is not passed on: the targeted page takes its own value. Several values are repeated.
  */
 export function linkTo(target, get) {
   if (!/^https?:/i.test(target) && target.includes('?')) {
@@ -369,7 +369,7 @@ export function linkTo(target, get) {
   return `#${new URLSearchParams(next)}`;
 }
 
-/** Choix d'un champ : ses valeurs, ou la première colonne de sa recherche, que `label` peut nommer. */
+/** Choices of a field: its values, or the first column of its search, which `label` can name. */
 export function choices(input, found) {
   const fields = found?.fields ?? [];
   const value = fields.find((f) => !f.startsWith('_') && (f !== 'label' || fields.length === 1));
@@ -380,7 +380,7 @@ export function choices(input, found) {
   return [...list].map(([v, name]) => ({ value: v, label: name }));
 }
 
-/** Rôle des colonnes d'une liste : `title`, sinon la première, puis `description`, puis les autres. */
+/** Role of the columns of a list: `title`, otherwise the first one, then `description`, then the others. */
 export function roles(fields) {
   const kept = fields.filter((f) => !f.startsWith('_') || f === '_time' || f === '_raw');
   const title = kept.includes('title') ? 'title' : kept.find((f) => f !== 'description') ?? kept[0];
@@ -388,13 +388,13 @@ export function roles(fields) {
   return { title, description, details: kept.filter((f) => f !== title && f !== description) };
 }
 
-/** Coche ou décoche une valeur ; « tous » et un choix précis s'excluent. */
+/** Ticks or unticks a value; "all" and a precise choice exclude each other. */
 export function toggle(chosen, value, checked) {
   if (!checked) return chosen.filter((v) => v !== value);
   return value === EVERY ? [EVERY] : [...chosen.filter((v) => v !== EVERY), value];
 }
 
-/** Valeur d'un paramètre : celle de l'adresse, sinon la valeur par défaut ; une liste pour un champ à plusieurs choix. */
+/** Value of a parameter: that of the address, otherwise the default value; a list for a multiple-choice field. */
 export function reader(page, params) {
   const several = new Set(page.inputs.filter((i) => i.multiple).map((i) => i.name));
   return (name) => {
@@ -405,8 +405,8 @@ export function reader(page, params) {
 }
 
 /**
- * Blocs d'une page, par ligne : ceux qui ont une largeur, tant qu'ils y tiennent, et les valeurs
- * uniques sans largeur qui se suivent.
+ * Blocks of a page, per row: those that have a width, as long as they fit, and the single
+ * values without width that follow each other.
  */
 export const rows = (blocks) => blocks.reduce((out, b) => {
   const row = out.at(-1);
@@ -416,7 +416,7 @@ export const rows = (blocks) => blocks.reduce((out, b) => {
   return out;
 }, []);
 
-/** Adresse après un choix : les listes qui en dépendent repartent de leur valeur par défaut. */
+/** Address after a choice: the lists that depend on it start again from their default value. */
 export function choose(page, params, input, value) {
   const next = new URLSearchParams(params);
   const cleared = new Set();
@@ -431,9 +431,9 @@ export function choose(page, params, input, value) {
   return String(next);
 }
 
-/** Page et onglet écrits à cet endroit du texte. */
+/** Page and tab written at this place of the text. */
 export function placeAt(source, at) {
-  // La ligne du curseur compte en entier.
+  // The line of the cursor counts in full.
   const end = source.indexOf('\n', at);
   const before = source.slice(0, end < 0 ? undefined : end);
   const start = [...before.matchAll(/^===[ \t]+([\w-]+)/gm)].at(-1);
@@ -442,13 +442,13 @@ export function placeAt(source, at) {
   return { page: start[1], tab: tab?.[1] };
 }
 
-/** Début d'une page dans le texte. */
+/** Start of a page in the text. */
 export const startOf = (source, name) => Math.max(0, source.search(new RegExp(`^===[ \\t]+${name}(?![\\w-])`, 'm')));
 
-/** Adresse d'une Suite, avec les paramètres d'un lien de tableau classique : `suite?page=host&name=…`. */
+/** Address of a Suite, with the parameters of a classic dashboard link: `suite?page=host&name=…`. */
 export const suiteHash = (app, name, params = []) => String(new URLSearchParams([['p', `${app}/${name}`], ...[...params].filter(([k]) => k !== 'p' && k !== 'd')]));
 
-/** Markdown réduit : titres, listes, gras, code, liens. Rend des nœuds, jamais du HTML. */
+/** Reduced Markdown: headings, lists, bold, code, links. Returns nodes, never HTML. */
 function markdown(text, onlink) {
   const inline = (s) => {
     const out = [];

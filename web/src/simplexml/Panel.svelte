@@ -30,7 +30,7 @@
   {:catch e}<section class="card"><p class="error">{tr('Panel “{name}”: {error}', { name: panel.ref, error: e.message })}</p></section>{/await}
 {:else}
   {#if edit}<Part node={panel.node} name={tr('Panel')} {edit}>{@render body()}</Part>{:else}
-    <!-- Un panneau masqué garde ses recherches : elles peuvent poser des jetons. -->
+    <!-- A hidden panel keeps its searches: they may set tokens. -->
     <div class="dashboard-cell" id={panel.id || undefined} style:width hidden={!board.filled(panel)}>{@render body()}</div>
   {/if}
 {/if}

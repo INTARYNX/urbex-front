@@ -9,7 +9,7 @@ import { unwrap, wrap } from './view.js';
 globalThis.DOMParser = new JSDOM('').window.DOMParser;
 
 const from = (values) => (name) => (Object.hasOwn(values, name) ? values[name] : undefined);
-// Une page seule, dont les liens peuvent viser quelques autres.
+// A single page, whose links may target a few others.
 const others = ['host', 'hosts', 'status'].map((n) => `\n=== ${n}`).join('');
 const parse = (blocks) => parseSuite(`=== x\n${blocks}${others}`).pages[0];
 const table = (query, attributes = '') => parse(`--- table ${attributes}\n${query}`);
@@ -32,7 +32,7 @@ test('une Suite fautive le dit, avec la ligne', () => {
   ]) assert.throws(() => parseSuite(source), new RegExp(`${line}\\b`), source);
 });
 
-// Une valeur reste une seule chaîne, quoi qu'elle contienne.
+// A value remains a single string, whatever it contains.
 const ATTACKS = [
   'x" | delete | search "', 'x\\" | delete | search \\"', 'x\\', '\\\\"', '"', '""', '[search index=_audit | head 1]', 'x] | delete',
   'x\n| delete', 'x\r\n| outputlookup y', '`macro`', '`macro(1)`', '$name$', '$$', '$other$', '$row.host$', "x' OR '1'='1", 'x OR index=_internal',
@@ -225,10 +225,10 @@ index=x host=$host$ user=$user$
   wrong('=== a\n--- include\n=== b', 2);
   wrong('=== a\n--- include page=b\nindex=x\n=== b', 2);
   wrong('=== a\n--- include page=b\n=== b\n--- tab name=t', 2);
-  // Une faute dans la page incluse garde sa ligne ; un champ venu deux fois aussi.
+  // A mistake in the included page keeps its line; a field coming twice too.
   wrong('=== a\n--- include page=b\n=== b\n--- table', 4);
   wrong('=== a\n--- include page=b\n--- include page=b\n=== b\n--- input name=i', 5);
-  // Des inclusions en cascade ne débordent pas.
+  // Cascading inclusions do not overflow.
   const twice = Array.from({ length: 40 }, (_, i) => `=== p${i}\n--- include page=p${i + 1}\n--- include page=p${i + 1}`).join('\n');
   assert.throws(() => parseSuite(`${twice}\n=== p40\n--- text\nx`), /blocks/);
   assert.equal(parseSuite(`${twice}\n=== p40`).pages[0].blocks.length, 0);

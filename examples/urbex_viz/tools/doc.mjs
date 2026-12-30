@@ -1,5 +1,5 @@
-// Regenere le catalogue du README a partir des en-tetes des extensions.
-//   node tools/doc.mjs        (depuis examples/urbex_viz)
+// Regenerates the catalogue of the README from the headers of the extensions.
+//   node tools/doc.mjs        (from examples/urbex_viz)
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -23,10 +23,10 @@ const sections = readdirSync(dir).filter((f) => f.endsWith('.html')).sort().map(
       parts[current].push(line);
     }
   }
-  // La premiere ligne de l'en-tete est « nom : ce que montre la visualisation ».
+  // The first line of the header is "name : what the visualization shows".
   const description = parts.description.join(' ').replace(new RegExp(`^${name}\\s*:\\s*`), '');
   const block = [`### \`urbex_viz.${name}\``, '', description, ''];
-  for (const [key, label] of [['champs', 'Champs'], ['options', 'Options'], ['clic', 'Clic']]) {
+  for (const [key, label] of [['champs', 'Fields'], ['options', 'Options'], ['clic', 'Click']]) {
     if (parts[key].length) block.push(`- **${label}** — ${parts[key].join(' ')}`);
   }
   return block.join('\n');

@@ -1,5 +1,5 @@
 <script>
-  // Plusieurs choix d'une liste. Ils ne partent qu'à la fermeture : une seule adresse, une seule recherche.
+  // Several choices of a list. They only leave on closing: a single address, a single search.
   import { tr } from '../i18n.js';
   import { EVERY, toggle } from './page.js';
 
@@ -11,7 +11,7 @@
   let box = $state();
 
   const nameOf = (v) => named(list.find((c) => c.value === v)?.label ?? v);
-  // Un choix absent de la liste reste visible, pour pouvoir le retirer.
+  // A choice absent from the list stays visible, to be able to remove it.
   let all = $derived([...list, ...value.filter((v) => !list.some((c) => c.value === v)).map((v) => ({ value: v, label: v }))]);
   let shown = $derived(all.filter((c) => named(c.label).toLowerCase().includes(word.trim().toLowerCase())));
 

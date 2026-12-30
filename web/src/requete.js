@@ -1,7 +1,7 @@
-// Commandes qui écrivent ou agissent : un tableau reçu de l'extérieur ne les lance pas sans accord.
+// Commands that write or act: a dashboard received from outside does not launch them without consent.
 export const RISKY = /\|\s*(delete|outputlookup|outputcsv|outputtext|collect|mcollect|meventcollect|tscollect|sendemail|sendalert|script|run|runshellscript|dump|dbxoutput|crawl|createrss)\b/i;
 
-/** Sépare la recherche de base de la suite, au premier « | » hors guillemets et sous-recherches. */
+/** Separates the base search from the rest, at the first "|" outside quotes and subsearches. */
 export function splitPipe(query) {
   let quoted = false;
   let depth = 0;
@@ -19,7 +19,7 @@ export function splitPipe(query) {
 
 export const term = (field, value) => `${field}="${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
-/** Ajoute des conditions à la recherche de base. Sans effet sur une commande commençant par « | ». */
+/** Adds conditions to the base search. No effect on a command starting with "|". */
 export function addTerms(query, terms) {
   const [base, rest] = splitPipe(query);
   if (!terms || !base) return query;

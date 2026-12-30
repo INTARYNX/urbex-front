@@ -15,12 +15,12 @@
   import { unseen, markSeen, watchAlerts } from './alertWatch.svelte.js';
   import { untrack } from 'svelte';
 
-  // Liens d'un message d'alerte, dans la forme de Splunk Web : /app/<app>/@go?sid=… et /app/<app>/alert?s=…
+  // Links of an alert message, in the form of Splunk Web: /app/<app>/@go?sid=… and /app/<app>/alert?s=…
   const sid = /^\/app\/[^/]+\/@go$/.test(location.pathname) && new URLSearchParams(location.search).get('sid');
   if (sid && /^[\w.@-]+$/.test(sid)) history.replaceState(null, '', `/#${new URLSearchParams({ q: `| loadjob ${sid}` })}`);
   else if (/^\/app\/[^/]+\/alert$/.test(location.pathname)) history.replaceState(null, '', '/#alerts');
 
-  // Adresse d'un tableau dans Splunk Web : /en-US/app/<app>/<tableau>?form.x=…
+  // Address of a dashboard in Splunk Web: /en-US/app/<app>/<dashboard>?form.x=…
   const [, app, view] = location.pathname.match(/^\/[a-z]{2}-[A-Z]{2}\/app\/([\w.-]+)\/([\w.-]+)$/) ?? [];
   if (view && !location.hash) {
     const asked = new URLSearchParams(location.search);
@@ -33,9 +33,9 @@
   const initial = new URLSearchParams(location.hash.slice(1));
 
   let logged = $state(!arrival && !ticket && splunk.hasSession());
-  /** Le serveur propose la connexion par un fournisseur d'identité. */
+  /** The server offers login through an identity provider. */
   let sso = $state(false);
-  /** urbex portable : son icône ouvre une session sans mot de passe. */
+  /** Portable urbex: its icon opens a session without a password. */
   let portable = $state(false);
   let arriving = $state(!!arrival || !!ticket);
   let username = $state('admin');
@@ -49,19 +49,19 @@
   let request = $state.raw(null);
   let suiteAddress = $state(initial.has('p') ? location.hash.slice(1) : 'p=');
   let dataAddress = $state(initial.has('data') ? location.hash.slice(1) : 'data=');
-  // La recherche reste montée une fois visitée, pour garder ses résultats.
+  // The search stays mounted once visited, to keep its results.
   let searched = $state(!initial.has('p') && !initial.has('d') && !initial.has('data') && !initial.has('alerts') && !initial.has('databases') && !initial.has('admin'));
   let databases = $state(false);
-  /** Ce que le compte peut administrer ; rien, et l'onglet n'apparaît pas. */
+  /** What the account may administer; nothing, and the tab does not show. */
   let can = $state.raw(null);
   let section = $state(initial.get('admin') || 'server');
-  /** Applications à menu, et celle dont une page est ouverte. */
+  /** Applications with a menu, and the one a page of which is open. */
   let modules = $state.raw([]);
   let place = $derived(page === 'dashboards' ? dashboard : page === 'suites' ? (new URLSearchParams(suiteAddress).get('p') ?? '') : '');
   let module = $derived(modules.find((m) => place.startsWith(`${m.app}/`)));
-  /** Au-delà, les modules se rangent dans une liste. */
+  /** Beyond, modules go into a list. */
   const TABS = 4;
-  // Seule une arrivée sans adresse va à l'accueil du compte.
+  // Only an arrival without an address goes to the account's home.
   let atHome = !location.hash || !!ticket;
 
   async function loadModules() {
@@ -81,14 +81,14 @@
     if (logged) untrack(loadModules);
   });
 
-  // Ces onglets retrouvent leur dernière page, sauf si elle est à un module : il a son propre onglet.
+  // These tabs find their last page again, unless it belongs to a module: it has its own tab.
   function leaveTo(next) {
     const last = next === 'suites' ? (new URLSearchParams(suiteAddress).get('p') ?? '') : dashboard;
     if (module || modules.some((m) => last.startsWith(`${m.app}/`))) location.hash = next === 'suites' ? 'p=' : 'd=';
     else show(next);
   }
 
-  // Retours du navigateur : chacun rouvre le tableau de son adresse.
+  // Browser back: each entry reopens the dashboard of its address.
   let trip = $state(0);
   let shownHash = $derived({ search: searchHash, dashboards: String(new URLSearchParams([['d', dashboard], ...(dashboard ? params : [])])), alerts: 'alerts', databases: 'databases', admin: `admin=${section}`, suites: suiteAddress, datasets: dataAddress }[page]);
   $effect(() => history.replaceState(null, '', shownHash ? `#${shownHash}` : location.pathname));
@@ -98,7 +98,7 @@
     return untrack(() => watchAlerts({ onopen: () => show('alerts'), onexpired: expired }));
   });
 
-  // L'onglet des bases n'existe que sur urbex, pour qui peut s'en servir.
+  // The databases tab only exists on urbex, for who can use it.
   $effect(() => {
     if (!logged) return;
     available().catch(() => false).then((yes) => {
@@ -115,7 +115,7 @@
     });
   });
 
-  // Ouvrir la page des alertes remet le compteur à zéro.
+  // Opening the alerts page resets the counter to zero.
   $effect(() => {
     if (page === 'alerts' && (unseen.count || logged)) markSeen();
   });
@@ -151,11 +151,11 @@
     if (next === 'search') searched = true;
   }
 
-  // Retour et avance du navigateur, et liens entre pages d'une Suite.
+  // Browser back and forward, and links between pages of a Suite.
   function route() {
     const hash = location.hash.slice(1);
     const next = new URLSearchParams(hash);
-    // Un tableau en cours de modification retient la fermeture de l'onglet : le retour aussi.
+    // A dashboard being edited holds back the closing of the tab: going back too.
     if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true })) && !confirm(tr('Leave without saving your changes?'))) {
       return void history.pushState(null, '', `#${shownHash}`);
     }
@@ -182,7 +182,7 @@
     show('dashboards');
   }
 
-  // Le tableau demandé était une Suite : l'onglet des tableaux revient à sa liste.
+  // The requested dashboard was a Suite: the dashboards tab goes back to its list.
   function openSuite(hash) {
     suiteAddress = hash;
     dashboard = '';
@@ -258,7 +258,7 @@
       {/key}
     {/if}
     {#if page === 'suites'}
-      <!-- Une entrée d'historique de plus : le retour revient à la page. -->
+      <!-- One more history entry: going back returns to the page. -->
       <Suites module={!!module} hash={suiteAddress} onexpired={expired} onsearch={(r) => { history.pushState(null, ''); openSearch(r); }} />
     {/if}
     {#if page === 'datasets'}

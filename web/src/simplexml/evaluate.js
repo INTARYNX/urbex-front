@@ -1,5 +1,5 @@
-// Expressions `eval` que Splunk calcule dans le navigateur : <eval token="…">,
-// <condition match="…"> et <colorPalette type="expression">.
+// `eval` expressions Splunk computes in the browser: <eval token="…">,
+// <condition match="…"> and <colorPalette type="expression">.
 import { fromWall, offset as zoneOffset, toWall } from '../zone.js';
 import { tr } from '../i18n.js';
 
@@ -15,7 +15,7 @@ function lex(source) {
     if (!m) throw new Error(tr('Unreadable expression: {text}', { text: source.slice(at, at + 30) }));
     const [, number, string, quoted, token, word, operator] = m;
     if (number !== undefined) out.push({ type: 'VALUE', value: Number(number) });
-    // Une séquence inconnue reste telle quelle : elle sert aux expressions régulières.
+    // An unknown sequence stays as it is: it serves regular expressions.
     else if (string !== undefined) out.push({ type: 'VALUE', value: string.replace(/\\(["\\])/g, '$1') });
     else if (quoted !== undefined) out.push({ type: 'NAME', value: quoted, plain: true });
     else if (token !== undefined) out.push({ type: 'NAME', value: token.replace(/\|\w+$/, ''), plain: true });
@@ -84,7 +84,7 @@ const unit = (u) => {
   return u[0];
 };
 
-/** Date relative de Splunk : « -7d@d », « @w1 », « now », « +2h ». */
+/** Splunk relative date: "-7d@d", "@w1", "now", "+2h". */
 export function relativeTime(from, spec) {
   if (/^\d+(\.\d+)?$/.test(spec)) return Number(spec);
   let t = from * 1000;
@@ -111,11 +111,11 @@ export function relativeTime(from, spec) {
       let k = unit(u);
       if (k === 'w') [n, k] = [n * 7, 'd'];
       if (k === 'q') [n, k] = [n * 3, 'mon'];
-      // Une heure compte 60 minutes, même quand l'horloge change ; un jour garde l'heure murale.
+      // An hour counts 60 minutes, even when the clock changes; a day keeps the wall clock time.
       if (FIXED[k]) t += n * FIXED[k];
       else if (UNITS[k]) {
         const d = toWall(t);
-        // Calé ensuite sur le mois, le 30 mars moins un mois est en février.
+        // Then aligned on the month, 30 March minus one month is in February.
         if (k !== 'd' && /^@(mon|q|y)/.test(parts[i + 1] ?? '')) d.setUTCDate(1);
         d[`setUTC${UNITS[k]}`](d[`getUTC${UNITS[k]}`]() + n);
         t = fromWall(d);
@@ -178,7 +178,7 @@ const FUNCTIONS = {
   },
 };
 
-/** Compile une expression ; la fonction rendue reçoit `get(nom)`. */
+/** Compiles an expression; the returned function receives `get(name)`. */
 export function compile(source) {
   const tokens = lex(source);
   let i = 0;
@@ -256,12 +256,12 @@ export function compile(source) {
   return e;
 }
 
-/** Valeur d'une expression, sous la forme qu'un jeton garde. */
+/** Value of an expression, in the form a token keeps. */
 export function evaluate(source, get) {
   const v = compile(source)(get);
   return absent(v) ? 'null' : typeof v === 'boolean' ? String(v) : text(v);
 }
 
-/** Condition d'un <condition match="…">. */
+/** Condition of a <condition match="…">. */
 export const matches = (source, get) => compile(source)(get) === true;
 

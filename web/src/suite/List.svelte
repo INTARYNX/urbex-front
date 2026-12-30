@@ -1,5 +1,5 @@
 <script>
-  // Une ligne de résultat par élément : un titre, une description, puis les autres colonnes.
+  // One result row per item: a title, a description, then the other columns.
   import { fmtTime } from '../format.js';
   import { tr } from '../i18n.js';
   import Pages from '../simplexml/Pages.svelte';

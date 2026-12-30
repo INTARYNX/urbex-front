@@ -1,5 +1,5 @@
 <script>
-  // Partage d'une vue : pour qui elle est visible, et quels rôles la lisent ou la modifient.
+  // Sharing of a view: who it is visible to, and which roles read or modify it.
   import { tr } from './i18n.js';
   import { permissions, rights } from './share.js';
   import * as splunk from './splunk.js';

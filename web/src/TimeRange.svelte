@@ -1,5 +1,5 @@
 <script>
-  // Choix d'une période : préréglages, ou début et fin dans l'écriture de Splunk.
+  // Choice of a time range: presets, or start and end in Splunk's writing.
   import { tr } from './i18n.js';
   import { RANGES } from './ranges.js';
 

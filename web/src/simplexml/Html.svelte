@@ -4,25 +4,25 @@
   import { localUrl, localUrls } from './style.js';
   import { substitute } from './tokens.js';
 
-  // `base` : adresse du fichier d'où vient la page, pour ses images.
+  // `base`: address of the file the page comes from, for its images.
   let { source, base } = $props();
   const board = useBoard();
 
-  // Un tableau vient souvent d'ailleurs : ni script, ni formulaire, ni ressource externe.
-  // Ses <style> sont posés avec ceux du tableau (View.svelte).
+  // A dashboard often comes from elsewhere: no script, no form, no external resource.
+  // Its <style> are applied with those of the dashboard (View.svelte).
   const FORBIDDEN = 'script, style, iframe, object, embed, link, meta, base, form, input[type=hidden], svg script, noscript, template, frame, frameset, audio, video, source, foreignObject, animate, set, use';
   const ATTRIBUTES = /^(class|id|style|title|alt|href|target|width|height|colspan|rowspan|align|valign|border|cellpadding|cellspacing|bgcolor|color|size|role|aria-[\w-]+|data-[\w-]+|d|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|points|fill|stroke|stroke-width|transform|viewBox|xmlns|start|type|open|lang|dir)$/i;
-  // Relu par le navigateur, donc sans échappement.
+  // Read again by the browser, hence without escaping.
   const css = (node) => localUrls(node.style.cssText, base);
 
-  // Un jeton qui change ne récrit que les textes et attributs qui le citent : les scripts gardent leurs éléments.
+  // A token that changes only rewrites the texts and attributes that cite it: scripts keep their elements.
   let writes = [];
   let content = $derived(build(source));
   $effect(() => {
     content;
     for (const w of writes) w();
   });
-  /** Refait `value()` à chaque changement, et ne pose que ce qui a vraiment changé. */
+  /** Redoes `value()` at each change, and only sets what has really changed. */
   function keep(value, set) {
     let last;
     const w = () => { const next = value(); if (next !== last) set((last = next)); };
@@ -30,7 +30,7 @@
     untrack(w);
   }
 
-  // Les jetons sont posés dans un arbre déjà analysé : leur valeur ne devient jamais une balise.
+  // Tokens are placed in an already parsed tree: their value never becomes a tag.
   function build(source) {
     writes = [];
     const doc = new DOMParser().parseFromString(source.replace(/^<html[^>]*>|<\/html>$/g, '').replace(/<(?!br|hr|img|input|col|wbr)([a-z][\w-]*)([^>]*)\/>/gi, '<$1$2></$1>'), 'text/html');
@@ -56,7 +56,7 @@
         const url = a.name === 'href';
         const { name, value: text } = a;
         keep(() => substitute(text, (t) => board.get(t), { filter: url && !/^\$/.test(text) ? 'u' : 'n' }).text, (value) => {
-          // Le navigateur ignore espaces et caractères de contrôle dans « java\nscript: ».
+          // The browser ignores spaces and control characters in "java\nscript:".
           const scheme = url && value.replace(/[\s\x00-\x1f]/g, '').match(/^([a-z][\w+.-]*):/i)?.[1];
           if (scheme && !/^https?$/i.test(scheme)) n.removeAttribute('href');
           else n.setAttribute(name, value);

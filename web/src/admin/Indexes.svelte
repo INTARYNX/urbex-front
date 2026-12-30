@@ -9,9 +9,9 @@
 
   let all = $state.raw(null);
   let internal = $state(false);
-  /** Index en cours de réglage ; `{}` : un nouveau. */
+  /** Index being set; `{}`: a new one. */
   let edited = $state.raw(null);
-  /** Nom de l’index dont on regarde les buckets. */
+  /** Name of the index whose buckets are being looked at. */
   let opened = $state(null);
   let draft = $state({});
   let busy = $state(false);

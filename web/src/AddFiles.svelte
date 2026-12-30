@@ -1,11 +1,11 @@
 <script>
-  // Verser des fichiers de ce poste : on les choisit, ou on les lâche n'importe où sur la page.
+  // Dropping files from this machine: they are chosen, or dropped anywhere on the page.
   import { tr, trn } from './i18n.js';
   import { fmtSize } from './admin/values.js';
   import * as splunk from './splunk.js';
   import { canUpload, guessSourcetype, queryOf, sendFile } from './upload.js';
 
-  // ondone(query) : la recherche de ce qui vient d'être versé. `inviting` : le serveur est vide.
+  // ondone(query): the search of what has just been added. `inviting`: the server is empty.
   let { ondone, onexpired, inviting = false } = $props();
 
   let allowed = $state(false);
@@ -15,7 +15,7 @@
   let indexes = $state.raw([]);
   let index = $state('main');
   let busy = $state(0);
-  /** Déjà versés : après une erreur, on ne renvoie que le reste. */
+  /** Already added: after an error, only the rest is sent again. */
   let sent = [];
   let error = $state('');
 

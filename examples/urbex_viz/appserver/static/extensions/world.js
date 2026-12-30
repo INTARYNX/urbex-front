@@ -1,8 +1,8 @@
-// Fichier fabrique par tools/build-world.mjs : ne pas le modifier a la main.
-// Contours des pays, d'apres Natural Earth 110m (domaine public) par world-atlas (licence ISC).
-// Chaque pays : id (ISO 3166-1 numerique), a2 (ISO 3166-1 alpha-2), name (Natural Earth), en et fr
-// (noms de la table des regions), alt (autres noms courants), rings (anneaux de [longitude, latitude]
-// aplatis ; un anneau qui franchit l'antimeridien depasse 180).
+// File built by tools/build-world.mjs: do not edit it by hand.
+// Outlines of countries, from Natural Earth 110m (public domain) through world-atlas (ISC licence).
+// Each country: id (ISO 3166-1 numeric), a2 (ISO 3166-1 alpha-2), name (Natural Earth), en and fr
+// (names from the region table), alt (other common names), rings (rings of [longitude, latitude],
+// flattened; a ring that crosses the antimeridian exceeds 180).
 window.urbexWorld = {
   countries: [
   {"id":"004","a2":"AF","name":"Afghanistan","en":"Afghanistan","fr":"Afghanistan","alt":[],"rings":[[66.52,37.36,67.07,37.36,67.83,37.15,68.14,37.02,68.86,37.34,69.19,37.15,69.52,37.61,70.12,37.59,70.27,37.73,70.38,38.14,70.81,38.49,71.35,38.26,71.24,37.95,71.54,37.91,71.45,37.07,71.84,36.74,72.19,36.95,72.64,37.05,73.26,37.5,73.95,37.42,74.98,37.42,75.16,37.13,74.58,37.02,74.07,36.84,72.92,36.72,71.85,36.51,71.26,36.07,71.5,35.65,71.61,35.15,71.11,34.73,71.16,34.35,70.88,33.99,69.93,34.02,70.32,33.36,69.69,33.11,69.26,32.5,69.32,31.9,68.93,31.62,68.56,31.71,67.79,31.58,67.68,31.3,66.94,31.3,66.38,30.74,66.35,29.89,65.05,29.47,64.35,29.56,64.15,29.34,63.55,29.47,62.55,29.32,60.87,29.83,61.78,30.74,61.7,31.38,60.94,31.55,60.86,32.18,60.54,32.98,60.96,33.53,60.53,33.68,60.8,34.4,61.21,35.65,62.23,35.27,62.98,35.4,63.19,35.86,63.98,36.01,64.55,36.31,64.74,37.11,65.59,37.3,65.75,37.66,66.22,37.39,66.52,37.36]]},

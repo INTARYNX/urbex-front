@@ -1,10 +1,10 @@
 <!--
-  waterfall : une cascade de variations cumulées, avec une barre de total depuis zéro.
-  Champs :  libellé, valeur (variation), puis éventuellement un champ qui marque une ligne de total ;
-            sans valeur, cette ligne montre le cumul.
-  Options : unit (écrit après les valeurs), total (nom du champ marquant un total, ou last : la dernière
-            ligne est le total), fill (1 : occuper la hauteur fixée par l'auteur).
-  Clic :    la ligne de la cascade, pour le champ du libellé.
+  waterfall : a cascade of cumulated variations, with a total bar from zero.
+  Fields :  label, value (variation), then optionally a field that marks a total row ;
+            without a value, this row shows the cumulated sum.
+  Options : unit (written after the values), total (name of the field marking a total, or last : the last
+            row is the total), fill (1 : take the height set by the author).
+  Click :   the row of the waterfall, for the label field.
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>
@@ -47,7 +47,7 @@
     let running = 0;
     rows.forEach((row, i) => {
       const isTotal = lastIsTotal ? i === rows.length - 1 : (markerField ? flag(row[markerField]) : false);
-      // Un total sans valeur prend le cumul.
+      // A total without a value takes the cumulated sum.
       const v = one(row[valueField]) ?? (isTotal ? running : null);
       if (v === null) return;
       const before = running;

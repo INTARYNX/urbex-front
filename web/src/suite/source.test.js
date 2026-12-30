@@ -23,7 +23,7 @@ test('chaque morceau a son genre', () => {
   assert.deepEqual(sections(STARTER).filter((s) => s.kind === 'page').map((s) => s.name), parse(STARTER).pages.map((p) => p.name));
 });
 
-// « ¦ » marque le curseur ; rend le texte après la première proposition, ou celle demandée.
+// "¦" marks the cursor; returns the text after the first suggestion, or the one asked for.
 const { pages } = parse(STARTER);
 const known = { index: ['main', 'web'], host: ['web-01'] };
 const at = (text) => suggest(text.replace('¦', ''), text.indexOf('¦'), known, pages);
@@ -96,7 +96,7 @@ test('la recherche d’essai garde ce qui filtre sûrement', () => {
     ['index=web [search index=b [x] | fields u] ```note | x``` "a | b" | where ¦', 'index=web * "a | b"'],
     ['(index=web OR index=$i$) cost="$$5"\n| stats ¦', '(index=web OR *) cost="$5"'],
   ]) assert.deepEqual(at(text), ['-7d', base], text);
-  // Rien à regarder, ou rien de sûr.
+  // Nothing to look at, or nothing sure.
   for (const text of ['¦', 'us¦', 'host=$h$ | stats ¦', '| tstats count by ¦', 'index=web "a b¦', '* OR * | x ¦']) assert.equal(at(text), null, text);
   assert.equal(at('index=web ¦', '=== p\n--- text\n'), null);
   assert.deepEqual(at('index=a | stats ¦', '=== p range=$x$\n--- input name=i\n'), ['-24h', 'index=a']);
@@ -116,7 +116,7 @@ test('les champs vus dans les données se proposent avec leurs valeurs', () => {
   assert.deepEqual(ask(`${p}uri=`).items, [{ label: '/a', insert: 'uri="/a" ' }]);
   assert.deepEqual(names(`${p}user_id=`), [7]);
   assert.deepEqual(names(`${p}| stats count by us`), ['user_id']);
-  // Une fois transformés, les événements n'ont plus leurs champs.
+  // Once transformed, the events no longer have their fields.
   assert.equal(names(`${p}| stats count by host | sort us`), undefined);
   const link = (query) => { const s = `=== p\n--- table link="host?n=$row.\n${query}`; return suggest(s, s.indexOf('row.') + 4, {}, pages, false, seen)?.items.map((i) => i.label); };
   assert.deepEqual(link('index=web'), ['$row.user_id$', '$row.uri$', '$row.ua$']);

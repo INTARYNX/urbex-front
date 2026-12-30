@@ -1,5 +1,5 @@
 <script>
-  // Ajouter à des événements les colonnes d'une table, par une valeur commune.
+  // Add to events the columns of a table, through a common value.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import { fmt } from '../format.js';

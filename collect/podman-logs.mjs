@@ -1,8 +1,8 @@
-// Suit les logs des containers Podman en cours et les envoie dans l'index « podman ».
-//   node collect/podman-logs.mjs [--since=168h] [--only=prefixe] [--keep-emails]
-// Tourne sur le poste, ou dans un container (voir collect/Containerfile et start.ps1 -Collect).
-// Les adresses e-mail sont masquées avant l'envoi, sauf avec --keep-emails.
-// La position atteinte est mémorisée dans collect/.state.json : pas de doublon après un redémarrage.
+// Follows the logs of the running Podman containers and sends them into the "podman" index.
+//   node collect/podman-logs.mjs [--since=168h] [--only=prefix] [--keep-emails]
+// Runs on the workstation, or in a container (see collect/Containerfile and start.ps1 -Collect).
+// Email addresses are masked before sending, except with --keep-emails.
+// The position reached is remembered in collect/.state.json: no duplicate after a restart.
 import { execFile, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { request as http } from 'node:http';
@@ -10,14 +10,14 @@ import { request as https } from 'node:https';
 import { createInterface } from 'node:readline';
 import { promisify, stripVTControlCharacters } from 'node:util';
 
-// Dans le container les secrets viennent de l'environnement, sur le poste du fichier .env.
+// In the container the secrets come from the environment, on the workstation from the .env file.
 const env = process.env.SPLUNK_HEC_TOKEN ? process.env : Object.fromEntries(
   readFileSync(new URL('../.env', import.meta.url), 'utf8')
     .split(/\r?\n/).filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
 );
 const PODMAN = process.env.PODMAN ?? 'podman';
 const SPLUNK_HOST = process.env.SPLUNK_HOST ?? 'localhost';
-// Adresses complètes, pour un serveur qui n'est pas sur les ports de Splunk (urbex à côté de Splunk).
+// Full addresses, for a server that is not on Splunk's ports (urbex next to Splunk).
 const HEC_URL = process.env.SPLUNK_HEC_URL ?? `https://${SPLUNK_HOST}:8088`;
 const MGMT_URL = process.env.SPLUNK_URL ?? `https://${SPLUNK_HOST}:8089`;
 const KEEP_EMAILS = process.argv.includes('--keep-emails');
@@ -36,7 +36,7 @@ function post(base, path, body, headers) {
     const url = new URL(path, base);
     const req = (url.protocol === 'http:' ? http : https)(url, {
       method: 'POST',
-      rejectUnauthorized: false, // certificat auto-signé du container local
+      rejectUnauthorized: false, // self-signed certificate of the local container
       headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },
     }, (res) => {
       let text = '';
@@ -48,7 +48,7 @@ function post(base, path, body, headers) {
   });
 }
 
-// Crée l'index et déclare « severity » comme champ indexé (409 : déjà fait).
+// Creates the index and declares "severity" as an indexed field (409: already done).
 async function provision() {
   const headers = {
     Authorization: `Basic ${Buffer.from(`admin:${env.SPLUNK_PASSWORD}`).toString('base64')}`,
@@ -69,13 +69,13 @@ function severity(text) {
       const { level, status } = JSON.parse(text);
       if (level) return /err|fatal|panic/i.test(level) ? 'error' : /warn/i.test(level) ? 'warning' : 'info';
       if (status) return status >= 500 ? 'error' : status >= 400 ? 'warning' : 'info';
-    } catch { /* pas du JSON */ }
+    } catch { /* not JSON */ }
   }
   if (/\b(ERROR|FATAL|PANIC)\b|level=(error|fatal)/.test(text)) return 'error';
   return /\bWARN(ING)?\b|level=warn/.test(text) ? 'warning' : 'info';
 }
 
-/** Nanosecondes depuis 1970, pour comparer les horodatages de Podman sans perte. */
+/** Nanoseconds since 1970, to compare Podman's timestamps without loss. */
 function nanos(stamp) {
   const [, date, fraction = '', zone] = stamp.match(/^([^.Z+]+?)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$/);
   return BigInt(Date.parse(date + zone)) * 1000000n + BigInt(fraction.padEnd(9, '0').slice(0, 9));
@@ -102,7 +102,7 @@ function follow(name, done) {
       const [, stamp, raw] = match;
       if (positions[stream] && nanos(stamp) <= nanos(positions[stream])) return;
       const text = mask(stripVTControlCharacters(raw));
-      // Une ligne vide ou en retrait prolonge l'entrée précédente, sauf si elle porte son propre horodatage.
+      // An empty or indented line extends the previous entry, unless it carries its own timestamp.
       if (pending && /^(\s|$)/.test(text) && !/^\s*\d{4}-\d\d-\d\dT/.test(text) && pending.text.length < 9000) {
         pending.text += `\n${text}`;
         pending.stamp = stamp;
@@ -155,7 +155,7 @@ async function ship() {
   }
 }
 
-// Splunk peut mettre quelques minutes à répondre après un démarrage.
+// Splunk may take a few minutes to answer after a start.
 for (;;) {
   try {
     await provision();

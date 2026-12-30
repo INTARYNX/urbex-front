@@ -1,17 +1,17 @@
 <script>
-  // Liste de propositions sous une zone de saisie, qui lui passe ses touches.
+  // List of suggestions under an input box, which passes its keys to it.
   import { tr } from './i18n.js';
 
   let { found = $bindable(), onaccept, style } = $props();
 
   let active = $derived((found, 0));
-  // Entrée ne prend une proposition que si on a parcouru cette liste.
+  // Enter only takes a suggestion if this list has been browsed.
   let browsed = null;
 
-  /** Vrai si cette liste a été parcourue au clavier. */
+  /** True if this list has been browsed with the keyboard. */
   export const moved = () => !!found && browsed === found;
 
-  /** Rend vrai si la touche a servi à la liste. */
+  /** Returns true if the key was used by the list. */
   export function press(event) {
     if (!found) return false;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -29,7 +29,7 @@
   <ul class="suggestions" role="listbox" aria-label={tr('Suggestions')} {style}>
     {#each found.items as item, i}
       <li role="option" aria-selected={i === active}>
-        <!-- mousedown : agir avant que la zone de saisie perde le curseur. -->
+        <!-- mousedown: act before the input box loses the cursor. -->
         <button type="button" tabindex="-1" onmousedown={(e) => { e.preventDefault(); onaccept(item); }}>{item.label}</button>
       </li>
     {/each}

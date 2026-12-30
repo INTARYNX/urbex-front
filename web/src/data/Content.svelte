@@ -1,5 +1,5 @@
 <script>
-  // Contenu d'un ensemble : sa définition, ses champs tels que les événements les remplissent, et les derniers événements.
+  // Content of a set: its definition, its fields as the events fill them, and the latest events.
   import { tr, trn } from '../i18n.js';
   import { fmt, fmtPercent } from '../format.js';
   import EventList from '../EventList.svelte';
@@ -10,7 +10,7 @@
   import * as m from './model.js';
   import { events, readSummary, SAMPLE, summary } from './queries.js';
 
-  // `link(paramètres)` : adresse de l'explorateur.
+  // `link(parameters)`: address of the explorer.
   let { entry = $bindable(), set, range, writable, busy, guard, save, link } = $props();
 
   const TYPES = { string: tr('Text'), number: tr('Number'), boolean: tr('Boolean'), ipv4: tr('IPv4 address'), timestamp: tr('Time') };
@@ -21,11 +21,11 @@
   let error = $state('');
   let state_ = $state.raw(null);
   let hidden = $state(false);
-  /** Champs proposés : les plus remplis, ou tous. */
+  /** Fields offered: the most filled ones, or all. */
   let every = $state(false);
-  /** Définition en cours de modification. */
+  /** Definition being edited. */
   let form = $state(null);
-  /** Champ calculé, nouveau ou modifié : `{ old, kind, name, type, input, expression }`. */
+  /** Calculated field, new or modified: `{ old, kind, name, type, input, expression }`. */
   let calc = $state(null);
   let test = $state.raw(null);
   let testing = $state(false);
@@ -33,7 +33,7 @@
   $effect(() => {
     const stop = new AbortController();
     const get = (query) => rows(query, range, entry.acl.app, stop.signal);
-    // La lecture suit aussi les changements du modèle.
+    // The reading also follows the changes of the model.
     void entry.model;
     error = '';
     Promise.all([
@@ -59,7 +59,7 @@
   });
 
   let shown = $derived(set.fields.filter((f) => hidden || !f.hidden));
-  // Le moteur ajoute lui-même « is_X » et « is_not_X » pour chaque ensemble X.
+  // The engine adds "is_X" and "is_not_X" itself for each set X.
   let made = $derived(new Set(m.tree(entry.model).flatMap((s) => [`is_${s.name}`, `is_not_${s.name}`])));
   let extra = $derived(seen && set.kind !== 'other' ? Object.values(seen.fields).filter((f) => m.usual(f.name) && !made.has(f.name) && !set.fields.some((x) => x.name === f.name)).sort((a, b) => b.filled - a.filled) : []);
   let kinds = $derived({ Eval: tr('Formula'), Rex: tr('Extraction'), Lookup: tr('Lookup'), GeoIP: tr('Location of an IP address') });

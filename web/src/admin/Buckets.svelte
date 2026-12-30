@@ -4,7 +4,7 @@
   import { buckets, rollIndex } from './api.js';
   import { bucketsByState, fmtSize, reveal } from './values.js';
 
-  /** `onchange` : relit la liste des index. */
+  /** `onchange`: rereads the list of indexes. */
   let { index, can, guard, onclose, onchange } = $props();
 
   const LIMIT = 200;

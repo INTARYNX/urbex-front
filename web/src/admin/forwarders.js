@@ -1,11 +1,11 @@
-// Machines qui envoient leurs données, et réglages à copier pour en raccorder une.
-// Le serveur écrit cette ligne pour chaque connexion toutes les 30 s ; par la collecte HTTP, urbex-forwarder envoie la même. Pour Splunk, il est un « uf » dont seul `build` diffère.
+// Machines that send their data, and settings to copy to connect one.
+// The server writes this line for each connection every 30 s; through the HTTP collector, urbex-forwarder sends the same. For Splunk, it is a "uf" of which only `build` differs.
 export const SENDERS = `search index=_internal sourcetype=splunkd group=tcpin_connections fwdType=* | eval fwdType=if(build="urbex", "urbex", fwdType) | stats latest(_time) as last latest(hostname) as hostname latest(sourceIp) as ip latest(fwdType) as type latest(version) as version latest(os) as os latest(arch) as arch latest(ssl) as ssl sum(kb) as kb by guid`;
 
-/** Sans nouvelle depuis ce délai, une machine est dite silencieuse : trois lignes manquées, et la marge d'écriture. */
+/** Without news for this long, a machine is said silent: three missed lines, and the writing margin. */
 const SILENCE = 120;
 
-/** Lignes de la recherche : les silencieuses d'abord, puis par nom. */
+/** Rows of the search: the silent ones first, then by name. */
 export const senders = (rows, now) =>
   rows
     .map((r) => ({ ...r, last: Number(r.last), mb: Number(r.kb) / 1024 || 0, silent: now - Number(r.last) > SILENCE }))
@@ -15,8 +15,8 @@ const stanza = (name, keys) => [`[${name}]`, ...Object.entries(keys).filter(([, 
 const bracket = (host) => (host.includes(':') && !host.startsWith('[') ? `[${host}]` : host);
 
 /**
- * Fichiers à poser dans `etc/system/local` de la machine.
- * `kind` : `urbex` (collecte HTTP et jeton) ou `splunk` (port de réception des forwarders).
+ * Files to put in the machine's `etc/system/local`.
+ * `kind`: `urbex` (HTTP collector and token) or `splunk` (forwarder receiving port).
  */
 export function setup({ kind, host, port, ssl, token, verify, path, index, sourcetype }) {
   const server = `${bracket(host.trim())}:${port}`;

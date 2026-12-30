@@ -1,21 +1,21 @@
-// Jeux de données : la description JSON des data models de Splunk, lue et modifiée en place.
-// Ce que la page ne sait pas régler (transactions, lookups…) est gardé tel quel.
+// Datasets: the JSON description of Splunk's data models, read and modified in place.
+// What the page cannot set (transactions, lookups…) is kept as it is.
 import { slug } from '../simplexml/edit.js';
 import { splitPipe } from '../requete.js';
 
 export const BASE_FIELDS = ['_time', 'host', 'source', 'sourcetype'];
 const KINDS = { BaseEvent: 'events', BaseSearch: 'search', BaseTransaction: 'transaction' };
-/** Ce que Splunk calcule à chaque lecture. */
+/** What Splunk computes at each reading. */
 const DERIVED = ['lineage', 'objectSearchNoFields', 'objectSearch', 'autoextractSearch', 'previewSearch', 'objectAccelerationSearch', 'indexScopeWarning', 'tsidxNamespace'];
 
 const truthy = (v) => v === true || v === 'true';
 const sorted = (x) => JSON.stringify(x, Object.keys(x).sort());
 const same = (a, b) => sorted(a) === sorted(b) && JSON.stringify(a.outputFields) === JSON.stringify(b.outputFields);
-/** Un champ de base que personne n'a changé. */
+/** A base field nobody has changed. */
 const untouched = (f) => ![f.hidden, f.required, f.editable].some(truthy) && (f.displayName ?? f.fieldName) === f.fieldName;
 const isCount = (c) => c.outputFields?.length > 0 && c.outputFields.every((f) => f.type === 'childCount');
 
-/** Splunk rend chaque objet avec ce dont il hérite : ne garde que ce qui lui est propre. */
+/** Splunk returns each object with what it inherits: only keep what is its own. */
 export function own(description) {
   const { objectSummary, objectNameList, ...model } = structuredClone(description);
   const all = description.objects ?? [];
@@ -25,7 +25,7 @@ export function own(description) {
       o[key] = (o[key] ?? []).filter((x) => {
         if (key === 'calculations' && isCount(x)) return false;
         if (!x.owner || x.owner === line) return true;
-        // Un champ hérité, redéclaré pour le montrer ou le cacher, reste. Splunk part toujours de l'ensemble qui le définit.
+        // An inherited field, redeclared to show or hide it, stays. Splunk always starts from the set that defines it.
         if (x.owner === 'BaseEvent') return !untouched(x);
         const from = all.find((p) => (p.lineage ?? lineage(all, p)) === x.owner);
         return !!from && !(from[key] ?? []).some((p) => p.owner === x.owner && same(p, x));
@@ -47,7 +47,7 @@ const chain = (model, o) => {
   return parent ? [...chain(model, parent), o] : [o];
 };
 
-/** Un ensemble et tout ce qu'il faut pour le montrer. */
+/** A set and everything needed to show it. */
 export function dataset(model, name) {
   const o = model.objects.find((x) => x.objectName === name);
   if (!o) return null;
@@ -62,7 +62,7 @@ export function dataset(model, name) {
       if (BASE_FIELDS.includes(f.fieldName)) return void Object.assign(fields.get(f.fieldName) ?? {}, { hidden: truthy(f.hidden) });
       fields.set(f.fieldName, { name: f.fieldName, title: f.displayName || f.fieldName, type: f.type ?? 'string', hidden: truthy(f.hidden), required: truthy(f.required), path: `${owner}.${f.fieldName}`, own: a === o && owner === path, calc });
     };
-    // Splunk range parmi les champs le nombre d'événements de l'ensemble : ce n'en est pas un.
+    // Splunk puts the number of events of the set among the fields: it is not one.
     for (const f of a.fields ?? []) if (f.type !== 'objectCount') put(f);
     for (const c of (a.calculations ?? []).filter((c) => !isCount(c))) for (const f of c.outputFields ?? []) put(f, c);
   }
@@ -75,20 +75,20 @@ export function dataset(model, name) {
   };
 }
 
-/** Les ensembles, chacun suivi de ses sous-ensembles. */
+/** The sets, each followed by its subsets. */
 export function tree(model) {
   const below = (parent, depth) => model.objects.filter((o) => o.parentName === parent).flatMap((o) => [{ name: o.objectName, title: o.displayName || o.objectName, depth, path: lineage(model.objects, o) }, ...below(o.objectName, depth + 1)]);
   const names = new Set(model.objects.map((o) => o.objectName));
   return [...new Set(model.objects.map((o) => o.parentName).filter((p) => !names.has(p)))].flatMap((p) => below(p, 0));
 }
 
-// ---------------------------------------------------------------- écriture
+// ---------------------------------------------------------------- writing
 
 const field = (name, { title, type = 'string', ...more } = {}) => ({ fieldName: name, displayName: title || name, type, required: false, multivalue: false, hidden: false, editable: true, comment: '', fieldSearch: '', ...more });
 const object = (name, title, parentName, more) => ({ objectName: name, displayName: title, parentName, comment: '', fields: [], calculations: [], constraints: [], ...more });
 const calculation = (calculationType, values, names, types = {}) => ({ calculationID: crypto.randomUUID(), calculationType, comment: '', editable: true, ...values, outputFields: names.map((n) => field(n, { type: types[n] })) });
 
-/** Nom libre dérivé d'un titre. */
+/** Free name derived from a title. */
 export function freeName(title, taken) {
   const name = slug(title);
   for (let i = 1; ; i++) if (!taken.includes(i === 1 ? name : `${name}_${i}`)) return i === 1 ? name : `${name}_${i}`;
@@ -110,7 +110,7 @@ function split(text) {
 
 const names = (regex) => [...regex.matchAll(/\(\?P?<([A-Za-z_]\w*)>/g)].map((m) => m[1]);
 
-/** Un `eval` ou un `rex` simple devient des calculs ; `null` sinon. */
+/** A simple `eval` or `rex` becomes calculations; `null` otherwise. */
 function calculations(command) {
   const [, verb, rest] = command.match(/^\|\s*(\w+)\s+([\s\S]*)$/) ?? [];
   if (verb === 'eval') {
@@ -125,7 +125,7 @@ function calculations(command) {
   return null;
 }
 
-/** Contrainte et calculs d'une recherche d'événements, ou la recherche entière si elle fait autre chose. */
+/** Constraint and calculations of an event search, or the whole search if it does something else. */
 export function fromSearch(query) {
   let [base, rest] = splitPipe(query.trim());
   const calcs = [];
@@ -139,13 +139,13 @@ export function fromSearch(query) {
   return base ? { condition: base.replace(/^search\s+/i, ''), calcs } : { search: query.trim() };
 }
 
-/** Champs que Splunk ajoute partout et que personne n'a choisis. */
+/** Fields Splunk adds everywhere and nobody chose. */
 const NOISE = /^(_|date_|timestartpos$|timeendpos$|punct$|linecount$|splunk_server|index$|eventtype$|tag$|tag::|unix_)/;
 export const usual = (name) => !NOISE.test(name) && !BASE_FIELDS.includes(name);
-/** Champs d'une recherche : `[{ name, type }]`, d'après le résumé de Splunk. */
+/** Fields of a search: `[{ name, type }]`, from Splunk's summary. */
 export const usualFields = (summary) => Object.entries(summary).filter(([name]) => usual(name)).map(([name, f]) => ({ name, type: Number(f.numeric_count) > 0 && Number(f.numeric_count) === Number(f.count) ? 'number' : 'string' }));
 
-/** Un modèle neuf, d'un seul ensemble. */
+/** A brand new model, of a single set. */
 export function newModel(name, title, query, fields) {
   const { search, condition, calcs = [] } = fromSearch(query);
   const known = Object.fromEntries(fields.map((f) => [f.name, f.type]));
@@ -160,7 +160,7 @@ export function newModel(name, title, query, fields) {
 
 const at = (model, name) => model.objects.find((o) => o.objectName === name);
 
-// Chacune change le modèle reçu.
+// Each one changes the model received.
 export const addField = (model, name, f, type) => void at(model, name).fields.push(field(f, { type }));
 export const addEval = (model, name, f, type, expression) => void at(model, name).calculations.push(calculation('Eval', { expression }, [f], { [f]: type }));
 export function addRegex(model, name, inputField, expression) {
@@ -173,7 +173,7 @@ const all = (o) => [...(o.fields ?? []), ...(o.calculations ?? []).flatMap((c) =
 export const editField = (model, name, f, values) => void Object.assign(all(at(model, name)).find((x) => x.fieldName === f), values);
 export const setExpression = (model, name, f, expression) => void (at(model, name).calculations.find((c) => c.outputFields.some((x) => x.fieldName === f)).expression = expression);
 
-/** Retire un champ ; un calcul part avec son dernier champ. */
+/** Removes a field; a calculation goes with its last field. */
 export function removeField(model, name, f) {
   const o = at(model, name);
   const keep = (x) => x.fieldName !== f;
@@ -192,11 +192,11 @@ export function editDataset(model, name, { title, condition, search }) {
   const o = at(model, name);
   o.displayName = title;
   if (search !== undefined) o.baseSearch = search;
-  // Plusieurs conditions n'en font plus qu'une.
+  // Several conditions become a single one.
   else if (condition !== undefined) o.constraints = condition ? [{ search: condition }] : [];
 }
 
-/** Retire un ensemble et ses sous-ensembles. */
+/** Removes a set and its subsets. */
 export function removeDataset(model, name) {
   const gone = new Set([name]);
   for (let n = 0; n !== gone.size;) {

@@ -1,17 +1,17 @@
 <script>
-  // Le texte d'une Suite et, à côté, sa page telle qu'elle sera. L'aperçu a sa propre adresse : celle du navigateur ne bouge pas.
+  // The text of a Suite and, beside it, its page as it will be. The preview has its own address: that of the browser does not move.
   import { tr } from '../i18n.js';
   import { untrack } from 'svelte';
   import Page from './Page.svelte';
   import { placeAt, startOf } from './page.js';
   import Source from './Source.svelte';
 
-  // `suite` : le texte lu, absent s'il est fautif ; `failure` : l'erreur, avec sa ligne.
+  // `suite`: the read text, absent if it is faulty; `failure`: the error, with its line.
   let { draft = $bindable(), address = $bindable(), suite, failure, params, onexpired } = $props();
 
   let area = $state();
   let shown = $state(true);
-  // La dernière version juste, prise quand la frappe s'arrête : chaque recherche changée repart.
+  // The last correct version, taken when typing stops: each changed search starts again.
   let ready = $state.raw(untrack(() => suite));
   $effect(() => {
     const next = suite;
@@ -20,7 +20,7 @@
     return () => clearTimeout(timer);
   });
 
-  // Chaque page garde les paramètres de sa dernière visite.
+  // Each page keeps the parameters of its last visit.
   let here = $state.raw(untrack(() => params));
   const visited = new Map();
   let page = $derived(ready && (ready.pages.find((p) => p.name === here.get('page')) ?? ready.pages[0]));
@@ -32,12 +32,12 @@
   }
   $effect(() => { address = String(here); });
 
-  // L'aperçu suit la page et l'onglet où se trouve le curseur, quand ils changent.
+  // The preview follows the page and the tab where the cursor is, when they change.
   let last = {};
   function follow() {
     const place = placeAt(draft, area.selectionStart);
     if (place.page === last.page && place.tab === last.tab) return;
-    // Une page ou un onglet qui vient d'être écrit attend la prochaine version juste.
+    // A page or a tab that has just been written waits for the next correct version.
     const target = ready?.pages.find((p) => p.name === place.page);
     if (!target || (place.tab && !target.tabs.some((t) => t.name === place.tab))) return;
     const moved = place.page !== last.page;
@@ -52,13 +52,13 @@
 
   function goTo(at) {
     area.setSelectionRange(at, at);
-    // Reprendre le focus fait défiler le texte jusqu'au curseur, lignes repliées comprises.
+    // Taking the focus back scrolls the text to the cursor, folded lines included.
     area.blur();
     area.focus();
   }
   const goToLine = (line) => goTo(draft.split('\n').slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0));
 
-  // Le texte s'ouvre sur la page qui était affichée.
+  // The text opens on the page that was displayed.
   $effect(() => {
     untrack(() => {
       last = { page: page?.name };
@@ -69,7 +69,7 @@
 
   $effect(() => { if (ready) untrack(follow); });
 
-  // Un lien ouvre sa page dans l'aperçu, pas dans le navigateur.
+  // A link opens its page in the preview, not in the browser.
   function onclick(event) {
     const link = event.target.closest('a[href^="#"]');
     if (!link) return;

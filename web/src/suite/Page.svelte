@@ -1,5 +1,5 @@
 <script>
-  // Une page d'une Suite, avec les paramètres et la période de son adresse.
+  // A page of a Suite, with the parameters and the time range of its address.
   import { tr } from '../i18n.js';
   import { substitute } from '../simplexml/tokens.js';
   import TimeRange from '../TimeRange.svelte';
@@ -7,11 +7,11 @@
   import Input from './Input.svelte';
   import { choose, EVERY, period, reader, rows } from './page.js';
 
-  // `onnavigate` : reçoit les adresses au lieu du navigateur ; `quiet` : ne prend pas le focus.
+  // `onnavigate`: receives the addresses instead of the browser; `quiet`: does not take the focus.
   let { page, params, onexpired, onsearch, onnavigate = (hash) => (location.hash = hash), quiet = false } = $props();
 
   const get = $derived(reader(page, params));
-  // Dans un titre ou un texte, un champ resté sur « tous » se lit en toutes lettres.
+  // In a title or a text, a field left on "all" is read in words.
   const say = $derived((n) => {
     const value = get(n);
     const every = [page.defaults.get(n)].flat().includes(EVERY);
@@ -21,11 +21,11 @@
   let missing = $derived(page.names.filter((n) => !get(n)));
   let range = $derived(period(page, get));
   let toFill = $derived(page.inputs.filter((i) => missing.includes(i.name)));
-  // Même page et mêmes paramètres : seuls la période, l'onglet ou un champ ont changé.
+  // Same page and same parameters: only the time range, the tab or a field changed.
   let place = $derived(String(new URLSearchParams([...params].filter(([k]) => !['earliest', 'latest', 'tab'].includes(k) && !page.inputs.some((i) => i.name === k)))));
-  // Écritures faites ici : les blocs relisent, ceux qui écrivent restent en place.
+  // Writes done here: the blocks reread, those that write stay in place.
   let written = $state(0);
-  // Un bloc ne repart que si sa recherche, la période ou l'un de ses paramètres change.
+  // A block only starts again if its search, the time range or one of its parameters changes.
   const source = (block) => JSON.stringify([block.type, block.query, ...(block.type === 'write' ? [] : [range, written]), ...(block.uses ?? []).map(get)]);
 
   function tabHash(name) {
@@ -42,7 +42,7 @@
 </script>
 
 {#snippet stack(blocks)}
-  <!-- Une seule liste : un bloc qui change de ligne ne relance pas sa recherche. -->
+  <!-- A single list: a block that changes row does not relaunch its search. -->
   <div class="up-blocks">
     {#each rows(blocks).flatMap((row) => row.map((block, i) => ({ block, first: !i }))) as { block, first }}
       {#if first}<div class="up-break"></div>{/if}
@@ -57,7 +57,7 @@
 
 {#key place}
   <div class="toolbar">
-    <!-- Le titre reçoit le focus : après un lien, le clavier repart du haut de la page. -->
+    <!-- The title receives the focus: after a link, the keyboard starts again from the top of the page. -->
     <h2 class="up-title" tabindex="-1" {@attach (node) => { if (!quiet) node.focus(); }}>{page.title ? substitute(page.title, say).text : page.name}</h2>
     <span class="spacer"></span>
     <TimeRange value={range} onchange={setRange} />
@@ -83,7 +83,7 @@
       <nav class="up-tabs" aria-label={tr('Tabs')}>
         {#each page.tabs as t (t.name)}<a href={tabHash(t.name)} aria-current={t === tab ? 'page' : undefined}>{substitute(t.title, say).text}</a>{/each}
       </nav>
-      <!-- Seul l'onglet ouvert lance ses recherches. -->
+      <!-- Only the open tab launches its searches. -->
       {#key tab.name}{@render stack(tab.blocks)}{/key}
     {/if}
   {/key}

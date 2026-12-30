@@ -1,5 +1,5 @@
 <script>
-  // Applications : leur archive s'examine avant de s'installer. Splunk n'en reçoit que par son propre écran.
+  // Applications: their archive is examined before being installed. Splunk only receives them through its own screen.
   import { tr, trn } from '../i18n.js';
   import { allowedApps } from '../simplexml/scripts/access.js';
   import { apps, installApp, previewApp, removeApp, server, switchApp } from './api.js';
@@ -46,7 +46,7 @@
     busy = false;
   }
 
-  /** Fait un changement, relit la liste et le dit. */
+  /** Makes a change, rereads the list and says so. */
   async function change(app, action, text) {
     busy = true;
     done = '';
@@ -56,7 +56,7 @@
     });
     if (ok) {
       done = text;
-      // Les onglets des modules suivent.
+      // The module tabs follow.
       window.dispatchEvent(new Event('appschange'));
       restart ||= !!app.state_change_requires_restart;
     }

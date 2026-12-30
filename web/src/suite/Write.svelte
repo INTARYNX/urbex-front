@@ -1,5 +1,5 @@
 <script>
-  // Écrit dans une table ou un index, jamais seul : un bouton, puis une confirmation qui montre la recherche exacte.
+  // Writes into a table or an index, never on its own: a button, then a confirmation that shows the exact search.
   import { untrack } from 'svelte';
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
@@ -12,7 +12,7 @@
   const id = $props.id();
   const start = () => Object.fromEntries(block.fields.map((f) => [f.name, f.default ?? '']));
   let typed = $state(untrack(start));
-  // Ce que la confirmation montre, et rien d'autre, sera lancé.
+  // What the confirmation shows, and nothing else, will be launched.
   let asked = $state.raw(null);
   let running = $state(false);
   let error = $state('');
@@ -20,7 +20,7 @@
   let dialog = $state();
   let unknown = $state(false);
 
-  // Splunk ne signale pas toujours un index absent : les événements seraient perdus.
+  // Splunk does not always report an absent index: the events would be lost.
   if (untrack(() => block.mode === 'index')) splunk.hasIndex(untrack(() => block.target)).then((known) => (unknown = !known), () => {});
 
   const { target, mode } = untrack(() => block);
@@ -46,12 +46,12 @@
     running = true;
     dialog.close();
     try {
-      // Sans annulation : une écriture commencée va à son terme.
+      // Without cancellation: a started write goes to its end.
       const { job } = await splunk.runSearch(splunk.normalize(asked.query), asked.range);
       done = tr('Written to {target}, rows: {count}.', { target, count: job.resultCount });
       typed = start();
       onwritten();
-      // Un événement n'est pas trouvable aussitôt écrit.
+      // An event cannot be found as soon as it is written.
       if (mode === 'index') setTimeout(onwritten, LATER);
     } catch (e) {
       if (e instanceof splunk.Unauthorized) onexpired(e.message);
@@ -77,7 +77,7 @@
   <p>{tr('This search will run from {earliest} to {latest}:', asked?.range ?? { earliest: '', latest: '' })}</p>
   <pre>{asked?.query}</pre>
   <div class="up-actions">
-    <!-- Premier bouton, donc celui qui reçoit le focus : une seconde touche Entrée n'écrit rien. -->
+    <!-- First button, hence the one that receives the focus: a second Enter key writes nothing. -->
     <button onclick={() => dialog.close()}>{tr('Cancel')}</button>
     <button class="primary" onclick={write}>{mode === 'replace' ? tr('Replace') : tr('Add')}</button>
   </div>

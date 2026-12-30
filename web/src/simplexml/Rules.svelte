@@ -1,5 +1,5 @@
 <script>
-  // Actions d'un <drilldown>, <change>, <init>, <done>… : chaque ligne modifie sa propre balise.
+  // Actions of a <drilldown>, <change>, <init>, <done>…: each line modifies its own tag.
   import { tr } from '../i18n.js';
   import { insert, make, remove, rename, setAttribute, setBody, subs } from './edit.js';
   import Field from './Field.svelte';
@@ -14,7 +14,7 @@
   const add = (parent, tag) => change(() => insert(parent, make(parent, tag, tag === 'link' ? { target: '_blank' } : { token: '' })));
   function addCondition() {
     change(() => {
-      // Les actions déjà posées deviennent la première condition : Splunk ignore celles qui restent à côté.
+      // The actions already set become the first condition: Splunk ignores those that stay beside it.
       const loose = subs(node, ...Object.keys(ACTIONS), 'link');
       const make1 = () => insert(node, make(node, 'condition', { [conditions]: conditions === 'match' ? 'true()' : '*' }));
       const first = subs(node, 'condition').length ? null : make1();

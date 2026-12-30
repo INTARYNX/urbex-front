@@ -1,6 +1,6 @@
-// Réglages des fichiers .conf, décrits une fois pour Splunk et pour urbex : mêmes fichiers, mêmes clés.
-// Page : `sections` (stanzas uniques) et/ou `list` (stanzas d'un même genre). `only` : urbex, splunk ou windows.
-// Une clé absente d'ici se règle quand même, sous « Autres réglages ».
+// Settings of the .conf files, described once for Splunk and for urbex: same files, same keys.
+// Page: `sections` (single stanzas) and/or `list` (stanzas of one kind). `only`: urbex, splunk or windows.
+// A key absent from here can still be set, under "Other settings".
 import { tr } from '../i18n.js';
 
 const bool = (key, label, more) => ({ key, label, type: 'bool', ...more });

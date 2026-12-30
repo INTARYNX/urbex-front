@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-  Construit l'image Splunk depuis le tgz puis (re)démarre le container.
+  Builds the Splunk image from the tgz then (re)starts the container.
 .EXAMPLE
   .\splunk\start.ps1 -AcceptLicense
 #>
 param(
-    # Vaut acceptation des Splunk General Terms : https://www.splunk.com/en_us/legal/splunk-general-terms.html
+    # Counts as acceptance of the Splunk General Terms: https://www.splunk.com/en_us/legal/splunk-general-terms.html
     [switch]$AcceptLicense,
     [string]$Tgz
 )
@@ -27,7 +27,7 @@ if (-not (Test-Path $staged)) {
     Copy-Item $Tgz $staged
 }
 
-# Secrets générés une fois, gardés hors git.
+# Secrets generated once, kept out of git.
 $envFile = Join-Path $root '.env'
 if (-not (Test-Path $envFile)) {
     $password = 'Sp-' + [guid]::NewGuid().ToString('N').Substring(0, 16)
@@ -42,7 +42,7 @@ if ($LASTEXITCODE) { throw 'Construction de l''image en échec.' }
 
 podman network exists urbex-front
 if ($LASTEXITCODE) { podman network create urbex-front | Out-Null }
-# Arrêt propre avant remplacement : les données restent dans les volumes.
+# Clean stop before replacement: the data stays in the volumes.
 podman container exists splunk-local
 if (-not $LASTEXITCODE) { podman stop -t 120 splunk-local | Out-Null }
 

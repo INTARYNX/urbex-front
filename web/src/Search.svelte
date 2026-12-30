@@ -32,7 +32,7 @@
     'index=* | timechart count by sourcetype',
     'index=_audit | stats count by action user',
   ];
-  /** Les données de démonstration ne sont pas partout. */
+  /** The demo data is not everywhere. */
   let demo = $state(true);
   const PAGE = 50;
 
@@ -139,7 +139,7 @@
     search();
   }
 
-  // Recherche demandée par un panneau de tableau de bord.
+  // Search requested by a dashboard panel.
   function openRequest({ query: q, earliest, latest }) {
     query = q;
     if (latest === 'now' && RANGES.some(([v]) => v === earliest)) range = earliest;

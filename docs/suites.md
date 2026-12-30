@@ -1,26 +1,20 @@
-# Suites : des pages écrites en recherches
+# Suites: pages written as searches
 
-Ce document décrit l'idée, ses règles et ce qui reste à décider. Pour savoir quand préférer une
-Suite à un tableau de bord, voir [Suites et tableaux de bord](suites-et-tableaux.md).
+This document describes the idea and its rules. To know when to prefer a Suite to a dashboard, see [Suites and dashboards](suites-and-dashboards.md).
 
-## Pourquoi
+## Why
 
-Un tableau de bord Simple XML fixe sa structure d'avance. Son drilldown sait changer des
-jetons, montrer ou cacher un panneau, ou ouvrir une autre vue. Dès qu'un clic doit mener à
-un vrai détail (une page par hôte, par utilisateur, par commande), il faut empiler jetons
-et panneaux cachés, et le tableau devient difficile à lire et à modifier.
+A Simple XML dashboard fixes its structure in advance. Its drilldown can change tokens, show or hide a panel, or open another view. As soon as a click must lead to a real detail (one page per host, per user, per command), you have to pile up tokens and hidden panels, and the dashboard becomes hard to read and to change.
 
-Une Suite, un ensemble de pages reliées, prend le problème autrement : **un clic ouvre une autre page**, avec ses propres
-recherches et sa propre mise en forme.
+A Suite, a set of linked pages, takes the problem differently: **a click opens another page**, with its own searches and its own layout.
 
-## Le modèle
+## The model
 
-Il est inspiré de [SQLPage](https://sql-page.com), qui construit des sites avec des
-fichiers SQL :
+It is inspired by [SQLPage](https://sql-page.com), which builds sites from SQL files:
 
-- une Suite est un texte, fait de pages ; la première s'ouvre d'abord ;
-- une page est une suite de blocs : un composant, puis la recherche qui l'alimente ;
-- les paramètres d'une page sont dans son adresse.
+- a Suite is a text, made of pages; the first one opens first;
+- a page is a series of blocks: a component, then the search that feeds it;
+- a page's parameters are in its address.
 
 ```
 title="Web" range=-7d
@@ -42,43 +36,36 @@ index=demo host=$name$ status>=500 | timechart count
 index=demo host=$name$ | top uri
 ```
 
-Un clic sur `web-01` ouvre la page `host`, à l'adresse
-`#p=search/web&page=host&name=web-01`.
+A click on `web-01` opens the `host` page, at the address `#p=search/web&page=host&name=web-01`.
 
-| Ligne | Attributs |
+| Line | Attributes |
 |---|---|
-| en-tête de la Suite | `title`, `range` (période jusqu'à maintenant, `-24h` par défaut) |
-| `=== nom` | `title`, `range` si elle diffère de celle de la Suite |
-| `--- table` | `title`, `link` : la ligne entière est un lien |
-| `--- list` | `title`, `link` : un élément par ligne de résultat, voir [Listes](#listes) |
-| `--- chart` | `title`, `type` : `line` (par défaut), `area`, `column`, `bar`, `pie` |
-| `--- single` | `title`, `link`, `unit`, `caption`, `levels` : une valeur unique, voir plus bas |
-| `--- map` | `title`, `link` : une carte des colonnes `latitude` et `longitude` (`geostats`) |
-| `--- tab` | `name`, `title` : les blocs qui suivent vont dans cet onglet |
-| `--- include` | `page` : les blocs d'une autre page, voir [Pages incluses](#pages-incluses) |
-| `--- write` | `title`, `fields`, `button` : écrit dans une table ou un index, voir [Écriture](#écriture) |
-| `--- field` | `name`, `title`, `default`, `values` : décrit un champ du bloc `write` qui précède |
-| `--- extension` | `name`, `title`, `link`, `options`, `sets`, `height` : un affichage ajouté par une application, voir [Extensions](extensions.md) |
-| `--- text` | `title` ; titres `#`, listes `-`, `**gras**`, `` `code` ``, `[lien](page?nom=valeur)` |
-| `--- input` | `name`, `title`, `default`, `values`, `multiple` : un champ de la page, voir ci-dessous |
+| header of the Suite | `title`, `range` (time range up to now, `-24h` by default) |
+| `=== name` | `title`, `range` if it differs from the Suite's |
+| `--- table` | `title`, `link`: the whole row is a link |
+| `--- list` | `title`, `link`: one element per result row, see [Lists](#lists) |
+| `--- chart` | `title`, `type`: `line` (by default), `area`, `column`, `bar`, `pie` |
+| `--- single` | `title`, `link`, `unit`, `caption`, `levels`: a single value, see below |
+| `--- map` | `title`, `link`: a map of the `latitude` and `longitude` columns (`geostats`) |
+| `--- tab` | `name`, `title`: the blocks that follow go into this tab |
+| `--- include` | `page`: the blocks of another page, see [Included pages](#included-pages) |
+| `--- write` | `title`, `fields`, `button`: writes into a table or an index, see [Writing](#writing) |
+| `--- field` | `name`, `title`, `default`, `values`: describes a field of the `write` block that precedes |
+| `--- extension` | `name`, `title`, `link`, `options`, `sets`, `height`: a display added by an app, see [Extensions](extensions.md) |
+| `--- text` | `title`; headings `#`, lists `-`, `**bold**`, `` `code` ``, `[link](page?name=value)` |
+| `--- input` | `name`, `title`, `default`, `values`, `multiple`: a field of the page, see below |
 
-`width` place aussi un bloc à côté des autres, voir [Blocs côte à côte](#blocs-côte-à-côte).
+`width` also places a block next to the others, see [Blocks side by side](#blocks-side-by-side).
 
-`$nom$` est un paramètre de l'adresse, `$row.<fieldname>$` une valeur de la ligne, dans `link`
-seulement, et `$$` un dollar. Les noms `p`, `page`, `tab`, `earliest`, `latest`, `d`, `q`, `r` et
-`alerts` sont pris par l'application. Un lien vise une page de la même Suite ou une adresse
-`http(s)`. Une Suite fautive affiche l'erreur et sa ligne, et ne peut pas s'enregistrer.
+`$name$` is a parameter of the address, `$row.<fieldname>$` a value of the row, in `link` only, and `$$` a dollar. The names `p`, `page`, `tab`, `earliest`, `latest`, `d`, `q`, `r` and `alerts` are taken by the application. A link targets a page of the same Suite or an `http(s)` address. A faulty Suite shows the error and its line, and cannot be saved.
 
-## Période
+## Time range
 
-Chaque page a un sélecteur de période. Le choix va dans l'adresse (`earliest`, `latest`) et
-**suit les liens d'une page à l'autre**. Un lien peut fixer la sienne :
-`link="host?name=$row.host$&earliest=-1h"`. Les périodes en temps réel (`rt…`) sont refusées.
+Each page has a time range picker. The choice goes into the address (`earliest`, `latest`) and **follows the links from page to page**. A link may fix its own: `link="host?name=$row.host$&earliest=-1h"`. Real-time ranges (`rt…`) are refused.
 
-L'état étant dans l'adresse, le bouton retour, le rechargement et le partage d'un lien
-fonctionnent sans rien ajouter.
+The state being in the address, the back button, reloading and sharing a link work without adding anything.
 
-## Champs
+## Fields
 
 ```
 === traffic title="Traffic, status $status$"
@@ -94,22 +81,17 @@ index=web | stats count by host
 index=web status=$status$ host=$host$ user=$user$ | stats count by uri
 ```
 
-Un champ remplit le paramètre de son nom. Son choix va dans l'adresse, comme un clic, et seules
-les recherches qui l'utilisent repartent. Les champs s'affichent en haut de la page, dans leur ordre.
+A field fills the parameter of its name. Its choice goes into the address, like a click, and only the searches that use it start again. Fields show at the top of the page, in their order.
 
-- La liste vient de `values`, ou d'une recherche : sa première colonne donne les valeurs, et une
-  colonne `label`, si elle existe, les noms affichés. Sans l'un ni l'autre, on tape le texte.
-- `default` vaut quand l'adresse ne dit rien. Sans lui, la page attend que le champ soit rempli.
-- `default="*"` ajoute « Tous ». Il ne marche que dans la partie `search` : `where a=$x$`
-  comparerait à une étoile, et `host=*` écarte les événements sans champ `host`.
-- Une liste peut dépendre d'un autre champ. Changer ce dernier la ramène à sa valeur par défaut.
-- Un lien vers une autre page ne transmet pas un champ resté sur « Tous ».
-- `multiple=yes` permet plusieurs choix d'une liste. Le paramètre s'écrit alors
-  `host IN ($host$)`, seule forme acceptée. Le choix part quand la liste se ferme. Dans
-  l'adresse, le paramètre se répète : `host=web-01&host=web-02`.
-- Essayé sur urbex et sur Splunk 10.9.
+- The list comes from `values`, or from a search: its first column gives the values, and a `label` column, if it exists, the names shown. With neither, you type the text.
+- `default` applies when the address says nothing. Without it, the page waits for the field to be filled.
+- `default="*"` adds "All". It only works in the `search` part: `where a=$x$` would compare with a star, and `host=*` leaves out the events without a `host` field.
+- A list may depend on another field. Changing the latter brings it back to its default value.
+- A link to another page does not pass a field left on "All".
+- `multiple=yes` allows several choices of a list. The parameter is then written `host IN ($host$)`, the only form accepted. The choice leaves when the list closes. In the address, the parameter repeats: `host=web-01&host=web-02`.
+- Tried on urbex and on Splunk 10.9.
 
-## Blocs côte à côte
+## Blocks side by side
 
 ```
 --- chart width=2/3 title="Requests"
@@ -119,12 +101,11 @@ index=web | timechart count by status
 index=web | stats count by host
 ```
 
-- `width` vaut `1/2`, `1/3`, `2/3`, `1/4` ou `3/4`, sur tous les blocs sauf les champs et les onglets.
-- Les blocs qui ont une largeur se suivent sur une ligne tant qu'ils y tiennent. Un bloc sans
-  `width` prend toute la page et commence une nouvelle ligne.
-- Sur un écran étroit, ou dans un aperçu étroit, chaque bloc reprend toute la largeur.
+- `width` is `1/2`, `1/3`, `2/3`, `1/4` or `3/4`, on all blocks except fields and tabs.
+- Blocks that have a width follow one another on a line as long as they fit. A block without `width` takes the whole page and starts a new line.
+- On a narrow screen, or in a narrow preview, each block takes the whole width again.
 
-## Pages incluses
+## Included pages
 
 ```
 === web title="Web"
@@ -150,14 +131,11 @@ index=web | stats count by host
 index=web host=$host$ | stats count
 ```
 
-- `include` met à cet endroit les blocs d'une autre page de la Suite. Ses champs et ses
-  paramètres deviennent ceux de la page qui l'inclut ; son titre et sa période ne servent pas.
-- La page incluse reste une page ordinaire : l'aperçu la montre seule quand le curseur y est.
-  Écrite après les autres, elle ne s'ouvre que par un lien.
-- Elle peut en inclure une autre, mais pas elle-même, et ne peut pas avoir d'onglets. Elle peut
-  être incluse dans un onglet.
+- `include` puts at that place the blocks of another page of the Suite. Its fields and parameters become those of the page that includes it; its title and time range are not used.
+- The included page remains an ordinary page: the preview shows it alone when the cursor is in it. Written after the others, it only opens through a link.
+- It may include another one, but not itself, and cannot have tabs. It may be included in a tab.
 
-## Listes
+## Lists
 
 ```
 --- list title="Hosts" link="host?name=$row.host$"
@@ -165,12 +143,11 @@ index=web | stats count as events max(_time) as _time values(path) as descriptio
 | table host description events _time
 ```
 
-- La première colonne donne le titre de l'élément, ou celle nommée `title`. Une colonne
-  `description` s'écrit dessous. Les autres suivent, avec leur nom ; une valeur vide est omise.
-- Une valeur multiple s'écrit sur une ligne, séparée par des virgules.
-- L'élément entier est un lien. L'ordre est celui de la recherche, par pages de 20.
+- The first column gives the title of the element, or the one named `title`. A `description` column is written under it. The others follow, with their name; an empty value is left out.
+- A multiple value is written on one line, separated by commas.
+- The whole element is a link. The order is the search's, in pages of 20.
 
-## Valeurs uniques et onglets
+## Single values and tabs
 
 ```
 --- single title="Errors" caption="last 24 hours" levels="10,50" link="errors"
@@ -190,16 +167,12 @@ index=web | stats count by host
 index=web | iplocation clientip | geostats count
 ```
 
-- Les valeurs uniques qui se suivent se placent côte à côte, sans `width`. Avec `_time` (`timechart`), la
-  dernière valeur s'affiche avec sa tendance et sa courbe.
-- `levels` prend un à trois seuils et colore du vert au rouge. Écrits en décroissant
-  (`levels="99,95"`), c'est une valeur basse qui est rouge.
-- Les blocs écrits avant le premier onglet restent toujours visibles. **Seul l'onglet ouvert
-  lance ses recherches.** Il est dans l'adresse : `link="host?name=$row.host$&tab=errors"`
-  ouvre la page sur cet onglet.
-- Essayé sur urbex et sur Splunk 10.9, comme le choix multiple.
+- Single values that follow one another are placed side by side, without `width`. With `_time` (`timechart`), the last value shows with its trend and its curve.
+- `levels` takes one to three thresholds and colours from green to red. Written decreasing (`levels="99,95"`), a low value is the red one.
+- Blocks written before the first tab always stay visible. **Only the open tab runs its searches.** It is in the address: `link="host?name=$row.host$&tab=errors"` opens the page on that tab.
+- Tried on urbex and on Splunk 10.9, like multiple choice.
 
-## Écriture
+## Writing
 
 ```
 === host title="Host $name$"
@@ -212,10 +185,8 @@ index=web | iplocation clientip | geostats count
 | inputlookup notes.csv | search host=$name$
 ```
 
-- `fields` nomme les textes à saisir. Ils sont tous obligatoires, propres au bloc, et ne vont pas
-  dans l'adresse.
-- `--- field`, juste après le bloc, décrit un de ces champs : son titre, sa valeur de départ, et sa
-  liste de choix, prise dans `values` ou dans une recherche, comme pour un champ de page :
+- `fields` names the texts to type. They are all mandatory, belong to the block, and do not go into the address.
+- `--- field`, right after the block, describes one of these fields: its title, its starting value, and its list of choices, taken from `values` or from a search, as for a page field:
 
   ```
   --- write title="Follow up" fields="status,owner,note" button="Save"
@@ -228,36 +199,29 @@ index=web | iplocation clientip | geostats count
   | inputlookup team.csv | table user
   ```
 
-  Cette recherche peut utiliser les paramètres de la page, pas les autres champs du bloc.
-- **Rien ne s'écrit à l'ouverture d'une page ou d'un lien.** Le bouton ouvre une confirmation, qui
-  montre la recherche exacte et dit si elle ajoute des lignes ou remplace toute la table.
-- La recherche finit par un seul `outputlookup` ou `collect`, dont la destination est écrite dans la page. Aucune
-  autre commande qui agit n'est admise, ni macro, ni commentaire : la confirmation doit tout montrer.
-- Une fois l'écriture faite, les autres blocs de la page relisent leurs données.
-  Avant la première écriture, une recherche qui lit la table ne trouve rien, ou dit qu'elle n'existe pas.
-- Les droits sont ceux du compte : Splunk et urbex demandent la capacité `output_file`,
-  ou `run_collect` pour `collect`.
-- Une valeur saisie peut contenir `*` ou une plage d'adresses si elle ne sert que dans `eval`.
-- `outputlookup` et `collect` sont essayés sur urbex et sur Splunk 10.9.
+  This search may use the page's parameters, not the other fields of the block.
+- **Nothing is written when a page or a link opens.** The button opens a confirmation, which shows the exact search and says whether it adds rows or replaces the whole table.
+- The search ends with a single `outputlookup` or `collect`, whose destination is written in the page. No other command that acts is allowed, nor macros, nor comments: the confirmation must show everything.
+- Once the write is done, the other blocks of the page read their data again. Before the first write, a search that reads the table finds nothing, or says it does not exist.
+- Rights are those of the account: Splunk and urbex ask for the `output_file` capability, or `run_collect` for `collect`.
+- A typed value may contain `*` or a range of addresses if it only serves in `eval`.
+- `outputlookup` and `collect` are tried on urbex and on Splunk 10.9.
 
-`collect` ajoute des événements à un index, où ils restent et s'accumulent avec leur date :
+`collect` adds events to an index, where they stay and accumulate with their date:
 
 ```
 --- write title="Mark as handled" fields="note" button="Handled"
 | makeresults | eval host=$name$, note=$note$ | collect index=notes sourcetype=note
 ```
 
-- L'index doit exister. S'il n'est pas connu du serveur, la confirmation le signale : une tête de
-  recherche Splunk peut ignorer les index de ses indexeurs.
-- Les options admises sont `index`, `source`, `sourcetype`, `host`, `marker` et `addtime`. Les index
-  internes (`_…`) sont refusés. Dans Splunk, un `sourcetype` autre que `stash` compte dans la licence.
-- `host` devient `orig_host` dans l'événement écrit, comme `source` et `sourcetype`.
-- La page relit ses données aussitôt, puis cinq secondes plus tard, le temps de l'indexation.
+- The index must exist. If the server does not know it, the confirmation says so: a Splunk search head may not know the indexes of its indexers.
+- The options allowed are `index`, `source`, `sourcetype`, `host`, `marker` and `addtime`. Internal indexes (`_…`) are refused. In Splunk, a `sourcetype` other than `stash` counts in the licence.
+- `host` becomes `orig_host` in the written event, as do `source` and `sourcetype`.
+- The page reads its data again at once, then five seconds later, the time to index.
 
-## Depuis un tableau classique
+## From a classic dashboard
 
-Un tableau classique ouvre une Suite comme il ouvrirait une autre vue, par un drilldown
-ordinaire ; son XML reste valide dans Splunk :
+A classic dashboard opens a Suite as it would open another view, with an ordinary drilldown; its XML remains valid in Splunk:
 
 ```xml
 <drilldown>
@@ -265,89 +229,53 @@ ordinaire ; son XML reste valide dans Splunk :
 </drilldown>
 ```
 
-- `earliest` et `latest` transmettent la période, comme entre deux tableaux de Splunk : sans
-  eux, la page prend la sienne. `$earliest$` et `$latest$` sont les bornes de ce qui est
-  cliqué, donc celles d'un seul point sur un graphique dans le temps.
-- Le retour du navigateur ramène au tableau, avec ses saisies ; de même entre deux tableaux.
+- `earliest` and `latest` pass the time range, as between two Splunk dashboards: without them, the page takes its own. `$earliest$` and `$latest$` are the bounds of what was clicked, hence those of a single point on a chart over time.
+- The browser's back button returns to the dashboard, with its inputs; likewise between two dashboards.
 
-## Règles
+## Rules
 
-1. **Le langage ne change pas.** Une page contient des recherches ordinaires, qui se
-   copient telles quelles dans l'écran de recherche une fois les paramètres remplacés.
-   L'affichage se décide dans l'en-tête du bloc, jamais par une commande ajoutée à UPL.
-2. **Splunk et urbex.** Les pages passent par l'API REST commune, dans le navigateur, avec
-   le compte de l'utilisateur : ses droits s'appliquent, et Splunk n'a rien à installer.
-3. **À côté de Simple XML, pas à la place.** Les tableaux classiques restent le format
-   compatible avec Splunk. Une Suite ne s'ouvre que dans ce front.
-4. **Une valeur reste une valeur.** Voir ci-dessous.
+1. **The language does not change.** A page holds ordinary searches, which copy as they are into the search screen once the parameters are replaced. The display is decided in the block's header, never by a command added to UPL.
+2. **Splunk and urbex.** Pages go through the common REST API, in the browser, with the user's account: their rights apply, and Splunk has nothing to install.
+3. **Beside Simple XML, not in its place.** Classic dashboards remain the format compatible with Splunk. A Suite only opens in this front.
+4. **A value stays a value.** See below.
 
-## Sécurité
+## Security
 
-SQLPage transmet les paramètres à la base séparément de la requête. UPL n'a pas
-d'équivalent : une valeur est insérée dans le texte de la recherche. Sans précaution, un
-lien piégé pourrait y ajouter une commande.
+SQLPage passes parameters to the database separately from the query. UPL has no equivalent: a value is inserted into the text of the search. Without care, a trapped link could add a command to it.
 
-- Dans une recherche, un paramètre est toujours mis entre guillemets et échappé. Il n'y a
-  pas de forme brute.
-- Il doit être une valeur entière : `host=$nom$`. La page est refusée s'il est dans des
-  guillemets, une macro ou un commentaire, collé à un autre texte, ou à la place d'une
-  commande : les guillemets ajoutés n'y protégeraient pas.
-- Seul l'auteur peut élargir : `*` n'est accepté que s'il est écrit dans `default`.
-- Une valeur qui contient `*` ou une plage d'adresses (`10.0.0.0/8`) est refusée : Splunk
-  l'élargit même entre guillemets, et `\*` ne l'échappe pas. De même pour trois accents
-  graves, qu'urbex lit comme un commentaire même dans une chaîne.
-- Dans une adresse, elle est encodée ; dans un titre ou un texte, elle s'affiche comme du texte.
-- Un lien ne mène qu'à une autre page ou à une adresse `http(s)`, dont le serveur est écrit
-  dans la page.
-- Un paramètre absent ou vide est signalé, et aucune recherche n'est lancée.
-- Les commandes qui écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) sont refusées,
-  sauf `outputlookup` et `collect` dans un bloc `write`, après confirmation.
+- In a search, a parameter is always put between quotes and escaped. There is no raw form.
+- It must be a whole value: `host=$name$`. The page is refused if it is inside quotes, a macro or a comment, glued to other text, or in the place of a command: the added quotes would not protect there.
+- Only the author can widen: `*` is only accepted if written in `default`.
+- A value that contains `*` or a range of addresses (`10.0.0.0/8`) is refused: Splunk widens it even between quotes, and `\*` does not escape it. Likewise for three backticks, which urbex reads as a comment even in a string.
+- In an address, it is encoded; in a title or a text, it shows as text.
+- A link only leads to another page or to an `http(s)` address whose server is written in the page.
+- A missing or empty parameter is reported, and no search is run.
+- Commands that write or act (`outputlookup`, `delete`, `sendemail`…) are refused, except `outputlookup` and `collect` in a `write` block, after confirmation.
 
-Restent à la charge de l'auteur : un paramètre utilisé comme motif (`like`, `match`) ou
-comme nom de table (`inputlookup $nom$`) laisse le lien choisir ce motif ou cette table.
+The author remains responsible for: a parameter used as a pattern (`like`, `match`) or as a table name (`inputlookup $name$`) lets the link choose that pattern or table.
 
-## Pourquoi ne pas forker SQLPage
+## Why not fork SQLPage
 
-SQLPage est libre (MIT) et écrit en Rust, donc un fork est possible. Mais son cœur est la
-lecture du SQL, la connexion aux bases et le passage des paramètres : tout cela serait à
-remplacer. Il resterait surtout les composants d'affichage, dont ce front a déjà
-l'essentiel. Un fork demanderait aussi un serveur de plus à côté de Splunk, à relier à ses
-comptes, et un suivi permanent de leurs versions.
+SQLPage is free (MIT) and written in Rust, so a fork is possible. But its heart is reading SQL, connecting to databases and passing parameters: all of that would have to be replaced. What would remain is mostly the display components, of which this front already has the essentials. A fork would also require one more server next to Splunk, to be linked to its accounts, and a constant follow-up of their versions.
 
-Cet avis repose sur la documentation de SQLPage, pas sur une lecture de son code.
+This opinion rests on SQLPage's documentation, not on a reading of its code.
 
-## Où sont les Suites
+## Where Suites are
 
-Une Suite est enregistrée dans **une vue classique valide**, dont un panneau HTML porte le
-texte dans un `CDATA`. Elle a donc les droits et la sauvegarde d'une vue, et Splunk n'a rien à
-installer. Splunk Web montre ce texte et dit où l'ouvrir.
+A Suite is saved in **a valid classic view**, one HTML panel of which carries the text in a `CDATA`. It therefore has the rights and the backup of a view, and Splunk has nothing to install. Splunk Web shows this text and says where to open it.
 
-- « Nouveau » crée une Suite privée de trois pages reliées, dans l'application `search`.
-- L'éditeur montre la page à côté du texte. L'aperçu suit le curseur d'une page à l'autre, et se
-  met à jour quand la frappe s'arrête, si le texte est juste. **Seules les recherches modifiées
-  repartent.** Un paramètre qui manque se remplit au-dessus de l'aperçu, ou en cliquant sur un lien.
-- Le texte est en couleurs, et l'éditeur propose la suite : composants, attributs, pages d'un
-  lien et leurs paramètres, colonnes, commandes, champs, index et hôtes. Tab accepte, Échap ferme,
-  Ctrl+Espace redemande. Les champs et leurs valeurs
-  sont ceux que nomme la Suite, puis **ceux des données** : quand la frappe s'arrête, l'éditeur
-  regarde 500 événements de la recherche en cours, sur la période de la page. Les paramètres et
-  les sous-recherches n'y filtrent pas, et une recherche de plus de 10 secondes est abandonnée.
-- Le front reconnaît ces vues à leur contenu et les écarte de la liste des tableaux.
-- Essayé sur urbex et sur Splunk 10.9, qui rend le texte enregistré à l'identique.
+- "New" creates a private Suite of three linked pages, in the `search` app.
+- The editor shows the page next to the text. The preview follows the cursor from page to page, and updates when typing stops, if the text is right. **Only the changed searches start again.** A missing parameter is filled above the preview, or by clicking a link.
+- The text is coloured, and the editor suggests what comes next: components, attributes, pages of a link and their parameters, columns, commands, fields, indexes and hosts. Tab accepts, Esc closes, Ctrl+Space asks again. Fields and their values are those the Suite names, then **those of the data**: when typing stops, the editor looks at 500 events of the current search, over the page's time range. Parameters and subsearches do not filter there, and a search of more than 10 seconds is abandoned.
+- The front recognises these views by their content and leaves them out of the dashboard list.
+- Tried on urbex and on Splunk 10.9, which returns the saved text identically.
 
-## Partage
+## Sharing
 
-« Partager » ouvre une Suite à d'autres comptes, avec les droits ordinaires d'une vue. Les
-tableaux classiques ont le même bouton.
+"Share" opens a Suite to other accounts, with the ordinary rights of a view. Classic dashboards have the same button.
 
-- Elle est visible par son propriétaire seul, par les utilisateurs de son application, ou
-  par ceux de toutes les applications.
-- Chaque rôle peut l'ouvrir, ou aussi la modifier. Une Suite partagée se modifie sur place,
-  pour tout le monde.
-- Seul un rôle qui écrit dans l'application peut y partager (`admin` et `power` dans `search`).
-- Partager une Suite ne donne pas accès aux données : les recherches gardent les droits de
-  la personne qui ouvre la page.
-- Essayé sur urbex avec deux comptes, et sur Splunk 10.9 avec le compte `admin` seul.
-
-## À décider ensuite
-
+- It is visible to its owner alone, to the users of its app, or to those of all apps.
+- Each role can open it, or also change it. A shared Suite is changed in place, for everyone.
+- Only a role that writes in the app can share there (`admin` and `power` in `search`).
+- Sharing a Suite does not give access to the data: searches keep the rights of the person who opens the page.
+- Tried on urbex with two accounts, and on Splunk 10.9 with the `admin` account only.

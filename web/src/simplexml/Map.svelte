@@ -7,18 +7,18 @@
 
   let width = $state(600);
   let land = $state.raw('');
-  // Contours embarqués : aucun fond de carte n'est demandé à un service extérieur.
+  // Embedded outlines: no map background is requested from an outside service.
   import('world-atlas/land-110m.json').then(({ default: topology }) => (land = outline(topology)));
 
   function outline({ arcs, transform: { scale, translate }, objects }) {
     const lines = arcs.map((arc) => { let [x, y] = [0, 0]; return arc.map(([dx, dy]) => [(x += dx) * scale[0] + translate[0], (y += dy) * scale[1] + translate[1]]); });
-    // Une île à cheval sur le 180e méridien reste d'un seul côté.
+    // An island straddling the 180th meridian stays on one side only.
     const whole = (points) => (points.every(([x]) => Math.abs(x) > 170) ? points.map(([x, y]) => [x < 0 ? x + 360 : x, y]) : points);
     const ring = (list) => `M${whole(list.flatMap((i) => (i < 0 ? [...lines[~i]].reverse() : lines[i]))).map(([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`).join('L')}Z`;
     return objects.land.geometries.flatMap((g) => (g.type === 'Polygon' ? [g.arcs] : g.arcs)).flat().map(ring).join('');
   }
 
-  // `geostats` : latitude, longitude, puis une colonne par série.
+  // `geostats`: latitude, longitude, then one column per series.
   let lat = $derived(data.fields.find((f) => /^(latitude|lat)$/i.test(f)));
   let lon = $derived(data.fields.find((f) => /^(longitude|lon|lng)$/i.test(f)));
   let series = $derived(data.fields.filter((f) => !f.startsWith('_') && ![lat, lon, 'geobin', '_geo'].includes(f) && data.rows.some((r) => isNumber(r[f]))));
@@ -28,7 +28,7 @@
   }).sort((a, b) => b.total - a.total));
   let top = $derived(points[0]?.total || 1);
 
-  // Cadre : les points, avec une marge, sans dépasser le monde.
+  // Frame: the points, with a margin, without exceeding the world.
   let view = $derived.by(() => {
     const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
     let [w, h] = [Math.max(40, (Math.max(...xs) - Math.min(...xs)) * 1.25), Math.max(20, (Math.max(...ys) - Math.min(...ys)) * 1.25)];

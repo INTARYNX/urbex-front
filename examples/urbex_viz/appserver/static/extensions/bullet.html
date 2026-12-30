@@ -1,12 +1,12 @@
 <!--
-  bullet : un graphique à puces (bullet graph) par ligne : valeur, cible et bornes qualitatives.
-  Champs :  libellé, valeur, puis éventuellement une cible (3e champ) et des bornes qualitatives
-            (champs numériques suivants). Les lignes sans valeur numérique sont ignorées.
-  Options : unit (écrit après les valeurs), target (nombre ou nom de champ : la cible ; par défaut le 3e champ),
-            ranges (bornes des bandes, ex. « 50,80 » ; par défaut 50 % et 80 % du maximum),
-            inverse (1 : une valeur basse est bonne), max (maximum de l'échelle), color (1 à 8, défaut 1),
-            fill (1 : occuper la hauteur fixée par l'auteur).
-  Clic :    la ligne, pour le champ du libellé.
+  bullet : one bullet graph per row : value, target and qualitative bounds.
+  Fields :  label, value, then optionally a target (3rd field) and qualitative bounds
+            (following numeric fields). Rows without a numeric value are ignored.
+  Options : unit (written after the values), target (number or field name : the target ; by default the 3rd field),
+            ranges (bounds of the bands, e.g. "50,80" ; by default 50 % and 80 % of the maximum),
+            inverse (1 : a low value is good), max (maximum of the scale), color (1 to 8, default 1),
+            fill (1 : take the height set by the author).
+  Click :   the row, for the label field.
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>
@@ -34,7 +34,7 @@
     const { fields, rows, options, theme } = recu;
     const { t, num, txt, el, fmt, pickable, mix, empty } = commun(recu);
     const out = document.querySelector('#out');
-    // Mélange de deux couleurs du thème (bandes qualitatives du plus clair au plus foncé).
+    // Mix of two theme colours (qualitative bands from the lightest to the darkest).
 
     if (!rows.length) return empty(t('Aucun résultat.', 'No results.'));
     if (fields.length < 2) return empty(t('Il faut un libellé et une valeur numérique.', 'A label and a numeric value are needed.'));
@@ -42,7 +42,7 @@
     const valueField = fields[1];
     const unit = options.unit ? ' ' + options.unit : '';
 
-    // Cible : un nombre, un nom de champ, ou à défaut le 3e champ.
+    // Target: a number, a field name, or failing that the 3rd field.
     let targetConst = null;
     let targetField = null;
     const targetOpt = options.target;
@@ -107,7 +107,7 @@
         state ? el('span', { class: 'state' }, state) : null,
         el('span', { class: 'amount' }, fmt(it.value) + unit));
 
-      // Bandes qualitatives du plus clair au plus foncé.
+      // Qualitative bands from the lightest to the darkest.
       const edges = [0, ...it.usedBounds, scaleMax];
       const bands = [];
       for (let i = 0; i < edges.length - 1; i++) {
@@ -120,7 +120,7 @@
         el('i', { class: 'bar', style: 'width:' + pctOf(it.value) + '%;background:' + barColor }),
         it.target !== null ? el('i', { class: 'tgt', style: 'left:' + pctOf(it.target) + '%' }) : null);
 
-      // Graduations de l'échelle : 0, bornes des bandes, maximum.
+      // Ticks of the scale: 0, bounds of the bands, maximum.
       const axis = el('div', { class: 'axis2' });
       const ticks = [{ pct: 0, text: fmt(0), anchor: 'start' }, ...it.usedBounds.map((b) => ({ pct: pctOf(b), text: fmt(b), anchor: 'mid' })), { pct: 100, text: fmt(scaleMax), anchor: 'end' }];
       let lastEnd = -Infinity;

@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension pareto.
+// Test data of the pareto extension.
 const incidents = [
   { cause: 'Disque plein', compte: '142' },
   { cause: 'Memoire saturee', compte: '96' },

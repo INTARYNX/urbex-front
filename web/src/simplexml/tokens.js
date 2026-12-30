@@ -1,5 +1,5 @@
-// Jetons « $nom$ » des tableaux Simple XML. Règles relevées sur Splunk 10.9 :
-// « $$ » vaut « $ » ; un jeton absent ou un filtre inconnu reste écrit tel quel.
+// "$name$" tokens of Simple XML dashboards. Rules observed on Splunk 10.9:
+// "$$" is worth "$"; an absent token or an unknown filter stays written as it is.
 export const TOKEN = /\$\$|\$([\w@:.-][^$|"\r\n]*?)(?:\|(\w+))?\$/g;
 
 const html = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[c]);
@@ -10,10 +10,10 @@ const FILTERS = {
   u: encodeURIComponent,
 };
 
-/** Écrit une valeur comme une chaîne d'une recherche. */
+/** Writes a value as a string of a search. */
 export const quote = FILTERS.s;
 
-/** Remplace les jetons. `get(nom)` rend undefined s'il est absent ; `filter` peut être une fonction. */
+/** Replaces the tokens. `get(name)` returns undefined if it is absent; `filter` may be a function. */
 export function substitute(text, get, { filter = 'n' } = {}) {
   const missing = [];
   const out = String(text ?? '').replace(TOKEN, (all, name, asked) => {
@@ -29,5 +29,5 @@ export function substitute(text, get, { filter = 'n' } = {}) {
   return { text: out, missing };
 }
 
-/** Noms cités par `depends` ou `rejects` : « $a$, $b$ ». */
+/** Names cited by `depends` or `rejects`: "$a$, $b$". */
 export const names = (list) => (list ?? '').split(',').map((s) => s.trim().replace(/^\$|\$$/g, '')).filter(Boolean);

@@ -15,7 +15,7 @@ export function fmtTick(t, span) {
   return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(new Date(t));
 }
 
-/** Graduations « rondes » de 0 à au moins max. */
+/** "Round" ticks from 0 to at least max. */
 export function ticks(max, count = 4) {
   if (!(max > 0)) return [0, 1];
   const raw = max / count;

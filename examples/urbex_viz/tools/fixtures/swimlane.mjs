@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension swimlane.
+// Test data of the swimlane extension.
 const t0 = Date.parse('2024-03-01T08:00:00Z');
 const iso = (minutes) => new Date(t0 + minutes * 60000).toISOString();
 const mainRows = [

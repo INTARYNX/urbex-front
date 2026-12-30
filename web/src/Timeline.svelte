@@ -17,7 +17,7 @@
   let every = $derived(Math.max(1, Math.ceil(buckets.length / Math.max(2, Math.floor(width / 100)))));
 
   const y = (v) => top + (height - top - bottom) * (1 - v / max);
-  // Colonne à sommet arrondi, base carrée.
+  // Column with a rounded top, square base.
   function column(x, v) {
     const h = y(0) - y(v);
     const r = Math.min(4, bar / 2, h);

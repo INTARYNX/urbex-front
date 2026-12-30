@@ -1,18 +1,18 @@
-// Écrit par tools/splunk.mjs : ne pas modifier ici. Montre extensions/__NOM__.html dans Splunk Web.
+// Written by tools/splunk.mjs: do not edit here. Shows extensions/__NOM__.html in Splunk Web.
 define(['api/SplunkVisualizationBase', 'api/SplunkVisualizationUtils'], (Base, Utils) => {
   const NOM = '__NOM__';
   const BRIDGE = __BRIDGE__;
   const PALETTES = __PALETTES__;
   const page = __PAGE__;
-  // La langue est le premier mot de l'adresse, après un éventuel préfixe (root_endpoint).
+  // The language is the first word of the address, after a possible prefix (root_endpoint).
   const [, root = '', locale = 'en-US'] = location.pathname.match(/^(.*?)\/([a-z]{2}-[A-Z]{2})\//) ?? [];
   const origin = location.origin + root;
   const url = `/${locale}/static/app/urbex_viz/extensions/${NOM}.html`;
-  // Splunk Web garde les fichiers en mémoire, par adresse.
+  // Splunk Web keeps files in memory, by address.
   let text;
   const source = () => (text ??= fetch(`${origin}${url}?_=${Math.floor(Date.now() / 60000)}`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status} ${url}`)))));
 
-  /** Couleur du panneau : celle du premier parent qui en a une. */
+  /** Colour of the panel: that of the first parent that has one. */
   function surface(node) {
     for (let n = node; n; n = n.parentElement) {
       const c = getComputedStyle(n).backgroundColor;
@@ -20,7 +20,7 @@ define(['api/SplunkVisualizationBase', 'api/SplunkVisualizationUtils'], (Base, U
     }
     return null;
   }
-  // Splunk ajoute des méthodes à ses tableaux multivalués : tels quels, postMessage les refuse.
+  // Splunk adds methods to its multivalue arrays: as they are, postMessage refuses them.
   const plain = (v) => (Array.isArray(v) ? Array.from(v) : v);
   const first = (v) => (Array.isArray(v) ? v[0] : v);
 
@@ -68,20 +68,20 @@ define(['api/SplunkVisualizationBase', 'api/SplunkVisualizationUtils'], (Base, U
       const p = this.el.querySelector('p') ?? this.el.insertBefore(document.createElement('p'), this.el.firstChild);
       p.textContent = `${NOM} : ${message}`;
     },
-    /** Le champ choisi passe en premier : il donne $click.name$. Splunk remplit $row.<fieldname>$, pas $click.value$. */
+    /** The chosen field comes first: it gives $click.name$. Splunk fills $row.<fieldname>$, not $click.value$. */
     pick(row, field) {
-      // Un jeton confié remplace l'action par défaut (ouvrir la recherche), pas un <drilldown> écrit par l'auteur.
+      // An entrusted token replaces the default action (opening the search), not a <drilldown> written by the author.
       if (this.state.options.set && !this.written()) return;
       const names = Object.keys(row).filter((f) => f !== field);
       const data = Object.fromEntries((field in row ? [field, ...names] : names).map((f) => [f, first(row[f])]));
       this.drilldown({ action: Base.FIELD_VALUE_DRILLDOWN, data });
     },
-    /** Le panneau a-t-il un <drilldown> ? */
+    /** Does the panel have a <drilldown>? */
     written() {
       const id = this.el.closest('.dashboard-element')?.id;
       return !!(id && window.require('splunkjs/mvc').Components.get(id)?.settings?.get('evtmanagerid'));
     },
-    /** Jeton confié par l'option `set`. Comme dans Splunk, « form.x » change aussi la saisie x. */
+    /** Token entrusted by the `set` option. As in Splunk, "form.x" also changes input x. */
     setToken(name, value) {
       window.require(['splunkjs/mvc'], (mvc) => {
         for (const space of ['default', 'submitted']) mvc.Components.get(space)?.set({ [name]: value, [name.replace(/^form\./, '')]: value });

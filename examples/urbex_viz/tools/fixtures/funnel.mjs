@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension funnel.
+// Test data of the funnel extension.
 const longStage = "une etape au nom vraiment tres long qui depasse largement la largeur disponible dans le cadre";
 
 export default [

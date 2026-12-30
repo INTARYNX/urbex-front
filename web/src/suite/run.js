@@ -1,10 +1,10 @@
-// Recherche d'une page : paramètres posés, commandes dangereuses refusées, résultats lus.
+// Search of a page: parameters placed, dangerous commands refused, results read.
 import { tr } from '../i18n.js';
 import * as splunk from '../splunk.js';
 import { RISKY } from '../requete.js';
 import { fillSearch } from './page.js';
 
-/** Recherche prête à partir, ou une erreur qui dit pourquoi elle ne part pas. */
+/** Search ready to start, or an error that says why it does not start. */
 export function prepare(query, get, defaults) {
   const risky = query.match(RISKY)?.[1];
   if (risky) throw new Error(tr('Search held back: it contains the command “{name}”.', { name: risky }));

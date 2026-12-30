@@ -12,7 +12,7 @@ test('une table à clé entière se lit par nouvelles lignes', () => {
   assert.deepEqual([draft.rising, draft.column, draft.name, draft.sourcetype], [true, 'Id', 'Lignes_d_e_te', 'stock:Lignes_d_e_te']);
   assert.equal(draftRead(connection, table, [{ ...key, type: 'NUMBER(9)' }]).rising, true);
   assert.equal(draftRead(connection, table, [{ ...key, type: 'NUMBER(9,2)' }]).rising, false);
-  // Clé double, texte ou absente : rien ne garantit l'ordre des nouvelles lignes.
+  // Double, textual or absent key: nothing guarantees the order of new rows.
   for (const columns of [[key, { ...key, name: 'b' }], [{ ...key, type: 'uuid' }], []]) {
     const all = draftRead(connection, table, columns);
     assert.deepEqual([all.rising, all.query], [false, 'SELECT * FROM [dbo].[Lignes d’été]']);

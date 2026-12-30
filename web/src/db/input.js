@@ -1,4 +1,4 @@
-// Une lecture planifiée : de `db_inputs.conf` au formulaire, et retour.
+// A scheduled read: from `db_inputs.conf` to the form, and back.
 
 const isOn = (v) => [true, 1, '1', 'true'].includes(v);
 
@@ -27,7 +27,7 @@ export function toForm(conf = {}) {
   };
 }
 
-/** Clés à écrire. Celles que l'écran ne montre pas restent dans le fichier. */
+/** Keys to write. Those the screen does not show remain in the file. */
 export function toConf(form, conf = {}) {
   const values = {
     connection: form.connection,
@@ -41,7 +41,7 @@ export function toConf(form, conf = {}) {
   if (!conf.name) values.name = form.name.trim();
   if (form.rising) {
     values.tail_rising_column_name = form.column.trim();
-    // Le même départ garde son écriture : le serveur relit tout s'il change.
+    // The same start keeps its writing: the server rereads everything if it changes.
     const old = conf.tail_rising_column_init_ckpt_value;
     if (!old || readStart(old) !== form.start) values.tail_rising_column_init_ckpt_value = JSON.stringify({ value: form.start });
   }
@@ -52,7 +52,7 @@ export function toConf(form, conf = {}) {
   return values;
 }
 
-/** Vrai si l'enregistrement fera relire la base depuis la valeur de départ. */
+/** True if saving will make the database be read again from the starting value. */
 export function restarts(form, conf) {
   if (!conf?.name || !form.rising) return false;
   const old = toForm(conf);
@@ -61,17 +61,17 @@ export function restarts(form, conf) {
 
 export const quote = (text) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
-/** `dbxquery` avec ses options : `params`, `maxrows`. */
+/** `dbxquery` with its options: `params`, `maxrows`. */
 export const dbxquery = (connection, query, { params, maxrows } = {}) =>
   `| dbxquery connection=${quote(connection)} query=${quote(query)}${params === undefined ? '' : ` params=${quote(params)}`}${maxrows ? ` maxrows=${maxrows}` : ''}`;
 
-/** Recherche qui montre les premières lignes. */
+/** Search that shows the first rows. */
 export function previewSearch({ connection, query, rising, start }, rows = 10) {
   const value = /[,"]/.test(start) ? `"${start.replaceAll('"', '')}"` : start;
   return dbxquery(connection, query.trim(), { params: rising ? value : undefined, maxrows: rows });
 }
 
-/** Ses événements : la source est le nom de l'entrée, sauf mention contraire. */
+/** Its events: the source is the name of the input, unless stated otherwise. */
 export const eventsSearch = (conf) => `index=${quote(conf.index && conf.index !== 'default' ? conf.index : 'main')} source=${quote(conf.source || conf.name)}`;
 
 export const paused = (conf) => isOn(conf.disabled);

@@ -18,7 +18,7 @@ function open(more = {}) {
     app: 'web', name: 'vue', user: 'eve', params: new URLSearchParams(), env: { user: 'eve' }, draft: { hote: 'a', 'form.hote': 'a' }, sent: { hote: 'a' },
     changes: {}, renderers: {}, results: new Map(), followed: [],
     get: (n) => (n === 'env:user' ? 'eve' : undefined),
-    // Comme une vraie saisie : « form.x » écrit aussi « x ».
+    // Like a real input: "form.x" also writes "x".
     sync(k, v) { if (k === 'form.hote') { if (v === undefined) delete board.draft.hote; else board.draft.hote = `[${v}]`; } },
     submit() { board.sent = { ...board.draft }; },
     ...more,
@@ -35,7 +35,7 @@ test('les jetons du script et ceux du tableau sont les mêmes', () => {
   get('default').on('change:hote', (m, v) => seen.push(v));
   get('input1').on('change', (v) => seen.push(`saisie ${v}`));
   get('default').set('form.hote', 'b');
-  // Le changement de la saisie se lit tout de suite.
+  // The change of the input is read at once.
   assert.equal(get('default').get('hote'), '[b]');
   assert.deepEqual(seen.sort(), ['[b]', 'saisie b']);
   assert.equal(get('submitted').get('hote'), 'a');
@@ -45,7 +45,7 @@ test('les jetons du script et ceux du tableau sont les mêmes', () => {
   assert.equal(board.sent.x, '1,2');
   get('submitted').unset('x');
   assert.ok(!('x' in board.sent));
-  // Et dans l'autre sens.
+  // And in the other direction.
   board.draft.y = 'z';
   delete board.draft.hote;
   runtime.pull();

@@ -67,8 +67,6 @@ access = read : [ * ], write : [ admin ]
 | Rows of a database, on a schedule | `db_inputs.conf` | same |
 | Something none of these can do | a change to the front or to urbex, generic enough for every module | the code |
 
-The documents are in French; the names, keys and examples in them are the real ones.
-
 ## Models to copy
 
 - [examples/urbex_examples](examples/urbex_examples): a small module, with one dashboard, one Suite and one extension.
@@ -105,4 +103,4 @@ Share it as one file: `tar -czf my_module.tgz my_module`, installed from Adminis
 - `cd web && npm ci && npm test && npm run build`. Development: `SPLUNK_URL=<server> npm run dev`.
 - Every displayed text is written in English in `tr('…')` and translated in `web/src/lang/fr.js`; a test checks it.
 - It must keep working with Splunk as well as with urbex.
-- Comments and commit messages are in French.
+- Documentation and comments are in English; commit messages are in French.

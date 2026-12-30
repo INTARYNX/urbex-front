@@ -6,7 +6,7 @@ if [ "${SPLUNK_ACCEPT_LICENSE:-}" != "yes" ]; then
   exit 1
 fi
 
-# Premier démarrage : compte admin, index de démo et collecte HEC.
+# First start: admin account, demo index and HEC collector.
 if [ ! -f "$SPLUNK_HOME/etc/passwd" ]; then
   : "${SPLUNK_PASSWORD:?mot de passe admin requis (8 caractères minimum)}"
   : "${SPLUNK_HEC_TOKEN:?jeton HEC requis}"

@@ -7,7 +7,7 @@
   import Suite from './Suite.svelte';
   import { wrap } from './view.js';
 
-  // `hash` : « p=application/suite&page=nom&paramètre=valeur ».
+  // `hash`: "p=application/suite&page=name&parameter=value".
   let { hash, module = false, onexpired, onsearch } = $props();
 
   let params = $derived(new URLSearchParams(hash));

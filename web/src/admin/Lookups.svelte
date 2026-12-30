@@ -1,5 +1,5 @@
 <script>
-  // Tables de correspondance : envoyer un CSV, le remplacer, le reprendre, le supprimer.
+  // Lookup tables: send a CSV, replace it, take it back, delete it.
   import { tr, trn } from '../i18n.js';
   import { fmt, fmtTime } from '../format.js';
   import { apps, lookups, readLookup, removeLookup, writeLookup } from './api.js';
@@ -9,9 +9,9 @@
   let { server, guard, onsearch } = $props();
 
   let all = $state.raw(null);
-  /** Applications où ce compte peut écrire ; urbex range toujours une nouvelle table dans `search`. */
+  /** Applications where this account can write; urbex always puts a new table in `search`. */
   let places = $state.raw([]);
-  /** Fichier choisi : `{ file, table }`. */
+  /** Chosen file: `{ file, table }`. */
   let chosen = $state.raw(null);
   let name = $state('');
   let app = $state('search');
@@ -30,10 +30,10 @@
   const isCsv = (f) => /\.csv(\.gz)?$/i.test(f.name);
   const full = $derived(/\.csv$/i.test(name.trim()) ? name.trim() : `${name.trim()}.csv`);
   const old = $derived(chosen && all ? replaced(all, full, app) : undefined);
-  /** Colonnes de l'ancienne table absentes de la nouvelle. */
+  /** Columns of the old table absent from the new one. */
   const lost = $derived((old?.fields_array ?? []).filter((f) => !chosen.table.fields.includes(f)));
 
-  /** Lit le fichier ; `target` : la table qu'il doit remplacer. */
+  /** Reads the file; `target`: the table it must replace. */
   async function examine(file, target) {
     if (!file || busy) return;
     chosen = null;

@@ -1,11 +1,11 @@
 <script>
-  // Fournisseur d'identité SAML : import de ses métadonnées, puis rôles de ses groupes.
+  // SAML identity provider: import of its metadata, then roles of its groups.
   import { tr } from '../i18n.js';
   import { createStanza, dropSamlGroup, readMetadata, roles, samlGroups, saveSamlGroup } from './api.js';
   import { singleSignOn } from '../splunk.js';
   import { reveal } from './values.js';
 
-  /** `providers` : stanzas déjà écrites. `onchange` : relit la page. */
+  /** `providers`: stanzas already written. `onchange`: rereads the page. */
   let { server, guard, providers, onchange } = $props();
 
   let importing = $state(false);
@@ -13,13 +13,13 @@
   let busy = $state(false);
   let all = $state.raw(null);
   let known = $state.raw([]);
-  /** Groupe en cours de réglage ; `{}` : un nouveau. */
+  /** Group being set; `{}`: a new one. */
   let edited = $state.raw(null);
   let name = $state('');
   let chosen = $state([]);
 
   const back = (address) => `${address.replace(/\/+$/, '')}/saml/acs`;
-  /** Seul urbex publie ici ses métadonnées, et seulement une fois SAML en service. */
+  /** Only urbex publishes its metadata here, and only once SAML is in service. */
   let published = $state(false);
   singleSignOn().then((yes) => (published = yes));
   const load = async () => ([all, known] = await Promise.all([samlGroups(), roles().then((l) => l.map((r) => r.name))]));

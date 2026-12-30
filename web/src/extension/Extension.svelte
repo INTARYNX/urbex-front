@@ -1,5 +1,5 @@
 <script>
-  // Montre une extension. `id` : « application.nom » ; `tokens` : jetons qu'elle peut changer, avec leur valeur.
+  // Shows an extension. `id`: "application.name"; `tokens`: tokens it may change, with their value.
   import { locale, tr } from '../i18n.js';
   import { timeZone } from '../zone.js';
   import bridge from './bridge.js?raw';
@@ -45,11 +45,11 @@
     else if (m.kind === 'error') problem = m.text;
     else if (m.kind === 'blocked') problem = tr('blocked: {name}. An extension only loads the files of its app.', { name: m.text });
     else if (m.kind === 'refused') problem = tr('it may not change the token “{name}”.', { name: m.text });
-    // Une extension ne clique pas toute seule : la personne vient d'agir, et dans ce cadre.
+    // An extension does not click by itself: the person has just acted, and in this frame.
     else if (m.kind === 'click') { if (navigator.userActivation?.isActive !== false && document.activeElement === frame) onpick?.(m.row, m.field); }
     else if (m.value !== tokens[m.name]) onset?.(m.name, m.value);
   }
-  // Une extension qui quitte sa page ne reçoit plus rien.
+  // An extension that leaves its page no longer receives anything.
   function onload() {
     if (++loads < 2) return;
     ready = false;

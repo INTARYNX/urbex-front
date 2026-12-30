@@ -1,79 +1,74 @@
-# Créer une application et ses affichages
+# Creating an app and its displays
 
-Une application est un dossier que l'on installe sur un serveur : des tableaux, des Suites, des
-recherches, des tables, et ses propres affichages (les **extensions**). Son format est celui de
-Splunk. Elle se partage en un seul fichier.
+An app is a folder installed on a server: dashboards, Suites, searches, tables, and displays of its own (the **extensions**). Its format is Splunk's. It is shared as a single file.
 
-Ce guide va du dossier vide à l'application installée. Il se donne aussi tel quel à une IA : voir
-[Faire écrire l'application par une IA](#faire-écrire-lapplication-par-une-ia).
+This guide goes from the empty folder to the installed app. It can also be given as is to an AI: see [Having an AI write the app](#having-an-ai-write-the-app).
 
-1. [Une première application](#une-première-application)
-2. [En faire un module : un onglet et un menu](#en-faire-un-module--un-onglet-et-un-menu)
-3. [Ajouter un affichage](#ajouter-un-affichage)
-4. [L'empaqueter et l'installer](#lempaqueter-et-linstaller)
-5. [Ce qu'elle peut contenir](#ce-quelle-peut-contenir)
-6. [Publier une nouvelle version](#publier-une-nouvelle-version)
-7. [Quand quelque chose ne marche pas](#quand-quelque-chose-ne-marche-pas)
+1. [A first app](#a-first-app)
+2. [Making it a module: a tab and a menu](#making-it-a-module-a-tab-and-a-menu)
+3. [Adding a display](#adding-a-display)
+4. [Packaging and installing it](#packaging-and-installing-it)
+5. [What it can contain](#what-it-can-contain)
+6. [Releasing a new version](#releasing-a-new-version)
+7. [When something does not work](#when-something-does-not-work)
 
-## Une première application
+## A first app
 
-Créer un dossier `mon_app`. Son nom est l'identifiant de l'application : lettres, chiffres, `_` et
-`-`, sans espace. Il ne change plus ensuite.
+Create a folder `my_app`. Its name is the identifier of the app: letters, digits, `_` and `-`, no space. It does not change afterwards.
 
 ```
-mon_app/
+my_app/
   default/
-    app.conf                          la fiche : nom, version, auteur
-    data/ui/views/activite.xml        un tableau
+    app.conf                          the card: name, version, author
+    data/ui/views/activity.xml        a dashboard
   appserver/static/extensions/
-    objectifs.html                    un affichage
-  metadata/default.meta               qui peut lire et modifier
+    goals.html                        a display
+  metadata/default.meta               who can read and change
 ```
 
-`mon_app/default/app.conf` :
+`my_app/default/app.conf`:
 
 ```ini
 [ui]
-label = Mon application
+label = My app
 is_visible = 1
 
 [launcher]
 version = 1.0.0
-author = Votre nom
-description = Activité du serveur, comparée à un objectif
+author = Your name
+description = Server activity, compared with a goal
 ```
 
-`mon_app/metadata/default.meta` : tout le monde lit, les administrateurs modifient.
+`my_app/metadata/default.meta`: everyone reads, administrators change.
 
 ```ini
 []
 access = read : [ * ], write : [ admin ]
 ```
 
-`mon_app/default/data/ui/views/activite.xml` : un tableau classique. Il lit l'index `_audit`, que
-tout serveur remplit, et qu'un administrateur peut lire.
+`my_app/default/data/ui/views/activity.xml`: a classic dashboard. It reads the `_audit` index, which every server fills, and which an administrator can read.
 
 ```xml
 <form>
-  <label>Activité du serveur</label>
+  <label>Server activity</label>
   <fieldset submitButton="false">
-    <input type="text" token="objectif"><label>Objectif</label><default>50</default></input>
+    <input type="text" token="goal"><label>Goal</label><default>50</default></input>
   </fieldset>
   <row>
     <panel>
-      <viz type="mon_app.objectifs">
-        <title>Événements par action</title>
+      <viz type="my_app.goals">
+        <title>Events per action</title>
         <search>
           <query>index=_audit | stats count by action | sort - count | head 8</query>
           <earliest>-7d</earliest><latest>now</latest>
         </search>
-        <option name="mon_app.objectifs.goal">$objectif$</option>
+        <option name="my_app.goals.goal">$goal$</option>
         <drilldown><set token="action">$row.action$</set></drilldown>
       </viz>
     </panel>
     <panel depends="$action$">
       <table>
-        <title>Comptes : $action$</title>
+        <title>Users: $action$</title>
         <search>
           <query>index=_audit action=$action|s$ | stats count by user</query>
           <earliest>-7d</earliest><latest>now</latest>
@@ -84,44 +79,39 @@ tout serveur remplit, et qu'un administrateur peut lire.
 </form>
 ```
 
-Le plus simple pour un vrai tableau : le construire à l'écran, puis copier son XML ici.
+The simplest way to a real dashboard: build it on screen, then copy its XML here.
 
-## En faire un module : un onglet et un menu
+## Making it a module: a tab and a menu
 
-Avec un menu, l'application devient un **module** : son onglet à côté de ceux d'urbex, ses pages dessous,
-et sa page d'accueil. Le fichier est celui de Splunk, `mon_app/default/data/ui/nav/default.xml` :
+With a menu, the app becomes a **module**: its tab next to urbex's, its pages below, and its home page. The file is Splunk's, `my_app/default/data/ui/nav/default.xml`:
 
 ```xml
 <nav>
-  <view name="activite" default="true"/>
-  <view name="comptes"/>
-  <collection label="Plus">
+  <view name="activity" default="true"/>
+  <view name="users"/>
+  <collection label="More">
     <view source="unclassified"/>
-    <a href="https://example.com/aide">Aide</a>
+    <a href="https://example.com/help">Help</a>
   </collection>
 </nav>
 ```
 
 | | |
 |---|---|
-| `<view name="…"/>` | un tableau ou une Suite de l'application ; `default="true"` : l'accueil, sinon la première page |
-| `<view source="unclassified"/>` | toutes les pages que le menu ne nomme pas ; `all` : toutes ; `match="mot"` : celles dont le nom contient ce mot |
-| `<collection label="…">` | un sous-menu |
-| `<a href="…">` | un lien `http(s)`, dans un nouvel onglet |
+| `<view name="…"/>` | a dashboard or a Suite of the app; `default="true"`: the home, otherwise the first page |
+| `<view source="unclassified"/>` | all the pages the menu does not name; `all`: all of them; `match="word"`: those whose name contains that word |
+| `<collection label="…">` | a submenu |
+| `<a href="…">` | an `http(s)` link, in a new tab |
 
-Les pages que le front ne sait pas montrer sont omises : `search`, `reports`, Dashboard Studio, rapports
-enregistrés (`<saved>`). Sans page à montrer, avec `is_visible = 0` ou une fois désactivée, l'application
-n'a pas d'onglet. Au-delà de quatre modules, ils se rangent dans une liste.
+Pages the front cannot show are left out: `search`, `reports`, Dashboard Studio, saved reports (`<saved>`). Without a page to show, with `is_visible = 0` or once disabled, the app has no tab. Beyond four modules, they go into a list.
 
-Chacun choisit dans Réglages le module ouvert à la connexion. Pour tous les comptes d'urbex, écrire
-`[general] default_namespace = mon_app` dans `etc/apps/user-prefs/local/user-prefs.conf`.
+Everyone chooses in Settings the module opened at sign-in. For all urbex accounts, write `[general] default_namespace = my_app` in `etc/apps/user-prefs/local/user-prefs.conf`.
 
-## Ajouter un affichage
+## Adding a display
 
-`<viz type="mon_app.objectifs">` désigne le fichier `extensions/objectifs.html` de l'application
-`mon_app`. **Un affichage est ce seul fichier** : ni étape de construction, ni bibliothèque à installer.
+`<viz type="my_app.goals">` names the file `extensions/goals.html` of the app `my_app`. **A display is that single file**: no build step, no library to install.
 
-`mon_app/appserver/static/extensions/objectifs.html` :
+`my_app/appserver/static/extensions/goals.html`:
 
 ```html
 <style>
@@ -131,12 +121,12 @@ Chacun choisit dans Réglages le module ouvert à la connexion. Pour tous les co
 </style>
 <div id="out"></div>
 <script>
-  // urbex rappelle cette fonction à chaque nouveau résultat, réglage ou thème.
+  // urbex calls this function again at each new result, setting or theme.
   urbex.render(({ fields, rows, options, locale }) => {
     const [name, value] = fields;
     const goal = Number(options.goal) || 100;
     const out = document.querySelector('#out');
-    if (!rows.length) return out.replaceChildren('Aucun résultat');
+    if (!rows.length) return out.replaceChildren('No results');
 
     out.replaceChildren(...rows.map((row) => {
       const n = Number(row[value]);
@@ -150,7 +140,7 @@ Chacun choisit dans Réglages le module ouvert à la connexion. Pour tous les co
       bar.style.width = `${Math.min(100, (100 * n) / goal)}%`;
       track.append(bar);
       const text = document.createElement('span');
-      text.textContent = n.toLocaleString(locale) + (n >= goal ? ' ✓ atteint' : '');
+      text.textContent = n.toLocaleString(locale) + (n >= goal ? ' ✓ reached' : '');
       line.append(label, track, text);
       line.onclick = () => urbex.click(row, name);
       return line;
@@ -159,32 +149,30 @@ Chacun choisit dans Réglages le module ouvert à la connexion. Pour tous les co
 </script>
 ```
 
-Ce que fait cet exemple :
+What this example does:
 
 | | |
 |---|---|
-| `fields`, `rows` | le résultat de la recherche. Les valeurs sont du **texte** : d'où `Number(…)` |
-| `options.goal` | le réglage `mon_app.objectifs.goal` du tableau. Changer l'objectif redessine aussitôt |
-| `urbex.click(row, name)` | joue le `<drilldown>` du tableau : le second panneau s'ouvre |
-| `textContent` | jamais `innerHTML` : les données viennent de journaux, donc de n'importe qui |
-| `var(--series-1)` | une couleur du thème, lisible en clair comme en sombre |
+| `fields`, `rows` | the result of the search. Values are **text**: hence `Number(…)` |
+| `options.goal` | the dashboard's `my_app.goals.goal` setting. Changing the goal redraws at once |
+| `urbex.click(row, name)` | runs the dashboard's `<drilldown>`: the second panel opens |
+| `textContent` | never `innerHTML`: data comes from logs, so from anyone |
+| `var(--series-1)` | a theme colour, readable in light and dark |
 
-Le même affichage sert dans une [Suite](suites.md) :
+The same display serves in a [Suite](suites.md):
 
 ```
---- extension name=mon_app.objectifs title="Actions" options="goal=50"
+--- extension name=my_app.goals title="Actions" options="goal=50"
 index=_audit | stats count by action
 ```
 
-L'affichage tourne dans un cadre isolé : il n'atteint ni la session, ni le réseau, ni le reste de la
-page. Tout ce qu'il reçoit et peut faire est dans la [référence des extensions](extensions.md).
+The display runs in an isolated frame: it reaches neither the session, nor the network, nor the rest of the page. Everything it receives and can do is in the [extensions reference](extensions.md).
 
-### Le mettre au point
+### Working on it
 
-Sur un serveur d'essai, poser le dossier `mon_app` dans `etc/apps/`. Un tableau ou un affichage
-modifié se voit en rechargeant la page. Une erreur de JavaScript s'écrit au-dessus de l'affichage.
+On a trial server, put the `my_app` folder in `etc/apps/`. A changed dashboard or display shows when the page is reloaded. A JavaScript error is written above the display.
 
-Pour l'essayer sans attendre de vraies données, les écrire dans la recherche :
+To try it without waiting for real data, write them in the search:
 
 ```
 | makeresults format=csv data="action,count
@@ -193,116 +181,95 @@ search,35"
 | table action count
 ```
 
-Penser à vérifier : aucun résultat, un nom très long, le mode sombre, un écran de téléphone, et
-l'usage au clavier seul.
+Remember to check: no results, a very long name, dark mode, a phone screen, and keyboard only use.
 
-## L'empaqueter et l'installer
+## Packaging and installing it
 
-Depuis le dossier qui **contient** `mon_app`, sous Linux, macOS ou Windows :
-
-```
-tar -czf mon_app.tgz mon_app
-```
-
-Un `.zip` du dossier convient aussi. L'archive doit contenir un seul dossier, celui de
-l'application ; sans lien symbolique, et au plus 128 Mo.
-
-**Sur urbex** : Administration > Applications > Installer une application, ou y glisser le fichier.
-Rien n'est encore installé : l'écran montre d'abord ce que l'archive contient, et prévient si elle
-apporte des programmes, du JavaScript ou des droits. Il faut la capacité `install_apps`, que le rôle
-`admin` possède.
-
-Par l'API :
+From the folder that **contains** `my_app`, under Linux, macOS or Windows:
 
 ```
-curl -H "Authorization: Splunk $CLE" -H "Content-Type: application/octet-stream" \
-  --data-binary @mon_app.tgz "https://serveur:8089/services/apps/upload?preview=1&output_mode=json"
+tar -czf my_app.tgz my_app
 ```
 
-Sans `preview=1`, l'application s'installe. Avec `update=1`, elle remplace celle en place.
+A `.zip` of the folder fits too. The archive must contain a single folder, the app's; without symbolic links, and at most 128 MB.
 
-**Sur Splunk** : la même archive s'installe par Splunk Web, dans la gestion des applications. Les
-affichages `<viz type="mon_app.…">` et les Suites se voient dans URBEX relié à ce Splunk ; Splunk Web
-lui-même ne sait pas les dessiner.
+**On urbex**: Administration > Apps > Install an app, or drop the file there. Nothing is installed yet: the screen first shows what the archive contains, and warns if it brings programs, JavaScript or rights. The `install_apps` capability is needed, which the `admin` role has.
 
-## Ce qu'elle peut contenir
+Through the API:
 
-| Fichier | Apporte | Pris en compte par urbex |
+```
+curl -H "Authorization: Splunk $KEY" -H "Content-Type: application/octet-stream" \
+  --data-binary @my_app.tgz "https://server:8089/services/apps/upload?preview=1&output_mode=json"
+```
+
+Without `preview=1`, the app is installed. With `update=1`, it replaces the one in place.
+
+**On Splunk**: the same archive is installed through Splunk Web, in app management. `<viz type="my_app.…">` displays and Suites show in URBEX connected to that Splunk; Splunk Web itself cannot draw them.
+
+## What it can contain
+
+| File | Brings | Taken into account by urbex |
 |---|---|---|
-| `default/data/ui/views/*.xml` | tableaux et Suites | aussitôt |
-| `default/data/ui/nav/default.xml` | l'onglet et le menu | aussitôt |
-| `appserver/static/extensions/*.html` | affichages | aussitôt |
-| `appserver/static/` | images, CSS (`dashboard.css` s'applique à tous les tableaux de l'application) | aussitôt |
-| `default/savedsearches.conf` | recherches enregistrées et alertes | aussitôt |
-| `default/macros.conf`, `eventtypes.conf`, `tags.conf` | macros, types d'événements, tags | aussitôt |
-| `lookups/*.csv` | tables de correspondance : `lookup pays.csv code` | aussitôt |
-| `default/props.conf`, `transforms.conf` | extraction de champs (`EXTRACT-`, `EVAL-`, `REPORT-`…) | aussitôt |
-| les mêmes | découpe et date des événements (`TIME_FORMAT`, `LINE_BREAKER`…) | au redémarrage |
-| `default/inputs.conf`, `bin/` | fichiers surveillés, ports, scripts à lancer | aussitôt |
-| `default/indexes.conf` | index | au redémarrage |
-| `default/authorize.conf` | rôles | aussitôt |
+| `default/data/ui/views/*.xml` | dashboards and Suites | at once |
+| `default/data/ui/nav/default.xml` | the tab and the menu | at once |
+| `appserver/static/extensions/*.html` | displays | at once |
+| `appserver/static/` | images, CSS (`dashboard.css` applies to all the app's dashboards) | at once |
+| `default/savedsearches.conf` | saved searches and alerts | at once |
+| `default/macros.conf`, `eventtypes.conf`, `tags.conf` | macros, event types, tags | at once |
+| `lookups/*.csv` | lookup tables: `lookup countries.csv code` | at once |
+| `default/props.conf`, `transforms.conf` | field extraction (`EXTRACT-`, `EVAL-`, `REPORT-`…) | at once |
+| the same | line breaking and dates of events (`TIME_FORMAT`, `LINE_BREAKER`…) | at restart |
+| `default/inputs.conf`, `bin/` | monitored files, ports, scripts to run | at once |
+| `default/indexes.conf` | indexes | at restart |
+| `default/authorize.conf` | roles | at once |
 
-« Aussitôt » vaut pour une application installée ou mise à jour par l'écran ou l'API. Pour un `.conf`
-modifié à la main dans `etc/apps`, désactiver puis réactiver l'application, ou redémarrer.
+"At once" applies to an app installed or updated through the screen or the API. For a `.conf` changed by hand in `etc/apps`, disable then enable the app again, or restart.
 
-urbex garde sans s'en servir ce qu'il ne connaît pas, par exemple les commandes de recherche en
-Python (`commands.conf`). L'écran d'installation en donne la liste.
+urbex keeps without using it what it does not know, for example search commands in Python (`commands.conf`). The install screen lists them.
 
-Deux choses à éviter si l'application est destinée à d'autres :
+Two things to avoid if the app is meant for others:
 
-- **des secrets** : une archive se copie. Ne pas y mettre de mot de passe ni de jeton ;
-- **du JavaScript de tableau** (`dashboard.js`, `script="…"`) quand une extension suffit. Il a tous
-  les droits de la personne connectée ; il reste donc bloqué tant qu'un administrateur ne l'a pas
-  autorisé. Une extension, isolée, ne demande rien.
+- **secrets**: an archive gets copied. Put no password or token in it;
+- **dashboard JavaScript** (`dashboard.js`, `script="…"`) when an extension is enough. It has all the rights of the signed-in person; it therefore stays blocked until an administrator allows it. An extension, isolated, asks nothing.
 
-## Publier une nouvelle version
+## Releasing a new version
 
-Augmenter `version` dans `app.conf`, refaire l'archive et l'installer par-dessus. L'écran indique la
-version remplacée.
+Raise `version` in `app.conf`, make the archive again and install it over. The screen shows the version replaced.
 
-- L'archive remplace tout, **sauf** ce qui a été réglé sur le serveur : le dossier `local/`,
-  `metadata/local.meta`, et les tables de `lookups/` absentes de l'archive.
-- Un réglage de `local/` l'emporte sur celui de `default/`. Un tableau modifié à l'écran garde donc sa
-  version locale, même si l'archive en apporte une nouvelle.
-- Livrer dans `default/`, jamais dans `local/` : à la mise à jour, celui de l'archive est ignoré.
+- The archive replaces everything, **except** what was set on the server: the `local/` folder, `metadata/local.meta`, and the tables of `lookups/` the archive does not have.
+- A setting of `local/` wins over that of `default/`. A dashboard changed on screen therefore keeps its local version, even if the archive brings a new one.
+- Ship in `default/`, never in `local/`: at update, the archive's is ignored.
 
-Si la configuration empêchait le serveur de redémarrer, l'installation est refusée et l'ancienne
-version reste en place.
+If the configuration would prevent the server from restarting, the installation is refused and the old version stays in place.
 
-Désactiver une application garde ses fichiers mais n'en montre plus rien et arrête ses entrées. La
-supprimer efface son dossier, y compris les tableaux enregistrés dedans.
+Disabling an app keeps its files but shows nothing of it and stops its inputs. Deleting it erases its folder, including the dashboards saved in it.
 
-## Faire écrire l'application par une IA
+## Having an AI write the app
 
-Une IA qui travaille dans ce dépôt lit [AGENTS.md](../AGENTS.md) d'elle-même : il suffit de lui décrire
-l'outil voulu. Sinon, lui donner ce guide et [la référence des extensions](extensions.md), puis :
+An AI working in this repository reads [AGENTS.md](../AGENTS.md) on its own: just describe the tool you want. Otherwise, give it this guide and [the extensions reference](extensions.md), then:
 
-> Écris une application urbex nommée `mon_app`, selon ces deux guides.
-> Affichage voulu : *un calendrier où chaque jour est coloré selon le nombre d'erreurs ; cliquer sur
-> un jour montre ses erreurs dans un second panneau*.
-> Mes données : *index=web, champs status, uri, host ; exemple : …*
-> Donne chaque fichier avec son chemin.
+> Write an urbex app named `my_app`, following these two guides.
+> Display wanted: *a calendar where each day is coloured by the number of errors; clicking a day shows its errors in a second panel*.
+> My data: *index=web, fields status, uri, host; example: …*
+> Give each file with its path.
 
-Donner quelques vraies lignes de résultat évite la plupart des erreurs. Avant d'installer, relire ce
-que l'IA a écrit dans `bin/`, `inputs.conf` et `authorize.conf` : le reste est isolé ou sans danger
-pour le serveur.
+Giving a few real result rows avoids most mistakes. Before installing, read what the AI wrote in `bin/`, `inputs.conf` and `authorize.conf`: the rest is isolated or harmless for the server.
 
-## Quand quelque chose ne marche pas
+## When something does not work
 
-| Ce qu'on voit | Cause probable |
+| What you see | Likely cause |
 |---|---|
-| *The archive must hold a single folder* | l'archive a été faite depuis l'intérieur de `mon_app` ; la refaire depuis le dossier parent |
-| *The archive holds a link or a special file* | remplacer le lien symbolique par une copie du fichier |
-| *The configuration of this app cannot be loaded* | un `.conf` est faux ; la suite du message dit lequel |
-| *already exists* par l'API | ajouter `update=1` |
-| L'onglet n'apparaît pas | `nav/default.xml` mal formé, ou aucune des pages qu'il nomme n'existe |
-| L'affichage reste introuvable | `type` doit être `<dossier de l'app>.<nom du fichier sans .html>` |
-| Il est vide | vérifier la recherche seule ; une valeur est un texte, une colonne absente manque dans `row` |
-| Une image ou un script externe est bloqué | le copier dans l'application et le citer par une adresse relative |
-| Le clic ne fait rien | il manque un `<drilldown>` au tableau, ou un `link` à la Suite |
-| Les champs extraits manquent | l'application est désactivée, ou `props.conf` nomme un autre `sourcetype` |
+| *The archive must hold a single folder* | the archive was made from inside `my_app`; make it again from the parent folder |
+| *The archive holds a link or a special file* | replace the symbolic link with a copy of the file |
+| *The configuration of this app cannot be loaded* | a `.conf` is wrong; the rest of the message says which |
+| *already exists* through the API | add `update=1` |
+| The tab does not appear | `nav/default.xml` badly formed, or none of the pages it names exists |
+| The display is not found | `type` must be `<app folder>.<file name without .html>` |
+| It is empty | check the search alone; a value is a text, a missing column is absent from `row` |
+| An external image or script is blocked | copy it into the app and refer to it by a relative address |
+| Clicking does nothing | the dashboard lacks a `<drilldown>`, or the Suite a `link` |
+| Extracted fields are missing | the app is disabled, or `props.conf` names another `sourcetype` |
 
-Une application complète à copier : [examples/urbex_examples](../examples/urbex_examples).
+A complete app to copy: [examples/urbex_examples](../examples/urbex_examples).
 
-Une application plus grande, avec ses entrées de base de données et une extension qui dessine les plans
-d'exécution : [examples/urbex_sqlserver](../examples/urbex_sqlserver).
+A larger app, with its database inputs and an extension that draws execution plans: [examples/urbex_sqlserver](../examples/urbex_sqlserver).

@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension heatmap.
+// Test data of the heatmap extension.
 const hosts = ['web-01', 'web-02', 'web-03', 'app-01'];
 const hours = Array.from({ length: 12 }, (_, h) => `${String(h).padStart(2, '0')}h`);
 const rows = [];

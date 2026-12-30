@@ -1,4 +1,4 @@
-// Exécute les scripts d'un tableau classique dans la page. Chargé seulement quand un tableau en a, et autorisés.
+// Runs the scripts of a classic dashboard in the page. Only loaded when a dashboard has some, and authorized.
 import { readFresh } from '../../fresh.js';
 import Backbone from 'backbone';
 import $ from 'jquery';
@@ -10,21 +10,21 @@ import { appOf, readScript } from './access.js';
 import { createMvc } from './mvc.js';
 import { plugins } from './plugins.js';
 
-// Splunk a gardé une version d'Underscore où `_.template(texte, valeurs)` donne aussitôt le résultat.
+// Splunk kept a version of Underscore where `_.template(text, values)` gives the result straight away.
 const compile = _.template;
 _.template = (text, data, settings) => {
   const f = compile(text, settings);
   return data ? f(data) : f;
 };
-// « _('texte').t() » demande une traduction à Splunk.
+// "_('text').t()" asks Splunk for a translation.
 _.mixin({ t: String });
 Backbone.$ = $;
 plugins($);
 
-// Splunk cherche ses modules ici ; `../app/x/y` mène donc aux fichiers de l'application x.
+// Splunk looks for its modules here; `../app/x/y` therefore leads to the files of application x.
 const BASE = '/en-US/static/js';
 
-/** Nom du module d'un script : ses voisins se chargent alors par « ./voisin ». */
+/** Name of a script's module: its neighbours then load with "./neighbour". */
 const moduleOf = (url) => url.replace(/^\/en-US\/static\//, '../').replace(/\.js$/, '');
 
 const inject = (src) => new Promise((ok, fail) => {
@@ -32,7 +32,7 @@ const inject = (src) => new Promise((ok, fail) => {
   document.head.append(s);
 });
 
-/** Lance `files` l'un après l'autre. Rend les prises du tableau sur ses scripts, `stop()` comprise. */
+/** Launches `files` one after the other. Returns the dashboard's holds on its scripts, `stop()` included. */
 export async function start({ board, model, files, allowed, report }) {
   const undo = [];
   let open = true;
@@ -50,10 +50,10 @@ export async function start({ board, model, files, allowed, report }) {
   await inject(loaderUrl);
   const { requirejs, define } = window;
   lend({ $, jQuery: $, _, splunkjs: { mvc: runtime.mvc },
-    // Splunk Web ajoute cet appel, avec ses traductions, en tête de chaque script qu'il sert.
+    // Splunk Web adds this call, with its translations, at the top of each script it serves.
     i18n_register() {}, gettext: String, locale_name: () => runtime.globals.$C.LOCALE, ...runtime.globals });
 
-  // Un script lit souvent son application et son tableau dans l'adresse.
+  // A script often reads its application and its dashboard in the address.
   history.replaceState(null, '', `/en-US/app/${encodeURIComponent(board.app)}/${encodeURIComponent(board.name)}${location.hash}`);
 
   requirejs.config({ baseUrl: BASE, waitSeconds: 30 });
@@ -62,7 +62,7 @@ export async function start({ board, model, files, allowed, report }) {
   define('splunkjs/ready', [], () => ready);
   define('splunkjs/mvc/simplexml/ready', [], () => ready);
 
-  /** Adresse d'un fichier d'une application autorisée ; sinon, une erreur qui dit pourquoi. */
+  /** Address of a file of an authorized application; otherwise, an error that says why. */
   function permitted(url, name) {
     const local = localUrl(url);
     if (!local) throw new Error(tr('“{name}” is not supported in the scripts of a dashboard.', { name }));
@@ -94,11 +94,11 @@ export async function start({ board, model, files, allowed, report }) {
 
   const failed = (e) => say(e.originalError?.message ?? e.message);
   requirejs.onError = failed;
-  // Une erreur dans un clic ou une minuterie du script n'arrive pas à `require`.
+  // An error in a click or a timer of the script does not reach `require`.
   const onerror = (event) => { if (/\/static\/app\//.test(event.filename)) say(event.message); };
   window.addEventListener('error', onerror);
 
-  // Ce qu'un script ajoute au bout de la page part avec le tableau.
+  // What a script adds at the end of the page leaves with the dashboard.
   const added = new Set();
   const watch = new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) added.add(n); });
   watch.observe(document.body, { childList: true });
@@ -115,7 +115,7 @@ export async function start({ board, model, files, allowed, report }) {
     if (/^\/en-US\/app\//.test(location.pathname)) history.replaceState(null, '', `/${location.hash}`);
   }
 
-  // Les fichiers se suivent : `dashboard.js` règle souvent `require` pour les autres.
+  // The files follow each other: `dashboard.js` often sets up `require` for the others.
   async function run() {
     for (const { name, url } of files) {
       if (!open) return;

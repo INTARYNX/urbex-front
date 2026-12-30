@@ -1,26 +1,26 @@
-// Recherches des jeux de données : contenu, champs, comptes et mesures de l'explorateur.
+// Searches of the datasets: content, fields, counts and measures of the explorer.
 import { term } from '../requete.js';
 
 const quote = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 const bare = (s) => (/^[\w.]+$/.test(s) ? s : quote(s));
 
-/** Événements d'un ensemble, sous leurs noms simples ; `all` : aussi les champs qu'il ne déclare pas. */
+/** Events of a set, under their simple names; `all`: also the fields it does not declare. */
 export const events = (model, set, all = false) => `| datamodel ${bare(model)} ${bare(set.name)} flat${all ? ' strict_fields=false' : ''}`;
 
-/** Nombre d'événements de chaque ensemble d'une racine, par lignée. */
+/** Number of events of each set of a root, by lineage. */
 export const counts = (model, root) => `| tstats count from datamodel=${bare(`${model}.${root}`)} by nodename`;
 
 export const SAMPLE = 10000;
-// Splunk cesse de compter les valeurs distinctes à cinq fois `maxvals`.
+// Splunk stops counting distinct values at five times `maxvals`.
 const MAXVALS = 100;
 export const summary = (model, set) => `${events(model, set, true)} | head ${SAMPLE} | eval urbex_total=1 | fieldsummary maxvals=${MAXVALS} | where count>0 | table field count distinct_count is_exact numeric_count values`;
 
-/** Lignes de `fieldsummary`, par champ : part remplie, valeurs distinctes, exemples. */
+/** Rows of `fieldsummary`, per field: share filled, distinct values, examples. */
 export function readSummary(rows) {
   const total = Number(rows.find((r) => r.field === 'urbex_total')?.count ?? 0);
   const list = rows.filter((r) => r.field !== 'urbex_total').map((r) => {
     let values = [];
-    try { values = JSON.parse(r.values); } catch { /* liste coupée par le serveur */ }
+    try { values = JSON.parse(r.values); } catch { /* list cut by the server */ }
     return [r.field, { name: r.field, filled: total ? Math.min(1, Number(r.count) / total) : 0, distinct: Number(r.distinct_count), more: r.is_exact === '0' && Number(r.distinct_count) >= 5 * MAXVALS, number: Number(r.numeric_count) === Number(r.count), values: values.slice(0, 5).map((v) => String(v.value)) }];
   });
   return { total, fields: Object.fromEntries(list) };
@@ -28,7 +28,7 @@ export function readSummary(rows) {
 
 const UNITS = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, mon: 2592000 };
 const STEPS = [[1, '1s'], [10, '10s'], [60, '1m'], [300, '5m'], [900, '15m'], [1800, '30m'], [3600, '1h'], [10800, '3h'], [43200, '12h'], [86400, '1d'], [604800, '1w']];
-/** Pas de temps qui donne une centaine de points au plus. */
+/** Time step that gives about a hundred points at most. */
 export function step({ earliest, latest }, now = Date.now() / 1000) {
   const time = (t) => {
     const [, n, unit] = t.match(/^-(\d+)(s|mon|m|h|d|w)/) ?? [];
@@ -41,8 +41,8 @@ export function step({ earliest, latest }, now = Date.now() / 1000) {
 export const MEASURES = ['count', 'dc', 'sum', 'avg', 'median', 'min', 'max'];
 
 /**
- * Recherche de l'explorateur.
- * `ask` : `{ measure, field, by, time, limit, filters: [{ field, value, not }] }`, avec des noms simples ; `label` nomme la mesure.
+ * Search of the explorer.
+ * `ask`: `{ measure, field, by, time, limit, filters: [{ field, value, not }] }`, with simple names; `label` names the measure.
  */
 export function explore(model, set, { measure, field, by, time, limit = 10, filters = [] }, { label, range }) {
   const find = (name) => set.fields.find((f) => f.name === name);

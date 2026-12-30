@@ -1,5 +1,5 @@
 <script>
-  // Fichiers .conf du serveur, par la même API sur Splunk et sur urbex.
+  // .conf files of the server, through the same API on Splunk and on urbex.
   import { untrack } from 'svelte';
   import { tr } from '../i18n.js';
   import ConfForm from './ConfForm.svelte';
@@ -10,7 +10,7 @@
   import { pages } from './catalog.js';
   import { shown } from './conf.js';
 
-  /** `onsaved(restart)` : un changement est fait, qui peut attendre un redémarrage. */
+  /** `onsaved(restart)`: a change is made, which may wait for a restart. */
   let { server, guard, onsaved, onsearch } = $props();
 
   const visible = $derived(pages.filter((p) => shown(p, server)));
@@ -21,14 +21,14 @@
   let files = $state.raw([]);
   let file = $state('props');
   let apps = $state.raw([]);
-  /** Contenu lu, par fichier. */
+  /** Content read, by file. */
   let data = $state.raw({});
   let lists = $state.raw({});
   let saved = $state('');
 
   const list = $derived(page.files ? { file, add: tr('New stanza'), naming: tr('Stanza'), columns: [] } : page.list);
 
-  // Valeurs proposées par certains champs, lues une fois la page ouverte.
+  // Values offered by some fields, read once the page is open.
   const names = (prefix = '') => (l) => l.map((e) => e.name).filter((n) => n.startsWith(prefix)).map((n) => n.slice(prefix.length));
   const sources = {
     indexes: () => indexes().then((l) => l.map((i) => i.name).filter((n) => !n.startsWith('_'))),
@@ -53,7 +53,7 @@
     lists = Object.fromEntries(choices.map((c, i) => [c, offered[i]]));
   }
   $effect(() => {
-    // Une autre page, ou un autre fichier.
+    // Another page, or another file.
     void [page, file];
     data = {};
     saved = '';
@@ -106,7 +106,7 @@
     {#if list && data[list.file]}
       {#key list}<ConfList def={list} {server} entries={data[list.file]} {lists} {apps} {guard} onchange={() => changed()} {onsearch} />{/key}
     {:else if list && !page.sections}<progress aria-label={tr('Loading')}></progress>{/if}
-    <!-- Les groupes se relisent à chaque changement de l'annuaire. -->
+    <!-- Groups are reread at each change of the directory. -->
     {#if page.saml && data.authentication}
       {#key data}<Saml {server} {guard} providers={data.authentication.filter((e) => page.list.match(e.name, e.content))} onchange={() => changed()} />{/key}
     {:else if page.signin && data.authentication}

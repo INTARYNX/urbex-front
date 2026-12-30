@@ -1,8 +1,8 @@
-// Verifie le tableau de galerie : c'est lui qui a laisse 16 panneaux vides sur un vrai Splunk.
+// Checks the gallery dashboard: it is the one that left 16 panels empty on a real Splunk.
 //   node tools/check-galerie.mjs
-// 1. le XML se lit ; 2. aucune recherche n'ecrit « \r » ou « \n » en toutes lettres (Splunk ne les lit pas
-// comme des retours a la ligne et les nombres deviennent du texte) ; 3. chaque visualisation citee existe ;
-// 4. un jeton confie par « urbex.tokens » correspond a l'option « .set » du meme panneau, et reciproquement.
+// 1. the XML reads; 2. no search writes "\r" or "\n" literally (Splunk does not read them
+// as line breaks and the numbers become text); 3. each cited visualization exists;
+// 4. a token entrusted through "urbex.tokens" matches the ".set" option of the same panel, and vice versa.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';

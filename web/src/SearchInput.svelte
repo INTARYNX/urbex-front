@@ -12,7 +12,7 @@
   let list = $state();
   let known = {};
 
-  // Sans ces listes la saisie reste utilisable : l'échec est ignoré.
+  // Without these lists the input remains usable: the failure is ignored.
   splunk.metadata().then((m) => (known = m)).catch(() => {});
 
   function suggest() {

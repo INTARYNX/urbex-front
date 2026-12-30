@@ -1,10 +1,10 @@
 <!--
-  swimlane : des couloirs temporels, un couloir par entité, des segments colorés par état.
-  Champs :  entité, début (_time ou une colonne de dates), puis fin (date) ou durée en secondes
-            (champ duration, durée ou duree_s, ou valeurs numériques petites), puis éventuellement un état.
-  Options : unit (unité affichée des durées, défaut s), state (nom du champ d'état, défaut le champ suivant),
-            fill (1 : occuper la hauteur fixée par l'auteur).
-  Clic :    le segment : la ligne du segment, pour le champ de l'entité.
+  swimlane : time lanes, one lane per entity, segments coloured by state.
+  Fields :  entity, start (_time or a column of dates), then end (date) or duration in seconds
+            (duration, durée or duree_s field, or small numeric values), then optionally a state.
+  Options : unit (displayed unit of the durations, default s), state (name of the state field, default the next field),
+            fill (1 : take the height set by the author).
+  Click :   the segment : the row of the segment, for the entity field.
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>
@@ -85,7 +85,7 @@
 
     const states = [];
     for (const s of segments) if (s.state !== null && !states.includes(s.state)) states.push(s.state);
-    // Un état connu garde sa couleur habituelle ; les autres prennent celles qui restent.
+    // A known state keeps its usual colour; the others take those that remain.
     const USUAL = [
       ['critical', /err|fail|down|crit|incident|panne|echec|arret|fatal|^ko$/],
       ['series-4', /warn|avert|attente|wait|pend|degrad|slow|lent/],
@@ -97,7 +97,7 @@
       const [name] = USUAL.find(([n, pattern]) => pattern.test(word) && !/inacti|abnormal|anormal/.test(word) && ![...known.values()].includes(n)) ?? [];
       if (name) known.set(st, name);
     }
-    // Ni rouge, ni jaune, ni vert pour un état dont on ne sait rien.
+    // Neither red, nor yellow, nor green for a state nothing is known about.
     const free = [1, 2, 5, 7].map((n) => `series-${n}`);
     states.filter((st) => !known.has(st)).forEach((st, i) => known.set(st, free[i % free.length]));
     const neutralColor = theme.colors['ink-soft'];

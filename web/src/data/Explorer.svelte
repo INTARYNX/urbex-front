@@ -1,5 +1,5 @@
 <script>
-  // Explorateur : une mesure, un regroupement, des filtres ; le graphique et la recherche produite.
+  // Explorer: a measure, a grouping, filters; the chart and the search produced.
   import { tr } from '../i18n.js';
   import { fmt } from '../format.js';
   import AddToDashboard from '../AddToDashboard.svelte';
@@ -9,7 +9,7 @@
   import { rows } from './api.js';
   import { explore, MEASURES } from './queries.js';
 
-  // L'adresse porte les choix : `m` mesure, `f` son champ, `by`, `time`, `n`, et `is` / `not` pour les filtres « champ=valeur ».
+  // The address carries the choices: `m` measure, `f` its field, `by`, `time`, `n`, and `is` / `not` for the "field=value" filters.
   let { entry, set, range, params, onparams, onsubset, onopen, onsearch } = $props();
 
   const LABELS = { count: tr('Number of events'), dc: tr('Distinct values of'), sum: tr('Sum of'), avg: tr('Average of'), median: tr('Median of'), min: tr('Minimum of'), max: tr('Maximum of') };
@@ -21,7 +21,7 @@
   let choices = $derived(measure === 'dc' ? fields : numbers);
   let field = $derived(measure === 'count' ? '' : choices.some((f) => f.name === params.get('f')) ? params.get('f') : choices[0]?.name);
   let by = $derived(known.has(params.get('by')) ? params.get('by') : '');
-  // Sans regroupement, la mesure se suit dans le temps ; avec, elle se compare : `time` dit le contraire.
+  // Without grouping, the measure is followed over time; with it, it is compared: `time` says otherwise.
   let time = $derived(params.get('time') === '1' || (params.get('time') !== '0' && !by));
   let limit = $derived([5, 10, 20, 50].includes(Number(params.get('n'))) ? Number(params.get('n')) : 10);
   let filters = $derived([...params].filter(([k]) => k === 'is' || k === 'not').map(([k, v]) => ({ field: v.slice(0, v.indexOf('=')), value: v.slice(v.indexOf('=') + 1), not: k === 'not' })).filter((f) => known.has(f.field)));
@@ -53,7 +53,7 @@
     return () => stop.abort();
   });
 
-  /** Change des choix ; une valeur vide les retire de l'adresse. */
+  /** Changes choices; an empty value removes them from the address. */
   function set_(values, kept = filters) {
     const now = { m: measure, f: field, by, time, n: limit, ...values };
     onparams([
@@ -69,7 +69,7 @@
   }
   const titleOf = (name) => fields.find((f) => f.name === name).title;
   const shownValue = (v) => (v === undefined || v === '' ? '–' : Number.isFinite(Number(v)) ? fmt(Number(v)) : v);
-  // Une condition porte les noms simples : le sous-ensemble les lit ainsi.
+  // A condition carries the simple names: the subset reads them so.
   const condition = () => filters.map((f) => `${f.not ? 'NOT ' : ''}${term(/^[\w.]+$/.test(f.field) ? f.field : `"${f.field}"`, f.value)}`).join(' ');
 </script>
 

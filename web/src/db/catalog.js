@@ -1,13 +1,13 @@
-// Tables et colonnes d'une base, lues dans son catalogue par `dbxquery` : chacun voit ce que le compte de la connexion peut lire.
+// Tables and columns of a database, read in its catalogue with `dbxquery`: everyone sees what the account of the connection can read.
 import * as splunk from '../splunk.js';
 import { dbxquery } from './input.js';
 
 const text = (value) => `'${value.replaceAll("'", "''")}'`;
-// ClickHouse lit aussi les `\` d'un texte et d'un nom entre accents graves.
+// ClickHouse also reads the `\` of a text and of a backtick-quoted name.
 const escaped = (value, mark) => value.replaceAll('\\', '\\\\').replaceAll(mark, `\\${mark}`);
 const backquoted = (column) => `concat('\`', replaceAll(replaceAll(${column}, '\\\\', '\\\\\\\\'), '\`', '\\\\\`'), '\`')`;
 
-// `full_name` et `quoted` portent déjà les guillemets que demande la base.
+// `full_name` and `quoted` already carry the quotes the database asks for.
 const CATALOGS = {
   postgres: {
     tables: `SELECT n.nspname::text AS schema_name, c.relname::text AS table_name, CASE WHEN c.relkind IN ('v', 'm') THEN 'view' ELSE 'table' END AS kind,
@@ -35,7 +35,7 @@ FROM sys.columns c WHERE c.object_id = OBJECT_ID(N${text(table)}) ORDER BY c.col
     tables: `SELECT database AS schema_name, name AS table_name, if(engine LIKE '%View', 'view', 'table') AS kind,
 concat(${backquoted('database')}, '.', ${backquoted('name')}) AS full_name, total_rows AS row_count
 FROM system.tables WHERE database NOT IN ('system', 'information_schema', 'INFORMATION_SCHEMA') AND NOT is_temporary ORDER BY database, name`,
-    // La clé primaire de ClickHouse n'est pas unique : aucune colonne n'est donnée comme clé.
+    // ClickHouse's primary key is not unique: no column is given as a key.
     columns: (table) => `SELECT name AS column_name, type AS type_name, toInt32(startsWith(type, 'Nullable(') OR startsWith(type, 'LowCardinality(Nullable(')) AS nullable,
 0 AS primary_key, ${backquoted('name')} AS quoted
 FROM system.columns WHERE concat(${backquoted('database')}, '.', ${backquoted('table')}) = '${escaped(table, "'")}' ORDER BY position`,
@@ -57,11 +57,11 @@ FROM all_tab_columns c WHERE c.owner = ${text(schema)} AND c.table_name = ${text
 CATALOGS.oracle_service = CATALOGS.oracle;
 const catalog = (connection) => CATALOGS[connection.connection_type] ?? CATALOGS.mssql;
 
-/** Port qu'urbex prend quand la connexion n'en dit pas. */
+/** Port urbex takes when the connection does not say one. */
 const PORTS = { postgres: [5432, 5432], clickhouse: [8123, 8443], oracle: [1521, 2484], oracle_service: [1521, 2484] };
 export const defaultPort = (type, ssl) => (PORTS[type] ?? [1433, 1433])[ssl ? 1 : 0];
 
-/** Une base en a parfois davantage : la liste le dit. */
+/** A database sometimes has more: the list says so. */
 export const MOST_TABLES = 5000;
 
 async function rows(connection, query, count, signal) {
@@ -72,7 +72,7 @@ async function rows(connection, query, count, signal) {
 export const listTables = async (connection, signal) =>
   (await rows(connection, catalog(connection).tables, MOST_TABLES, signal)).rows.map((r) => ({
     schema: r.schema_name, name: r.table_name, full: r.full_name, view: r.kind === 'view',
-    // PostgreSQL compte -1 tant que la table n'a pas été analysée, et n'estime pas les vues.
+    // PostgreSQL counts -1 as long as the table has not been analyzed, and does not estimate views.
     count: r.kind === 'view' || !(Number(r.row_count) >= 0) || r.row_count === undefined ? null : Number(r.row_count),
   }));
 
@@ -83,10 +83,10 @@ export const listColumns = async (connection, table, signal) =>
 
 export const firstRows = (connection, table, signal) => rows(connection, `SELECT * FROM ${table.full}`, 10, signal);
 
-/** Recherche sur la table, bornée : la commande suivante la remplace ou l'affine. */
+/** Search on the table, bounded: the next command replaces or refines it. */
 export const tableSearch = (connection, table) => `${dbxquery(connection.name, `SELECT * FROM ${table.full}`)} | head 100`;
 
-/** Formulaire d'une lecture planifiée : les nouvelles lignes si la clé est un seul nombre entier, sinon toutes. */
+/** Form of a scheduled read: the new rows if the key is a single integer, otherwise all of them. */
 export function draftRead(connection, table, columns) {
   const keys = columns.filter((c) => c.key);
   const grows = keys.length === 1 && /^((big|small|tiny)?int(eger)?|number(\(\d+\))?)$/i.test(keys[0].type);

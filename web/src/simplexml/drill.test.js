@@ -1,4 +1,4 @@
-// Recherches ouvertes par Splunk 10.9 au même clic, à la place du filtre près.
+// Searches opened by Splunk 10.9 on the same click, except for the place of the filter.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { commands, drill, groups } from './drill.js';

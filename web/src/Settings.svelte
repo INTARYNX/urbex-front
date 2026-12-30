@@ -12,7 +12,7 @@
   let zone = $state(current);
   let error = $state('');
   let box;
-  /** Application ouverte à la connexion ; lue à l'ouverture du menu. */
+  /** Application opened at login; read when the menu opens. */
   let home = $state('');
 
   $effect(() => {

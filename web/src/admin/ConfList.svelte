@@ -1,5 +1,5 @@
 <script>
-  // Stanzas d'un même genre : liste, création, réglage, coupure et suppression.
+  // Stanzas of one kind: list, creation, setting, disabling and removal.
   import { tr } from '../i18n.js';
   import ConfForm from './ConfForm.svelte';
   import { createStanza, editStanza, encoded, removeStanza } from './api.js';
@@ -9,12 +9,12 @@
   let { def, server, entries, lists, apps, guard, onchange, onsearch } = $props();
 
   let filter = $state('');
-  /** Stanza en cours de réglage ; `{}` : une nouvelle. */
+  /** Stanza being set; `{}`: a new one. */
   let edited = $state.raw(null);
 
   const all = $derived(entries.filter((e) => listed(def, e.name, e.content)));
   const visible = $derived(all.filter((e) => `${e.name} ${e.acl.app}`.toLowerCase().includes(filter.trim().toLowerCase())));
-  /** Splunk ne sait pas supprimer une stanza au nom codé : on en retire les tags. */
+  /** Splunk cannot remove a stanza with an encoded name: its tags are removed. */
   const removable = (e) => e.acl.removable && (server.urbex || !encoded(e.name));
   const label = (e) => shortName(def, def.tags ? decode(e.name) : e.name);
   const heading = (key) => def.fields?.find((f) => f.key === key)?.label ?? key;
@@ -22,7 +22,7 @@
   function decode(name) {
     try { return decodeURIComponent(name); } catch { return name; }
   }
-  /** `[champ=valeur]` : la valeur d'un tag s'écrit codée, comme dans une adresse ; `/` reste en clair, sinon Splunk ne retrouve plus la stanza. */
+  /** `[field=value]`: the value of a tag is written encoded, as in an address; `/` stays in clear, otherwise Splunk no longer finds the stanza. */
   function stanzaName(name) {
     if (!def.tags) return (def.prefix ?? '') + name;
     const i = name.indexOf('=');

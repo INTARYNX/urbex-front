@@ -1,11 +1,11 @@
 <!--
-  treemap : un treemap « squarifié » : la surface de chaque case est proportionnelle à sa valeur.
-  Champs :  le premier champ nomme la case, le deuxième donne sa valeur, le troisième (facultatif) donne son groupe.
-            Les valeurs nulles, non numériques ou négatives sont ignorées.
-  Options : unit (écrit après les valeurs), color (1 à 8 : couleur du premier groupe, ou de la série quand il
-            n'y a pas de groupe ; 1 par défaut), set (nom d'un jeton confié : filtre au clic sur la case),
-            fill (1 : occuper la hauteur fixée par l'auteur).
-  Clic :    la ligne de la case, pour le champ du nom.
+  treemap : a "squarified" treemap : the area of each cell is proportional to its value.
+  Fields :  the first field names the cell, the second gives its value, the third (optional) gives its group.
+            Null, non-numeric or negative values are ignored.
+  Options : unit (written after the values), color (1 to 8 : colour of the first group, or of the series when there
+            is no group ; 1 by default), set (name of an entrusted token : filters on click on the cell),
+            fill (1 : take the height set by the author).
+  Click :   the row of the cell, for the name field.
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>
@@ -21,7 +21,7 @@
     const { t, num, txt, nf, el, svg, fmt, pickable, lum, empty } = commun(recu);
     const out = document.querySelector('#out');
 
-    // Couleurs : le thème donne des valeurs, on en tire la luminance pour choisir la couleur du texte.
+    // Colours: the theme gives values, their luminance is drawn to choose the text colour.
     const seriesColor = (i) => {
       const k = ((Math.round(i) - 1) % 8 + 8) % 8 + 1;
       return theme.colors['series-' + k] ?? theme.colors['series-1'] ?? '#257de0';
@@ -37,7 +37,7 @@
     const hasGroup = Boolean(grpF) && rows.some((r) => txt(r[grpF]) !== '');
     const unit = options.unit ? ' ' + options.unit : '';
 
-    // Lecture : on ignore les valeurs absentes, non numériques, nulles ou négatives.
+    // Reading: absent, non-numeric, null or negative values are ignored.
     const items = [];
     for (const row of rows) {
       const v = num(row[valF]);
@@ -71,7 +71,7 @@
       groupList = [{ name: null, value: total, items, color: seriesColor(baseIdx) }];
     }
 
-    // Placement « squarifié » : les plus grosses valeurs d'abord, chaque rangée sur le côté le plus court.
+    // "Squarified" placement: the biggest values first, each row on the shortest side.
     const squarify = (list, x, y, w, h) => {
       const placed = [];
       const sorted = list.slice().sort((a, b) => b.value - a.value);
@@ -97,7 +97,7 @@
         }
         if (!row.length) break;
         if (rw >= rh) {
-          // côté le plus court : la hauteur ; la rangée est une bande verticale.
+          // shortest side: the height; the row is a vertical band.
           const stripW = Math.min(rw, rowSum / rh);
           let cy = ry;
           for (const d of row) {
@@ -107,7 +107,7 @@
           }
           rx += stripW; rw -= stripW;
         } else {
-          // côté le plus court : la largeur ; la rangée est une bande horizontale.
+          // shortest side: the width; the row is a horizontal band.
           const stripH = Math.min(rh, rowSum / rw);
           let cx = rx;
           for (const d of row) {
@@ -129,7 +129,7 @@
       'aria-label': t('Treemap de ' + nameF + ' par ' + valF, 'Treemap of ' + nameF + ' by ' + valF),
     });
 
-    // Une case : rectangle coloré, info-bulle complète, clic sur la ligne, étiquette si la place le permet.
+    // A cell: coloured rectangle, full tooltip, click on the row, label if there is room.
     const drawCells = (parent, cells, color, rect, groupName) => {
       const placed = squarify(cells, rect.x, rect.y, rect.w, rect.h);
       for (const c of placed) {
@@ -150,7 +150,7 @@
         pickable(box, it.row, nameF, it.name);
         parent.append(box);
 
-        // Étiquette : largeurs estimées à 6,2 px par caractère.
+        // Label: widths estimated at 6.2 px per character.
         const aw = w - 8;
         const ah = h - 6;
         const maxChars = Math.floor(aw / 6.2);

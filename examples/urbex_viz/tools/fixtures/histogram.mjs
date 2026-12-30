@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension histogram.
+// Test data of the histogram extension.
 const vals = [];
 for (let i = 0; i < 80; i += 1) {
   const v = 40 + 18 * Math.sin(i * 1.7) + 12 * Math.cos(i * 0.6) + (i % 7) * 3;

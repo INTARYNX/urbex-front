@@ -1,5 +1,5 @@
-// Les objets que les scripts d'un tableau attendent : jetons, recherches, éléments et cellules.
-// Écrit d'après la documentation publique de Splunk ; aucun code ne vient de SplunkJS.
+// The objects dashboard scripts expect: tokens, searches, elements and cells.
+// Written from Splunk's public documentation; no code comes from SplunkJS.
 import * as splunk from '../../splunk.js';
 import { locale, tr } from '../../i18n.js';
 import { RISKY } from '../../requete.js';
@@ -9,12 +9,12 @@ const present = (v) => v !== undefined && v !== null;
 const flat = (v) => (Array.isArray(v) ? v.join(',') : v);
 const edge = (t) => (present(t) ? String(t) : undefined);
 
-/** `report(texte)` montre un problème à la personne, sans arrêter le tableau. */
+/** `report(text)` shows a problem to the person, without stopping the dashboard. */
 export function createMvc({ board, model, $, _, Backbone, report }) {
   const { Model, Collection, View, Events } = Backbone;
   const put = Model.prototype.set;
 
-  // ---- Jetons : les modèles du script et ceux du tableau disent toujours la même chose.
+  // ---- Tokens: the script's models and those of the dashboard always say the same thing.
   const Tokens = Model.extend({
     initialize(attributes, { store }) { this.store = store; },
     set(key, value, options) {
@@ -31,12 +31,12 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
   const write = (name) => (k, v) => {
     if (v === undefined) delete board[name][k];
     else board[name][k] = v;
-    // Écrire « form.x » change la saisie x, qui écrit à son tour ses jetons.
+    // Writing "form.x" changes input x, which in turn writes its tokens.
     if (name === 'draft') board.sync(k, v);
   };
   const tokens = Object.fromEntries([['default', 'draft'], ['submitted', 'sent']].map(([name, key]) => [name, new Tokens({ ...board[key] }, { store: { tokens: () => board[key], write: write(key) } })]));
 
-  /** Reporte les jetons du tableau dans les modèles, qui préviennent le script. */
+  /** Carries the tokens of the dashboard into the models, which notify the script. */
   function pull(options) {
     for (const m of Object.values(tokens)) {
       const now = { ...m.store.tokens() };
@@ -47,7 +47,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
   }
   const submit = () => { board.submit(); pull(); };
 
-  /** Texte où `$x$`, `$default:x$` et `$submitted:x$` sont remplacés ; `null` s'il manque un jeton. */
+  /** Text where `$x$`, `$default:x$` and `$submitted:x$` are replaced; `null` if a token is missing. */
   function fill(text, space = 'default') {
     const { text: out, missing } = substitute(text, (name) => {
       const [, from, key] = name.match(/^(?:(default|submitted|env):)?(.*)$/);
@@ -83,7 +83,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
     destroy() { this.stopListening(); this.off(); },
   });
 
-  /** Commun aux recherches du tableau et à celles d'un script. */
+  /** Common to the searches of the dashboard and to those of a script. */
   const Manager = Model.extend({
     constructor: function (options = {}, { tokens: live = false, tokenNamespace = 'default' } = {}) {
       Object.assign(this, { live, space: tokenNamespace, models: [], name: options.name ?? options.id, id: options.id });
@@ -104,7 +104,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
       return m;
     },
     fetch(m) { m.load().catch((e) => !stopped && report(e.message)); },
-    /** Annonce une étape comme le fait Splunk ; `job` : état de la recherche. */
+    /** Announces a step as Splunk does; `job`: state of the search. */
     tell(kind, job, message) {
       if (stopped) return;
       this.done = kind === 'done';
@@ -128,7 +128,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
     replaceTokens(t) { return t?.tokenSafe ? fill(t.value) : present(t) ? (this.live ? fill(String(t), this.space) : String(t)) : t; },
   });
 
-  // Une recherche écrite dans le tableau : le tableau la lance, le script l'écoute.
+  // A search written in the dashboard: the dashboard launches it, the script listens to it.
   const BoardManager = Manager.extend({
     follow(def) {
       this.def = def;
@@ -143,7 +143,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
     },
   });
 
-  // Une recherche que le script crée.
+  // A search the script creates.
   const SearchManager = Manager.extend({
     initialize(options) {
       if (this.live) this.listenTo(tokens[this.space], 'change', () => this.plan() !== this.last && this.auto());
@@ -201,8 +201,8 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
     },
   });
 
-  // ---- Éléments affichés
-  /** Réglage changé par le script : le tableau se redessine avec. */
+  // ---- Displayed elements
+  /** Setting changed by the script: the dashboard redraws with it. */
   function change(id, changed) {
     const old = board.changes[id] ?? {};
     const next = { ...old, options: { ...old.options } };
@@ -220,7 +220,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
       this.settings = new Model({ id: def.id, title: def.title, managerid: this.managerid, ...def.options });
       this.options = { ...this.settings.attributes };
       this.listenTo(this.settings, 'change', () => change(def.id, this.settings.changed));
-      // Le tableau et sa partie visible sont un même objet : `tableView.table` et `tableView` se valent.
+      // The dashboard and its visible part are one same object: `tableView.table` and `tableView` are equivalent.
       this.table = this;
       this.viz = this;
     },
@@ -235,7 +235,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
     hide() { this.$el.hide(); return this; },
     remove() { this.$el.remove(); return this; },
   });
-  // L'élément du tableau peut être masqué, puis redessiné : on le cherche à chaque demande.
+  // The element of the dashboard may be hidden, then redrawn: it is looked for at each request.
   Object.defineProperties(Element.prototype, {
     $el: { get() { return $(this.el ?? []); } },
     el: { get() { return document.getElementById(this.id) ?? undefined; } },
@@ -296,7 +296,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
   for (const def of [...model.inputs, ...items]) adopt(def.search);
   for (const def of [...model.rows, ...model.rows.flatMap((r) => r.panels), ...model.inputs, ...items]) if (def.id) register(def.id, bind(def));
 
-  // ---- Vue d'un script posée sur les résultats d'une recherche
+  // ---- View of a script placed on the results of a search
   const SimpleSplunkView = View.extend({
     outputMode: 'json_rows', returnCount: 1000, offset: 0, output_mode: undefined,
     constructor: function (options = {}) {
@@ -334,7 +334,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
     },
   });
 
-  // ---- Cellules de tableau
+  // ---- Table cells
   function BaseCellRenderer(...a) { this.initialize?.(...a); }
   Object.assign(BaseCellRenderer.prototype, Events, {
     initialize() {}, canRender: () => false, render() {}, teardown() {},
@@ -342,7 +342,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
   });
   BaseCellRenderer.extend = Model.extend;
 
-  // ---- Modules que `require` donne aux scripts
+  // ---- Modules `require` gives to scripts
   const unsupported = (name) => { throw new Error(tr('“{name}” is not supported in the scripts of a dashboard.', { name })); };
   let safe = 0;
   const mvc = {
@@ -368,7 +368,7 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
     escapeHtml: _.escape, isInt: (v) => Number.isInteger(Number(v)), addLeadingSearchCommand: splunk.normalize,
   };
   const controller = { onReady: (f) => { f?.(); return $.Deferred().resolve().promise(); }, model: new Model(), collection: {} };
-  // Dessiner ses propres composants Splunk n'est pas possible ; reste ce que l'on en dérive.
+  // Drawing one's own Splunk components is not possible; what remains is what is derived from them.
   const TableView = Object.assign(function () { unsupported('TableView'); }, { BaseCellRenderer });
   const element = (type) => [`splunkjs/mvc/simplexml/element/${type}`, kinds[type] ?? kinds.viz];
   const modules = {
@@ -387,9 +387,9 @@ export function createMvc({ board, model, $, _, Backbone, report }) {
   return {
     modules, mvc, pull,
     globals: { $C: { USERNAME: board.user, LOCALE: page.locale, APP: board.app, MRSPARKLE_ROOT_PATH: '' }, Splunk: { util } },
-    /** Étape d'une recherche du tableau : start, progress, done ou error. */
+    /** Step of a dashboard search: start, progress, done or error. */
     search(def, kind, result) { adopt(def); managers.get(def)?.told(kind, result); },
-    /** Vrai si le script a pris le clic à son compte. */
+    /** True if the script took the click for itself. */
     click(id, type, data, field) {
       const el = made.get(id);
       let taken = false;

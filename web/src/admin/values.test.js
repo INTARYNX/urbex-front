@@ -5,7 +5,7 @@ import { appContents, bucketsByState, changed, inputDraft, inputSearch, limits, 
 const old = { frozenTimePeriodInSecs: 188697600, maxTotalDataSizeMB: 500000 };
 
 test('seules les limites changées partent', () => {
-  // 500 000 Mo s'affiche arrondi : le relire tel quel ne doit rien modifier.
+  // 500,000 MB is displayed rounded: reading it back as it is must change nothing.
   assert.deepEqual(limits({ days: 2184, gb: 488.28 }, old), {});
   assert.deepEqual(limits({ days: 30, gb: null }, old), { frozenTimePeriodInSecs: 2592000 });
   assert.deepEqual(limits({ days: 0.5, gb: 0.0001 }), { frozenTimePeriodInSecs: 43200, maxTotalDataSizeMB: 1 });

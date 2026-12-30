@@ -1,11 +1,11 @@
-// Formulaires des fichiers .conf : ce qu'ils montrent, et ce qu'ils envoient.
+// Forms of the .conf files: what they show, and what they send.
 
-/** Secret que le serveur ne rend pas, ou rend chiffré : il se remplace, sans se lire. */
+/** Secret the server does not return, or returns encrypted: it is replaced, without being read. */
 export const isSecret = (key) => /password|pass4symmkey|secret|token/i.test(key) && !/_minlength$|^use/i.test(key);
 
 const YES = ['1', 'true', 't', 'yes', 'y', 'enabled'];
 const NO = ['0', 'false', 'f', 'no', 'n', 'disabled'];
-/** Valeur comparable : Splunk rend `1` ce qui s'écrit `true`. */
+/** Comparable value: Splunk returns `1` for what is written `true`. */
 export function plain(value, bool) {
   const v = value == null ? '' : String(value);
   const low = v.trim().toLowerCase();
@@ -17,7 +17,7 @@ export function plain(value, bool) {
 const META = /^eai:|^disabled$/;
 const familyOf = (families, key) => families.find((f) => key.startsWith(f.prefix) && key.length > f.prefix.length);
 
-/** Brouillon d'une stanza : les champs connus, et une ligne pour chaque autre clé. */
+/** Draft of a stanza: the known fields, and one line for each other key. */
 export function confDraft({ fields = [], families = [] }, content = {}) {
   const known = new Set(fields.map((f) => f.key));
   const values = Object.fromEntries(fields.map((f) => [f.key, isSecret(f.key) ? '' : plain(content[f.key], f.type === 'bool')]));
@@ -29,7 +29,7 @@ export function confDraft({ fields = [], families = [] }, content = {}) {
   return { values, rows: rest.map(row) };
 }
 
-/** Clés à envoyer : celles qui ont changé ; une clé retirée part vide, ce qui la rend à sa valeur par défaut. */
+/** Keys to send: those that changed; a removed key goes empty, which gives it back its default value. */
 export function confChanges({ fields = [] }, content, { values, rows }) {
   const bools = new Set(fields.filter((f) => f.type === 'bool').map((f) => f.key));
   const next = { ...values };
@@ -43,7 +43,7 @@ export function confChanges({ fields = [] }, content, { values, rows }) {
   return out;
 }
 
-/** Tags d'une stanza `[champ=valeur]`, et les clés qui passent de l'un à l'autre. */
+/** Tags of a `[field=value]` stanza, and the keys that go from one to the other. */
 export const tagsOf = (content) => Object.keys(content).filter((k) => !META.test(k) && plain(content[k], true) === '1').sort();
 export function tagChanges(content, text) {
   const next = [...new Set(text.split(/[,\s]+/).filter(Boolean))];
@@ -51,11 +51,11 @@ export function tagChanges(content, text) {
   return Object.fromEntries([...next.filter((t) => !old.includes(t)).map((t) => [t, 'enabled']), ...old.filter((t) => !next.includes(t)).map((t) => [t, 'disabled'])]);
 }
 
-/** Une stanza dont le nom commence par `prefix` (`tcp-ssl:`…) se montre sans lui. */
+/** A stanza whose name starts with `prefix` (`tcp-ssl:`…) is shown without it. */
 export const shortName = ({ prefix = '' }, name) => (name.startsWith(prefix) ? name.slice(prefix.length) : name);
 
-/** Vrai si la page montre cette stanza. */
+/** True if the page shows this stanza. */
 export const listed = ({ prefix = '', match }, name, content = {}) => name.startsWith(prefix) && (!match || match(name, content));
 
-/** Un champ ou une page se montre selon le produit, le système et les autres valeurs. */
+/** A field or a page is shown according to the product, the system and the other values. */
 export const shown = ({ only, when }, server, values = {}) => (!only || only === (server.urbex ? 'urbex' : 'splunk') || (only === 'windows' && server.windows)) && (!when || when(values));

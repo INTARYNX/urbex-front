@@ -1,11 +1,11 @@
 <script>
-  // Recherche d'un élément, d'une saisie ou du tableau.
+  // Search of an element, of an input or of the dashboard.
   import { tr } from '../i18n.js';
   import { RANGES } from '../ranges.js';
   import { make, place, remove, setAttribute, setText, sub, textAt } from './edit.js';
   import Field from './Field.svelte';
 
-  // `bases` : identifiants des recherches communes ; `times` : saisies de période.
+  // `bases`: identifiers of the common searches; `times`: time range inputs.
   let { node, change, tokens, bases = [], times = [], own = false } = $props();
 
   let search = $derived(own ? node : sub(node, 'search'));

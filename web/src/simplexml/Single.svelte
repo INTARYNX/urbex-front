@@ -3,10 +3,10 @@
   import { clickContext, colors, inkOn, isNumber, numbers, on } from './format.js';
   import Sparkline from './Sparkline.svelte';
 
-  // `link` : { of(ligne), outside }, une adresse au lieu d'un clic.
+  // `link`: { of(row), outside }, an address instead of a click.
   let { data, options, onselect, link } = $props();
 
-  // Couleurs de `rangemap` : le champ `range` porte la gravité.
+  // Colours of `rangemap`: the `range` field carries the severity.
   const LEVELS = { low: '#53a051', none: '#53a051', guarded: '#0877a6', elevated: '#f8be34', high: '#f1813f', severe: '#dc4e41' };
 
   let field = $derived(options.field && data.fields.includes(options.field) ? options.field : data.fields.find((f) => !f.startsWith('_')));
@@ -44,11 +44,11 @@
     return isNumber(n) ? list[Math.min(steps.filter((s) => Number(n) > s).length, list.length - 1)] : undefined;
   });
   let block = $derived(tint && options.colorMode === 'block');
-  // Splunk transmet la valeur telle qu'il l'affiche, « 4,286 », sous le nom `result`.
+  // Splunk passes the value as it displays it, "4,286", under the name `result`.
   function pick() {
     const click = clickContext(row, data.fields, overTime ? '_time' : field, field);
     const shown = isNumber(value) ? Number(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: options.numberPrecision ? digits : 2, useGrouping: on(options.useThousandSeparators, true) }) : value;
-    // `row.*` y vient de la dernière ligne, même quand la première est affichée.
+    // `row.*` comes there from the last row, even when the first one is displayed.
     if (!overTime) for (const f of data.fields) click.context[`row.${f}`] = [data.rows.at(-1)[f] ?? ''].flat().join(',');
     Object.assign(click.context, { 'click.name2': 'result', 'click.value2': shown }, overTime ? {} : { 'click.name': 'result', 'click.value': shown });
     onselect(click, [field]);

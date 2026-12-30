@@ -1,5 +1,5 @@
 <script>
-  // Texte d'une page. Les paramètres se posent ici, après l'analyse : leur valeur reste du texte.
+  // Text of a page. The parameters are placed here, after parsing: their value remains text.
   import { substitute } from '../simplexml/tokens.js';
   import { linkTo } from './page.js';
 

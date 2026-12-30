@@ -1,5 +1,5 @@
 <script>
-  // Groupes de l'annuaire, et les rôles que chacun donne.
+  // Groups of the directory, and the roles each one gives.
   import { tr } from '../i18n.js';
   import { directoryGroups, roles, saveGroup } from './api.js';
   import { reveal } from './values.js';
@@ -14,7 +14,7 @@
   let busy = $state(false);
 
   const load = async () => ([all, known] = await Promise.all([directoryGroups(), roles().then((l) => l.map((r) => r.name))]));
-  // Un annuaire injoignable se dit en haut de la page.
+  // An unreachable directory is reported at the top of the page.
   guard(load).then((done) => { if (!done) all = []; });
 
   const visible = $derived((all ?? []).filter((g) => `${g.name} ${g.strategy} ${g.roles.join(' ')}`.toLowerCase().includes(filter.trim().toLowerCase())));

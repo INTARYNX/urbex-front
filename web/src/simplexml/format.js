@@ -1,4 +1,4 @@
-// Options, couleurs et nombres des éléments Simple XML.
+// Options, colours and numbers of Simple XML elements.
 import { locale } from '../i18n.js';
 import { compile } from './evaluate.js';
 
@@ -7,7 +7,7 @@ export const isNumber = (v) => v !== undefined && v !== null && v !== '' && !Arr
 export const SERIES = 8;
 export const seriesColor = (i) => `var(--series-${(i % SERIES) + 1})`;
 
-/** « 0xFF0000 », « #f00 », « red » ; undefined si ce n'est pas une couleur. */
+/** "0xFF0000", "#f00", "red"; undefined if it is not a colour. */
 export function color(text) {
   const t = String(text ?? '').trim().replace(/^["']|["']$/g, '');
   if (/^0x[0-9a-f]{1,6}$/i.test(t)) return `#${t.slice(2).padStart(6, '0')}`;
@@ -34,7 +34,7 @@ function rgb(c) {
   return [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3);
 }
 
-/** Encre lisible sur un fond. */
+/** Readable ink on a background. */
 export function inkOn(background) {
   const [r, g, b] = rgb(background).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#111111' : '#ffffff';
@@ -45,7 +45,7 @@ const mix = (a, b, t) => {
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * Math.min(1, Math.max(0, t)))).join(',')})`;
 };
 
-/** Fonction valeur → couleur d'un <format type="color">. */
+/** Value → colour function of a <format type="color">. */
 export function painter({ palette, scale }, values) {
   if (!palette) return () => undefined;
   if (palette.type === 'map') {
@@ -86,7 +86,7 @@ export function painter({ palette, scale }, values) {
   return (v) => (v === undefined || v === '' ? undefined : list[known.indexOf(String(v)) % list.length]);
 }
 
-/** Options `precision`, `useThousandSeparators`, `unit`, `unitPosition` d'un <format type="number">. */
+/** `precision`, `useThousandSeparators`, `unit`, `unitPosition` options of a <format type="number">. */
 export function numberText(v, options) {
   if (!isNumber(v)) return v;
   const digits = Number(options.precision ?? 2);
@@ -96,8 +96,8 @@ export function numberText(v, options) {
 }
 
 /**
- * Contexte d'un clic, comme Splunk : `click.*`, `row.*`, et la tranche de temps dans `span`.
- * Un tableau garde la date ISO dans `row._time` ; ailleurs elle est en secondes.
+ * Context of a click, like Splunk: `click.*`, `row.*`, and the time slice in `span`.
+ * A table keeps the ISO date in `row._time`; elsewhere it is in seconds.
  */
 export function clickContext(row, fields, name, name2, { iso = false } = {}) {
   const at = Date.parse(row._time) / 1000;
@@ -108,7 +108,7 @@ export function clickContext(row, fields, name, name2, { iso = false } = {}) {
   return { context, name, name2, row, span: time ? [time, String(at + (Number(row._span) || 0))] : null };
 }
 
-/** Les plages de saisie d'avant 6.x se donnaient par leur nom. */
+/** Input time ranges from before 6.x were given by their name. */
 export function namedRange(name) {
   const n = (name ?? '').trim().toLowerCase();
   const m = n.match(/^last (\d*) ?(minute|hour|day|week|month|year)s?$/);

@@ -52,7 +52,7 @@
     });
   }
 
-  // Rouvre la recherche sur la fenêtre qui a déclenché l'alerte.
+  // Reopens the search on the window that triggered the alert.
   function inspect(a, time) {
     const length = windowSeconds[a['dispatch.earliest_time']] ?? 900;
     onsearch({ query: a.search.replace(/^search\s+/, ''), earliest: String(time - length), latest: String(time) });
