@@ -1,26 +1,26 @@
 # urbex-front
 
-Front web de recherche et de visualisation pour Splunk, avec un Splunk local en container Podman.
+Web front to search and visualise data for Splunk, with a local Splunk in a Podman container.
 
-## Mise en route
+## Getting started
 
-1. Placer le paquet `splunk-*-linux-amd64.tgz` dans `Downloads` (ou passer `-Tgz chemin`).
-2. Lire les [Splunk General Terms](https://www.splunk.com/en_us/legal/splunk-general-terms.html), puis :
+1. Put the `splunk-*-linux-amd64.tgz` package in `Downloads` (or pass `-Tgz path`).
+2. Read the [Splunk General Terms](https://www.splunk.com/en_us/legal/splunk-general-terms.html), then:
 
    ```powershell
    .\start.ps1 -AcceptLicense
    ```
 
-   Le front est sur http://localhost:8180. Après une modification du front seul : `.\start.ps1 -FrontOnly`.
+   The front is at http://localhost:8180. After a change to the front only: `.\start.ps1 -FrontOnly`.
 
-3. Injecter les données de démo (index `demo`) une fois Splunk `healthy` :
+3. Inject the demo data (`demo` index) once Splunk is `healthy`:
 
    ```powershell
-   node demo\generate.mjs          # 7 jours d'historique
-   node demo\generate.mjs --live   # puis un flux continu
+   node demo\generate.mjs          # 7 days of history
+   node demo\generate.mjs --live   # then a continuous flow
    ```
 
-Pour développer le front avec rechargement à chaud, sur http://localhost:5180 :
+To develop the front with hot reload, at http://localhost:5180:
 
 ```powershell
 cd web
@@ -29,163 +29,163 @@ npm run dev
 npm test
 ```
 
-Après un redémarrage de Windows : `podman machine start`, puis `podman start splunk-local urbex-front urbex-collector`.
+After a Windows restart: `podman machine start`, then `podman start splunk-local urbex-front urbex-collector`.
 
-Compte `admin`, mot de passe dans `.env` (généré au premier démarrage, hors git).
+Account `admin`, password in `.env` (generated at the first start, not in git).
 
-Sans Splunk ni container : [urbex](https://github.com/INTARYNX/urbex) se construit avec ce front à l'intérieur et tient en un seul programme (`URBEX_FRONT`, voir son README).
+Without Splunk or containers: [urbex](https://github.com/INTARYNX/urbex) builds with this front inside and fits in a single program (`URBEX_FRONT`, see its README).
 
-## Ajouter des fichiers
+## Adding files
 
-Dans Recherche, « Ajouter des fichiers », ou les déposer n'importe où sur la page : journaux, CSV, TSV, JSON. Le type de source est déduit du nom et se corrige avant l'envoi. Avec urbex seulement, jusqu'à 512 Mo par fichier ; il faut `edit_tcp`.
+In Search, "Add files", or drop them anywhere on the page: logs, CSV, TSV, JSON. The source type is guessed from the name and can be corrected before sending. With urbex only, up to 512 MB per file; `edit_tcp` is needed.
 
-## Logs des containers Podman
+## Logs of Podman containers
 
 ```powershell
-.\start.ps1 -FrontOnly -Collect              # collecteur dans un container, suit les containers en cours
-.\start.ps1 -FrontOnly -Collect -Only enli  # seulement ceux dont le nom commence ainsi
+.\start.ps1 -FrontOnly -Collect              # collector in a container, follows the running containers
+.\start.ps1 -FrontOnly -Collect -Only enli  # only those whose name starts so
 ```
 
-Le container `urbex-collector` reçoit le socket Podman : il a le contrôle complet de Podman.
-Sans container : `node collect\podman-logs.mjs` (ne pas lancer les deux à la fois, les entrées seraient en double).
-Les adresses e-mail sont remplacées par `<email>` avant l'envoi (`--keep-emails` en mode script pour les garder).
+The `urbex-collector` container receives the Podman socket: it has full control of Podman.
+Without a container: `node collect\podman-logs.mjs` (do not run both at once, entries would be doubled).
+Email addresses are replaced with `<email>` before sending (`--keep-emails` in script mode to keep them).
 
-Les entrées arrivent dans l'index `podman` : `host` est le nom du container, `severity` vaut `error`, `warning` ou `info` (déduit du texte).
-Le collecteur reprend où il s'était arrêté. Ces logs peuvent contenir d'autres données personnelles (noms, identifiants), et la licence Free plafonne à 500 Mo/jour.
+Entries arrive in the `podman` index: `host` is the container's name, `severity` is `error`, `warning` or `info` (guessed from the text).
+The collector resumes where it stopped. These logs may hold other personal data (names, identifiers), and the Free licence caps at 500 MB a day.
 
-## Langue
+## Language
 
-L'interface existe en français et en anglais. Elle suit la langue du navigateur ; la liste en haut à droite permet d'en choisir une autre. Les dates et les nombres suivent aussi.
-Pour ajouter une langue : copier `web/src/lang/fr.js`, le traduire, et le déclarer dans `web/src/i18n.js`. Dans le code, tout texte affiché s'écrit en anglais dans `tr('…')` ; `npm test` signale les traductions manquantes.
+The interface exists in French and English. It follows the browser's language; the list at the top right lets you choose another. Dates and numbers follow too.
+To add a language: copy `web/src/lang/fr.js`, translate it, and declare it in `web/src/i18n.js`. In the code, every displayed text is written in English in `tr('…')`; `npm test` reports missing translations.
 
-## Tableaux de bord
+## Dashboards
 
-Les tableaux sont ceux de Splunk, au format classique (Simple XML) : on ouvre ceux des applications installées, on importe un fichier `.xml`, et ce qu'on crée ici s'ouvre aussi dans Splunk Web.
-« Ajouter à un tableau de bord » enregistre la dernière recherche, avec sa période, comme panneau d'un tableau neuf ou existant.
+Dashboards are Splunk's, in the classic format (Simple XML): you open those of installed apps, import an `.xml` file, and what you create here also opens in Splunk Web.
+"Add to a dashboard" saves the last search, with its time range, as a panel of a new or existing dashboard.
 
-### Ce qui s'affiche
+### What is displayed
 
-- Éléments : graphiques (colonnes, barres, courbes, aires, secteurs, nuages, bulles, jauges), tableaux et leurs formats, valeurs uniques, événements, cartes à points, HTML, petits graphiques (trellis).
-- Saisies : période, listes, choix multiples, cases, boutons radio, liens, texte, bouton d'envoi.
-- Jetons : `$nom$`, filtres `|s |h |u |n`, `<init>`, `<change>`, `<condition>`, `<eval>`, `depends`/`rejects`, `$job.…$`, `$result.…$`, `form.…` dans l'adresse.
-- Recherches de base et leurs suites, rapports enregistrés, actualisation.
-- Clics : `$click.…$`, `$row.…$`, `$trellis.…$`, `$earliest$`/`$latest$` ont les valeurs relevées sur Splunk 10.9. Sans `<drilldown>`, un clic ouvre la recherche des événements concernés, comme dans Splunk.
+- Elements: charts (column, bar, line, area, pie, scatter, bubble, gauges), tables and their formats, single values, events, point maps, HTML, small multiples (trellis).
+- Inputs: time range, dropdowns, multiselects, checkboxes, radio buttons, links, text, submit button.
+- Tokens: `$name$`, filters `|s |h |u |n`, `<init>`, `<change>`, `<condition>`, `<eval>`, `depends`/`rejects`, `$job.…$`, `$result.…$`, `form.…` in the address.
+- Base searches and their post-processes, saved reports, refresh.
+- Clicks: `$click.…$`, `$row.…$`, `$trellis.…$`, `$earliest$`/`$latest$` have the values observed on Splunk 10.9. Without `<drilldown>`, a click opens the search of the events concerned, as in Splunk.
 
-Ne s'affichent pas : Dashboard Studio, les visualisations de Splunk ajoutées par une application et les cartes choroplèthes (leurs données apparaissent en tableau).
-Un tableau dont les recherches écrivent ou agissent (`outputlookup`, `delete`, `sendemail`…) attend votre accord avant de les lancer.
+Not displayed: Dashboard Studio, Splunk visualizations added by an app, and choropleth maps (their data appears as a table).
+A dashboard whose searches write or act (`outputlookup`, `delete`, `sendemail`…) waits for your consent before running them.
 
-### Éditeur visuel
+### Visual editor
 
-« Modifier » ouvre l'éditeur : ajouter, glisser, dupliquer et retirer des panneaux, régler la recherche, la période, l'affichage, les saisies, les jetons et l'action au clic, défaire et refaire.
-La liste des jetons dit où chacun est posé et utilisé, et signale ceux que rien ne pose.
-L'éditeur modifie le XML en place : ce qu'il ne sait pas régler est gardé, et reste accessible par « XML » (un élément) ou « Source » (le tableau). Il peut seulement changer l'écriture des guillemets et des entités, et récrit les balises d'avant Splunk 6.2 comme le fait Splunk.
-Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selon les droits que donne Splunk.
+"Edit" opens the editor: add, drag, duplicate and remove panels, set the search, time range, display, inputs, tokens and click action, undo and redo.
+The token list says where each one is set and used, and reports those nothing sets.
+The editor changes the XML in place: what it cannot set is kept, and stays reachable through "XML" (an element) or "Source" (the dashboard). It may only change how quotes and entities are written, and rewrites tags from before Splunk 6.2 as Splunk does.
+Saving an app's dashboard changes it for the current user, according to the rights Splunk gives.
 
 ## Modules
 
-Une application Splunk qui a un menu (`data/ui/nav/default.xml`) devient un module : un onglet, ses pages, son accueil. C'est la façon d'ajouter un outil sans toucher au front : on le crée, ou on le demande à une IA, qui trouve les règles dans [AGENTS.md](AGENTS.md). Voir [Créer une application](docs/apps.md#en-faire-un-module--un-onglet-et-un-menu).
+A Splunk app with a menu (`data/ui/nav/default.xml`) becomes a module: a tab, its pages, its home. This is the way to add a tool without touching the front: you create it, or ask an AI to, which finds the rules in [AGENTS.md](AGENTS.md). See [Creating an app](docs/apps.md#making-it-a-module-a-tab-and-a-menu).
 
-Chacun choisit dans Réglages le module qui s'ouvre à la connexion.
+Everyone chooses in Settings the module that opens at sign-in.
 
 ## Administration
 
-L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des tables de correspondance, des applications, la configuration, des comptes ou des rôles, sur urbex comme sur Splunk :
+The tab appears for accounts that may manage indexes, inputs, lookup tables, apps, configuration, users or roles, on urbex as on Splunk:
 
-- **Serveur** : version, démarrage, taille des index, place sur les disques.
-- **Index** : événements, taille, dates ; créer, supprimer, régler la durée et les tailles gardées, le dossier d'archive ; « Buckets » montre les fichiers de l'index par état (hot, warm, cold) et ferme ceux en écriture.
-- **Entrées** : fichiers surveillés, ports TCP et UDP, jetons HTTP et port de la collecte ; créer, régler, couper, supprimer.
-- **Forwarders** : les machines qui envoient depuis un jour, forwarders de Splunk et `urbex-forwarder` ensemble : adresse, version, volume reçu, dernière nouvelle ; une machine muette depuis deux minutes passe en tête. « Raccorder une machine » donne `outputs.conf` et `inputs.conf` prêts à copier. Les ports de réception s'ouvrent et se ferment ici. Il faut `admin_all_objects`.
-- **Déploiement** : les applications que les forwarders viennent chercher, ceux de Splunk et `urbex-forwarder`. Machines gérées, avec leurs classes et l'état de chaque application ; classes de serveurs à créer, régler, supprimer ; `deploymentclient.conf` prêt à copier pour une nouvelle machine. Avec urbex, une archive se dépose d'ici ; avec Splunk, l'application se pose dans `etc/deployment-apps`. Sur Splunk, le redémarrage affiché pour une application rangée dans plusieurs classes ne distingue pas les classes. Il faut `list_deployment_server`, et `edit_deployment_server` pour changer.
-- **Tables de correspondance** : envoyer un fichier CSV (virgule, point-virgule ou tabulation ; UTF-8 ou Windows), avec un aperçu avant l'envoi ; voir, télécharger, remplacer, supprimer. L'API de Splunk ne reçoit pas de fichier : le front écrit la table par une recherche `outputlookup`, la même sur urbex. Splunk garde donc une copie du contenu dans `_audit`. Une grande table passe par une table provisoire, pour ne jamais en laisser une à moitié écrite. Les fichiers `.gz`, `.kmz` et `.mmdb` ne s'envoient pas d'ici ; une définition de lookup se règle dans Configuration, Transformations. Il faut `output_file` et `upload_lookup_files`.
-- **Applications** : version, état ; activer, désactiver, supprimer. Avec urbex, déposer une archive montre ce qu'elle contient avant de l'installer ; avec Splunk, l'installation passe par Splunk Web.
-- **Configuration** : les fichiers `.conf` du serveur, avec les mêmes écrans et les mêmes appels sur Splunk et urbex : serveur, chiffrement, cluster, courriel, types de source, transformations, ports chiffrés, macros, types d'événements, tags. Avec urbex s'ajoutent les sources distantes, les sorties et les lookups de bases. « Tous les fichiers .conf » ouvre le reste, clé par clé. Il faut `admin_all_objects`.
-- **Comptes** : créer, modifier, supprimer ; rôles, mot de passe, fuseau.
-- **Rôles** : héritage, index lisibles, filtre d'événements, capacités.
+- **Server**: version, start, size of indexes, disk space.
+- **Indexes**: events, size, dates; create, delete, set the retention and sizes kept, the archive folder; "Buckets" shows the index's files by state (hot, warm, cold) and closes those being written.
+- **Data inputs**: monitored files, TCP and UDP ports, HTTP tokens and the collection port; create, set, turn off, delete.
+- **Forwarders**: the machines that sent within the last day, Splunk forwarders and `urbex-forwarder` together: address, version, volume received, last news; a machine silent for two minutes moves to the top. "Connect a machine" gives `outputs.conf` and `inputs.conf` ready to copy. Receiving ports are opened and closed here. Needs `admin_all_objects`.
+- **Deployment**: the apps forwarders come to fetch, Splunk's and `urbex-forwarder`. Managed machines, with their classes and the state of each app; server classes to create, set, delete; `deploymentclient.conf` ready to copy for a new machine. With urbex, an archive is dropped from here; with Splunk, the app goes into `etc/deployment-apps`. On Splunk, the restart shown for an app placed in several classes does not tell the classes apart. Needs `list_deployment_server`, and `edit_deployment_server` to change.
+- **Lookup tables**: send a CSV file (comma, semicolon or tab; UTF-8 or Windows), with a preview before sending; view, download, replace, delete. Splunk's API receives no file: the front writes the table with an `outputlookup` search, the same on urbex. Splunk therefore keeps a copy of the content in `_audit`. A large table goes through a temporary one, so as never to leave one half written. `.gz`, `.kmz` and `.mmdb` files are not sent from here; a lookup definition is set in Configuration, Transforms. Needs `output_file` and `upload_lookup_files`.
+- **Apps**: version, state; enable, disable, delete. With urbex, dropping an archive shows what it holds before installing it; with Splunk, installation goes through Splunk Web.
+- **Configuration**: the server's `.conf` files, with the same screens and the same calls on Splunk and urbex: server, encryption, cluster, email, source types, transforms, encrypted ports, macros, event types, tags. urbex adds remote sources, database outputs and lookups. "All .conf files" opens the rest, key by key. Needs `admin_all_objects`.
+- **Users**: create, change, delete; roles, password, time zone.
+- **Roles**: inheritance, readable indexes, event filter, capabilities.
 
-Quand un changement attend un redémarrage, un bandeau le dit et propose de redémarrer (`restart_splunkd`). urbex nomme les réglages en attente ; Splunk n'annonce rien pour un fichier `.conf`, le bandeau suit alors la page modifiée. Changer l'adresse ou le chiffrement de l'API demande de changer aussi `SPLUNK_URL`.
+When a change waits for a restart, a banner says so and offers to restart (`restart_splunkd`). urbex names the settings waiting; Splunk announces nothing for a `.conf` file, so the banner follows the page changed. Changing the API's address or encryption also requires changing `SPLUNK_URL`.
 
-Baisser une limite d'un index en retire les plus anciens événements ; l'écran le demande avant.
+Lowering a limit of an index removes its oldest events; the screen asks first.
 
-## Jeux de données
+## Datasets
 
-Un jeu de données est une recherche qui porte un nom, avec ses champs et ses sous-ensembles. C'est un data model de Splunk : même format, mêmes droits, lisible et modifiable des deux côtés.
+A dataset is a search that has a name, with its fields and subsets. It is a Splunk data model: same format, same rights, readable and editable on both sides.
 
-- **Créer** : lancer une recherche d'événements, puis « Enregistrer comme jeu de données ». Les champs trouvés sont repris avec leur type ; les `eval` et `rex` de la recherche deviennent des champs calculés.
-- **Contenu** : pour chaque champ, la part des événements qui le remplit, le nombre de valeurs distinctes et les valeurs les plus fréquentes, mesurés sur les 10 000 derniers événements. Un champ calculé s'essaie avant d'être enregistré. Splunk arrête de compter les valeurs distinctes à 500 : la page affiche alors « ≥ 500 ».
-- **Sous-ensembles** : une condition ajoutée à l'ensemble choisi, avec le nombre d'événements de chacun.
-- **Explorer** : une mesure, un regroupement, des filtres, dans le temps ou non. La page montre le graphique et la recherche produite, qui s'ouvre dans la recherche ou s'ajoute à un tableau de bord. L'adresse garde les choix.
-- **Vitesse** : un résumé tenu par le serveur (l'accélération des data models) pour la période choisie. Il faut un jeu de données partagé.
+- **Create**: run an event search, then "Save as a dataset". The fields found are taken with their type; the search's `eval` and `rex` become calculated fields.
+- **Content**: for each field, the share of events that fill it, the number of distinct values and the most frequent ones, measured on the last 10,000 events. A calculated field is tried before being saved. Splunk stops counting distinct values at 500: the page then shows "≥ 500".
+- **Subsets**: a condition added to the chosen set, with the number of events of each.
+- **Explore**: a measure, a grouping, filters, over time or not. The page shows the chart and the search produced, which opens in Search or is added to a dashboard. The address keeps the choices.
+- **Speed**: a summary kept by the server (data model acceleration) for the chosen time range. Needs a shared dataset.
 
-Les ensembles de transactions, les lookups et la géolocalisation d'un data model existant sont gardés tels quels, mais ne se modifient pas ici.
+Transaction sets, lookups and geolocation of an existing data model are kept as they are, but are not edited here.
 
-## Suites : des pages écrites en recherches
+## Suites: pages written as searches
 
-Une Suite est un ensemble de pages reliées : un seul texte, où chaque recherche alimente un tableau ou un graphique et où un clic ouvre une autre page, y compris depuis un tableau classique. La période choisie suit d'une page à l'autre. Une Suite s'enregistre dans une vue classique. Voir [ce qu'elles apportent par rapport à un tableau de bord](docs/suites-et-tableaux.md) et [leur syntaxe](docs/suites.md).
+A Suite is a set of linked pages: a single text, where each search feeds a table or a chart and a click opens another page, including from a classic dashboard. The chosen time range follows from page to page. A Suite is saved in a classic view. See [what they bring compared with a dashboard](docs/suites-and-dashboards.md) and [their syntax](docs/suites.md).
 
-## Bases
+## Databases
 
-Avec urbex, l'onglet « Bases » déclare des connexions à PostgreSQL, SQL Server, Oracle et ClickHouse, les teste, et planifie des lectures : les lignes d'une requête deviennent des événements d'un index. Le bouton « Tables » montre ce que le compte de la connexion peut lire, avec les colonnes et les premières lignes ; de là, un clic ouvre la recherche ou prépare une lecture planifiée. « Ajouter à des événements » écrit la recherche `dbxlookup` qui complète des événements avec une table, par exemple le nom du client à partir de `client_id`, et compte ceux qui ont trouvé leur ligne. Un changement vaut tout de suite. L'onglet n'apparaît que pour les comptes qui ont droit aux bases ; il n'existe pas avec Splunk, où DB Connect a son propre écran.
+With urbex, the "Databases" tab declares connections to PostgreSQL, SQL Server, Oracle and ClickHouse, tests them, and schedules readings: the rows of a query become events of an index. The "Tables" button shows what the connection's account can read, with columns and first rows; from there, a click opens the search or prepares a scheduled reading. "Add to events" writes the `dbxlookup` search that completes events with a table, for example the client's name from `client_id`, and counts those that found their row. A change applies at once. The tab only appears for accounts with rights on databases; it does not exist with Splunk, where DB Connect has its own screen.
 
-## CSS des tableaux classiques
+## CSS of classic dashboards
 
-Le CSS écrit pour Splunk s'applique, dans le même ordre :
+CSS written for Splunk applies, in the same order:
 
-1. `dashboard.css` de l'application, d'office ;
-2. les fichiers de `stylesheet="a.css, autre_app:b.css"` ;
-3. les `<style>` des panneaux `<html>`, même cachés, avec leurs jetons.
+1. the app's `dashboard.css`, automatically;
+2. the files of `stylesheet="a.css, other_app:b.css"`;
+3. the `<style>` of `<html>` panels, even hidden ones, with their tokens.
 
-Les noms que vise ce CSS sont ceux de Splunk : `.dashboard-row`, `.dashboard-cell`, `.dashboard-panel`, `.panel-title`, `.dashboard-element`, `.panel-body`, `.input`, `.single-result`, et `#row1`, `#panel1`, `#element1`, `#input1`, `#content1` pour ce qui n'a pas d'`id`. L'intérieur d'un graphique, d'une table ou d'une saisie diffère de Splunk. Les images des applications et `<html src="page.html">` s'affichent aussi.
+The names this CSS targets are Splunk's: `.dashboard-row`, `.dashboard-cell`, `.dashboard-panel`, `.panel-title`, `.dashboard-element`, `.panel-body`, `.input`, `.single-result`, and `#row1`, `#panel1`, `#element1`, `#input1`, `#content1` for what has no `id`. The inside of a chart, table or input differs from Splunk. Apps' images and `<html src="page.html">` are displayed too.
 
-Deux limites voulues : ce CSS ne change rien hors du tableau (`body` y désigne le tableau), et il ne charge aucun fichier d'un autre site.
+Two deliberate limits: this CSS changes nothing outside the dashboard (`body` there means the dashboard), and it loads no file from another site.
 
-Splunk sert ces fichiers sur son port web, pas sur celui de l'API : `SPLUNK_WEB_URL` en donne l'adresse au front (`http://splunk-local:8000` dans le container, `http://localhost:8000` en développement). Avec urbex, c'est la même adresse que `SPLUNK_URL`.
+Splunk serves these files on its web port, not on the API's: `SPLUNK_WEB_URL` gives its address to the front (`http://splunk-local:8000` in the container, `http://localhost:8000` in development). With urbex, it is the same address as `SPLUNK_URL`.
 
 ### Extensions
 
-Un affichage à soi est un seul fichier HTML posé dans une application. Il reçoit les résultats d'une recherche, dans un cadre isolé : ni session, ni réseau, ni accord à demander. `<viz type="app.nom">` le montre dans un tableau, `--- extension name=app.nom` dans une Suite. Le guide, lisible par une IA : [docs/extensions.md](docs/extensions.md) ; une application à copier : [examples/urbex_examples](examples/urbex_examples).
+A display of your own is a single HTML file put in an app. It receives the results of a search, in an isolated frame: no session, no network, no consent to ask. `<viz type="app.name">` shows it in a dashboard, `--- extension name=app.name` in a Suite. The guide, readable by an AI: [docs/extensions.md](docs/extensions.md); an app to copy: [examples/urbex_examples](examples/urbex_examples).
 
-Créer une application, l'empaqueter et l'installer, pas à pas : [docs/apps.md](docs/apps.md).
+Creating an app, packaging and installing it, step by step: [docs/apps.md](docs/apps.md).
 
-### JavaScript des tableaux
+### JavaScript of dashboards
 
-`dashboard.js` et les fichiers de `script="…"` s'exécutent dans la page, **avec tous les droits de la personne connectée**, comme sur Splunk. Rien ne tourne sans accord : la première fois, un administrateur (`admin_all_objects`) clique sur « Autoriser les scripts de … » dans le tableau. L'accord vaut pour toute l'application et tous les comptes ; il se retire dans Administration > Serveur. Il est écrit dans `etc/system/local/app.conf`, stanza `[urbex:<application>]`.
+`dashboard.js` and the files of `script="…"` run in the page, **with all the rights of the signed-in person**, as on Splunk. Nothing runs without consent: the first time, an administrator (`admin_all_objects`) clicks "Allow the scripts of …" in the dashboard. The consent applies to the whole app and to all accounts; it is withdrawn in Administration > Server. It is written in `etc/system/local/app.conf`, stanza `[urbex:<app>]`.
 
-Un script dispose de `require`, jQuery, Underscore et Backbone, et de :
+A script has `require`, jQuery, Underscore and Backbone, and:
 
-- `splunkjs/mvc` : `Components`, jetons `default` et `submitted`, `tokenSafe` ;
-- `searchmanager`, `postprocessmanager`, `savedsearchmanager` : résultats, événements `search:start`, `progress`, `done`, `error` ;
-- les éléments du tableau par leur `id` : `settings`, `$el`, `getVisualization`, événements `click` et `rendered`, et les saisies avec `val()` et `change` ;
-- `tableview` : `BaseCellRenderer`, pour dessiner des cellules ; `simplesplunkview`, pour un petit affichage à soi ;
-- `utils`, `tokenutils`, `simpleform/formutils`, `simplexml/ready!`, et les autres fichiers des applications autorisées, avec `text!` et `css!`.
+- `splunkjs/mvc`: `Components`, `default` and `submitted` tokens, `tokenSafe`;
+- `searchmanager`, `postprocessmanager`, `savedsearchmanager`: results, `search:start`, `progress`, `done`, `error` events;
+- the dashboard's elements by their `id`: `settings`, `$el`, `getVisualization`, `click` and `rendered` events, and inputs with `val()` and `change`;
+- `tableview`: `BaseCellRenderer`, to draw cells; `simplesplunkview`, for a small display of your own;
+- `utils`, `tokenutils`, `simpleform/formutils`, `simplexml/ready!`, and the other files of allowed apps, with `text!` and `css!`.
 
-Ne sont pas pris en charge : créer un graphique, un tableau ou une saisie de Splunk depuis un script (`chartview`, `new TableView`…), les lignes dépliables, `mvc.createService` et les modules internes de Splunk. Le tableau nomme alors ce qui manque et le reste continue. Les scripts ne tournent pas pendant une modification.
+Not supported: creating a Splunk chart, table or input from a script (`chartview`, `new TableView`…), expandable rows, `mvc.createService` and Splunk's internal modules. The dashboard then names what is missing and the rest goes on. Scripts do not run while editing.
 
-Cette interface suit la documentation publique de Splunk ; aucun code de SplunkJS n'est repris. RequireJS, jQuery, Underscore et Backbone sont sous licence MIT.
+This interface follows Splunk's public documentation; no SplunkJS code is reused. RequireJS, jQuery, Underscore and Backbone are under the MIT licence.
 
-## Alertes
+## Alerts
 
-« Créer une alerte » planifie la dernière recherche dans Splunk : déclenchement au-delà d'un nombre de résultats sur une fenêtre donnée.
-Une alerte peut se taire un temps après un déclenchement et envoyer un courriel, avec les vingt premiers résultats ; le serveur de courrier se règle dans Splunk ou urbex.
-Pour que les liens du message mènent à ce front, donner son adresse au réglage `hostname` de `[email]` (`alert_actions.conf`).
-La page « Alertes » montre les déclenchements (conservés 7 jours), permet de suspendre et supprimer.
-Tant qu'un onglet du front est ouvert, un compteur signale les nouveaux déclenchements, et le navigateur les notifie si on l'a autorisé. Aucun courriel n'est envoyé.
-Cette surveillance entretient la session Splunk : se déconnecter sur un poste partagé.
-La licence Free, après les 60 jours d'essai, désactive les alertes.
+"Create an alert" schedules the last search in Splunk: it fires beyond a number of results over a given window.
+An alert can stay silent for a while after firing and send an email, with the first twenty results; the mail server is set in Splunk or urbex.
+For the message's links to lead to this front, give its address to the `hostname` setting of `[email]` (`alert_actions.conf`).
+The "Alerts" page shows the firings (kept 7 days), and lets you suspend and delete.
+As long as a tab of the front is open, a counter reports new firings, and the browser notifies them if allowed. No email is sent.
+This watch keeps the Splunk session alive: sign out on a shared computer.
+The Free licence, after the 60 trial days, turns alerts off.
 
-## Saisie des recherches
+## Typing searches
 
-La barre propose commandes, champs et valeurs : `Tab` accepte, les flèches puis `Entrée` choisissent, `Échap` ferme.
+The bar offers commands, fields and values: `Tab` accepts, arrows then `Enter` choose, `Esc` closes.
 
-## Utiliser avec urbex
+## Using with urbex
 
-Le même front fonctionne avec [urbex](https://github.com/INTARYNX/urbex), un clone de Splunk en Rust, qui a les mêmes ports et les mêmes fichiers de configuration. Pour qu'il tourne à côté de Splunk, lui donner d'autres ports dans `etc/system/local` :
+The same front works with [urbex](https://github.com/INTARYNX/urbex), a clone of Splunk in Rust, which has the same ports and the same configuration files. To run it next to Splunk, give it other ports in `etc/system/local`:
 
 ```ini
 # web.conf
 [settings]
 mgmtHostPort = 127.0.0.1:8189
 
-# inputs.conf (collecte HTTP)
+# inputs.conf (HTTP collection)
 [http]
 disabled = 0
 port = 8188
@@ -197,37 +197,37 @@ index = demo
 [demo]
 ```
 
-Créer aussi le compte `admin` par `user-seed.conf` (voir le README d'urbex), puis :
+Also create the `admin` account with `user-seed.conf` (see urbex's README), then:
 
 ```powershell
-# dans le dépôt urbex
+# in the urbex repository
 urbex start
 
-# dans ce dépôt
+# in this repository
 $env:SPLUNK_URL = 'https://127.0.0.1:8189'
 cd web; npm run dev                      # http://localhost:5180
 ```
 
-Pour y charger des données, définir `SPLUNK_HEC_URL` (`https://127.0.0.1:8188`), `SPLUNK_HEC_TOKEN` (le jeton de `inputs.conf`) et, pour le collecteur, `SPLUNK_PASSWORD` (mot de passe `admin` d'urbex), puis lancer `node demo\generate.mjs` ou `node collect\podman-logs.mjs`. Le collecteur écrit dans l'index `podman`, à déclarer aussi. Lui donner un `STATE_FILE` distinct, sinon il reprend la position atteinte avec Splunk.
+To load data there, set `SPLUNK_HEC_URL` (`https://127.0.0.1:8188`), `SPLUNK_HEC_TOKEN` (the token of `inputs.conf`) and, for the collector, `SPLUNK_PASSWORD` (urbex's `admin` password), then run `node demo\generate.mjs` or `node collect\podman-logs.mjs`. The collector writes to the `podman` index, to be declared too. Give it a separate `STATE_FILE`, otherwise it resumes at the position reached with Splunk.
 
-`start.ps1` et les containers restent réservés à Splunk.
+`start.ps1` and the containers remain reserved for Splunk.
 
-## Ports (liés à 127.0.0.1)
+## Ports (bound to 127.0.0.1)
 
-| Port | Rôle |
+| Port | Role |
 |---|---|
-| 8180 | ce front (nginx, qui relaie l'API) |
-| 8000 | interface Splunk d'origine |
-| 8088 | collecte HEC |
-| 8089 | API REST, utilisée par le front via le proxy Vite |
+| 8180 | this front (nginx, which relays the API) |
+| 8000 | original Splunk interface |
+| 8088 | HEC collection |
+| 8089 | REST API, used by the front through the Vite proxy |
 
-## Bon à savoir
+## Good to know
 
-- Le mot de passe et le jeton HEC ne sont appliqués qu'au premier démarrage. Pour repartir de zéro :
+- The password and the HEC token are only applied at the first start. To start over:
   `podman rm -f splunk-local; podman volume rm splunk-local-etc splunk-local-var`
-- La licence d'essai dure 60 jours. La licence Free qui suit limite à 500 Mo/jour et supprime les comptes et l'authentification.
-- L'API est relayée par nginx dans le container du front (`web/nginx.conf.template`), et par Vite en développement.
+- The trial licence lasts 60 days. The Free licence that follows limits to 500 MB a day and removes accounts and authentication.
+- The API is relayed by nginx in the front's container (`web/nginx.conf.template`), and by Vite in development.
 
 ## Licence
 
-Le code de ce dépôt est distribué sous **licence MIT** (voir [LICENSE](LICENSE)).
+The code of this repository is distributed under the **MIT licence** (see [LICENSE](LICENSE)).

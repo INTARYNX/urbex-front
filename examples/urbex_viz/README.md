@@ -1,87 +1,73 @@
-# urbex_viz — une bibliothèque de visualisations
+# urbex_viz — a library of visualizations
 
-Treize visualisations pour les tableaux de bord classiques et les Suites, à installer comme une
-application. Ce sont des **extensions** : un fichier HTML par visualisation, avec `commun.js` et `commun.css` pour ce
-qu'elles partagent, dessiné dans le cadre
-isolé du front, sans session, sans réseau et sans droit particulier. Elles se comportent comme les
-affichages natifs — thème clair et sombre, jetons, clic qui joue le `<drilldown>`, clavier, largeurs
-étroites.
+Thirteen visualizations for classic dashboards and Suites, to install as an app. They are **extensions**: one HTML file per visualization, with `commun.js` and `commun.css` for what they share, drawn in the front's isolated frame, without session, network or special right. They behave like the native displays: light and dark themes, tokens, a click that runs the `<drilldown>`, keyboard, narrow widths.
 
-**Dans Splunk Web aussi** : le même tableau, avec les mêmes panneaux `<viz type="urbex_viz.nom">`, s'ouvre
-dans Splunk. Les visualisations y figurent dans le choix d'affichage, avec leurs options dans « Format ».
-`tools/splunk.mjs` fabrique les fichiers que Splunk attend ; le dessin reste celui de `extensions/<nom>.html`.
+**In Splunk Web too**: the same dashboard, with the same `<viz type="urbex_viz.name">` panels, opens in Splunk. The visualizations appear there in the display choice, with their options in "Format". `tools/splunk.mjs` makes the files Splunk expects; the drawing remains that of `extensions/<name>.html`.
 
-- Dans un `<drilldown>`, écrire `$row.<fieldname>$`, par exemple `$row.host$` pour le champ `host` : Splunk ne remplit pas `$click.value$` pour ces panneaux.
-- Avec l'option `set`, un clic change le jeton sans ouvrir la recherche ; un `<drilldown>` écrit est joué aussi.
-- `set` et `urbex.tokens` à `form.choix` remplissent la saisie `choix` ; à `choix`, seulement le jeton.
-- Les Suites ne se voient que dans le front.
+- In a `<drilldown>`, write `$row.<fieldname>$`, for example `$row.host$` for the `host` field: Splunk does not fill `$click.value$` for these panels.
+- With the `set` option, a click changes the token without opening the search; a written `<drilldown>` is run too.
+- `set` and `urbex.tokens` at `form.choice` fill the `choice` input; at `choice`, only the token.
+- Suites are only seen in the front.
 
-Ce que le front dessine déjà (colonnes, barres, courbes, aires, secteurs, nuages, bulles, jauges,
-tableaux, valeurs uniques, événements, cartes à points, petits graphiques) n'est pas refait ici :
-l'application apporte ce qui manque à un professionnel de la visualisation de données.
+What the front already draws (column, bar, line, area, pie, scatter, bubble, gauges, tables, single values, events, point maps, small multiples) is not redone here: the app brings what a data visualization professional would miss.
 
-| Famille | Visualisations |
+| Family | Visualizations |
 |---|---|
-| Comparer | `bullet`, `pareto`, `waterfall` |
+| Comparing | `bullet`, `pareto`, `waterfall` |
 | Distribution | `boxplot`, `histogram` |
-| Part d'un tout | `funnel`, `treemap` |
-| Flux et temps | `sankey`, `heatmap`, `calendar`, `swimlane` |
-| Géographie | `choropleth` |
-| Chiffres clés | `sparklines` |
+| Part of a whole | `funnel`, `treemap` |
+| Flows and time | `sankey`, `heatmap`, `calendar`, `swimlane` |
+| Geography | `choropleth` |
+| Key figures | `sparklines` |
 
-## Installer
+## Installing
 
-Empaqueter le dossier `urbex_viz` (depuis le dossier qui le contient) et l'installer :
+Package the `urbex_viz` folder (from the folder that contains it) and install it:
 
 ```powershell
 tar -czf urbex_viz.tgz urbex_viz
 ```
 
-Puis **Administration > Applications > Installer une application**, ou glisser l'archive. Sur un
-serveur d'essai, le dossier se pose directement dans `etc/apps/`. Rien à redémarrer : les
-visualisations se lisent à chaque ouverture.
+Then **Administration > Apps > Install an app**, or drop the archive. On a trial server, the folder goes straight into `etc/apps/`. Nothing to restart: visualizations are read at each opening.
 
-## Se servir d'une visualisation
+## Using a visualization
 
-### Dans un tableau classique
+### In a classic dashboard
 
 ```xml
 <viz type="urbex_viz.heatmap">
-  <title>Événements par hôte et par heure</title>
+  <title>Events per host and per hour</title>
   <search>
     <query>index=web | stats count by host, date_hour</query>
     <earliest>-24h</earliest><latest>now</latest>
   </search>
-  <option name="urbex_viz.heatmap.unit">événements</option>
-  <option name="urbex_viz.heatmap.color">$couleur$</option>
-  <drilldown><set token="hote">$row.host$</set></drilldown>
+  <option name="urbex_viz.heatmap.unit">events</option>
+  <option name="urbex_viz.heatmap.color">$color$</option>
+  <drilldown><set token="host">$row.host$</set></drilldown>
 </viz>
 ```
 
-Chaque option porte le nom de la visualisation. Un clic envoie la ligne du résultat à `urbex.click`,
-qui joue le `<drilldown>` du panneau ; sans `<drilldown>`, le front ouvre la recherche des événements
-concernés, comme pour un graphique natif.
+Each option carries the name of the visualization. A click sends the result row to `urbex.click`, which runs the panel's `<drilldown>`; without `<drilldown>`, the front opens the search of the events concerned, as for a native chart.
 
-### Dans une Suite
+### In a Suite
 
 ```
---- extension name=urbex_viz.funnel title="Du panier à l'achat" options="unit=personnes"
-index=web | stats count by etape
+--- extension name=urbex_viz.funnel title="From cart to purchase" options="unit=people"
+index=web | stats count by step
 ```
 
-### Options communes
+### Common options
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `unit` | écrit après les valeurs |
-| `color` | 1 à 8 : couleur de la série ou de la gamme |
-| `min`, `max` | bornes d'une gamme de couleurs ou d'un axe |
-| `fill` | `1` : occuper la hauteur fixée par `height` |
+| `unit` | written after values |
+| `color` | 1 to 8: colour of the series or of the scale |
+| `min`, `max` | bounds of a colour scale or of an axis |
+| `fill` | `1`: take the height fixed by `height` |
 
-Les valeurs sont du texte, comme dans toute extension : la visualisation lit `Number(row.champ)`.
-Un champ à plusieurs valeurs est une liste, `_time` une date ISO.
+Values are text, as in any extension: the visualization reads `Number(row.field)`. A multivalued field is a list, `_time` an ISO date.
 
-## Le catalogue
+## The catalogue
 
 <!-- catalogue:debut -->
 
@@ -191,42 +177,34 @@ une cascade de variations cumulées, avec une barre de total depuis zéro.
 
 <!-- catalogue:fin -->
 
-## La galerie
+## The gallery
 
-`default/data/ui/views/galerie.xml` montre les treize visualisations avec des données d'essai
-(`makeresults`) : aucune recherche ne lit un index, le tableau s'ouvre sur n'importe quel serveur.
-Un menu déroulant change la couleur de toutes les visualisations, et un champ « choix » montre le
-jeton que remplit un clic sur une catégorie.
+`default/data/ui/views/galerie.xml` shows the thirteen visualizations with trial data (`makeresults`): no search reads an index, the dashboard opens on any server. A dropdown changes the colour of all visualizations, and a "choice" field shows the token a click on a category fills.
 
-Les recherches de la galerie séparent leurs lignes par de vrais retours à la ligne : Splunk ne lit pas
-« `\r` » écrit en toutes lettres, et les nombres deviennent alors du texte. `tools/check-galerie.mjs`
-le vérifie, avec la présence des fichiers et la cohérence des jetons.
+The gallery's searches separate their rows with real line breaks: Splunk does not read "`\r`" written out, and numbers then become text. `tools/check-galerie.mjs` checks it, along with the presence of the files and the consistency of the tokens.
 
-## Les outils
+## The tools
 
-| Outil | Ce qu'il fait |
+| Tool | What it does |
 |---|---|
-| `node tools/check.mjs` | dessine chaque visualisation sans navigateur (clair, sombre, 900 puis 380 px, résultat vide, clic et clavier) et vérifie les règles du contrat |
-| `node tools/serve.mjs` | sert le dépôt sur `http://127.0.0.1:5199` ; ouvrir `/examples/urbex_viz/tools/apercu.html` pour voir les visualisations dans le cadre réel du front, sans installer l'application |
-| `node tools/check-set.mjs` | vérifie le filtrage au clic : un clic et la touche Entrée changent le jeton confié, et rien ne part quand aucun jeton n'est confié |
-| `node tools/check-galerie.mjs` | vérifie `galerie.xml` : XML lisible, pas de « `\r` » littéral dans les recherches, fichiers présents, jetons cohérents |
-| `node tools/build-world.mjs` | refabrique `world.js` à partir de Natural Earth |
-| `node tools/splunk.mjs` | refabrique `appserver/static/visualizations/` et `default/visualizations.conf` pour Splunk Web ; `--check` dit s'ils sont à jour |
-| `node tools/doc.mjs` | régénère le catalogue ci-dessus à partir des en-têtes des fichiers |
+| `node tools/check.mjs` | draws each visualization without a browser (light, dark, 900 then 380 px, empty result, click and keyboard) and checks the rules of the contract |
+| `node tools/serve.mjs` | serves the repository at `http://127.0.0.1:5199`; open `/examples/urbex_viz/tools/apercu.html` to see the visualizations in the front's real frame, without installing the app |
+| `node tools/check-set.mjs` | checks filtering on click: a click and the Enter key change the entrusted token, and nothing leaves when no token is entrusted |
+| `node tools/check-galerie.mjs` | checks `galerie.xml`: readable XML, no literal "`\r`" in the searches, files present, consistent tokens |
+| `node tools/build-world.mjs` | makes `world.js` again from Natural Earth |
+| `node tools/splunk.mjs` | makes `appserver/static/visualizations/` and `default/visualizations.conf` again for Splunk Web; `--check` says whether they are up to date |
+| `node tools/doc.mjs` | regenerates the catalogue above from the file headers |
 
-`tools/fixtures/<nom>.mjs` donne les données d'essai de chaque visualisation ; `CONTRAT.md` dit ce
-que toutes ont en commun et comment en écrire une nouvelle.
+`tools/fixtures/<name>.mjs` gives the trial data of each visualization; `CONTRACT.md` says what all have in common and how to write a new one.
 
-## Ce que garantit le contrat
+## What the contract guarantees
 
-- les données s'écrivent avec `textContent`, jamais `innerHTML` ;
-- tout ce qui se clique répond aussi au clavier ;
-- une couleur ne dit jamais seule un état : un mot, un signe ou une flèche l'accompagne ;
-- aucune mesure de texte : les largeurs sont estimées, donc rien ne déborde hors navigateur ;
-- la hauteur suit le contenu, et `fill` occupe une hauteur fixée.
+- data is written with `textContent`, never `innerHTML`;
+- everything clickable also answers the keyboard;
+- a colour never states a condition alone: a word, a sign or an arrow comes with it;
+- no text measuring: widths are estimated, so nothing overflows outside the browser;
+- the height follows the content, and `fill` takes a fixed height.
 
-## Crédits
+## Credits
 
-Les contours des pays viennent de Natural Earth (domaine public) par
-[world-atlas](https://github.com/topojson/world-atlas) (licence ISC), réduits à 110 m et encodés
-dans `appserver/static/extensions/world.js`. Le reste est écrit pour cette application.
+Country outlines come from Natural Earth (public domain) through [world-atlas](https://github.com/topojson/world-atlas) (ISC licence), reduced to 110 m and encoded in `appserver/static/extensions/world.js`. The rest is written for this app.

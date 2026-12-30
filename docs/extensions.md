@@ -1,15 +1,12 @@
 # Extensions
 
-Une extension est un affichage que l'on ajoute à urbex : **un seul fichier HTML**, posé dans une
-application. Elle reçoit le résultat d'une recherche et le dessine. Elle marche dans les tableaux
-classiques et dans les [Suites](suites.md), avec urbex comme avec Splunk.
+An extension is a display added to urbex: **a single HTML file**, put in an app. It receives the result of a search and draws it. It works in classic dashboards and in [Suites](suites.md), with urbex as with Splunk.
 
-Ce guide suffit pour en écrire une. Il se donne aussi tel quel à une IA, avec une description de
-l'affichage voulu.
+This guide is enough to write one. It can also be given as is to an AI, with a description of the display wanted.
 
-## Un exemple complet
+## A complete example
 
-`etc/apps/mon_app/appserver/static/extensions/bars.html` :
+`etc/apps/my_app/appserver/static/extensions/bars.html`:
 
 ```html
 <style>
@@ -33,103 +30,90 @@ l'affichage voulu.
 </script>
 ```
 
-Dans un tableau classique, avec la balise des visualisations de Splunk :
+In a classic dashboard, with the tag of Splunk visualizations:
 
 ```xml
-<viz type="mon_app.bars">
+<viz type="my_app.bars">
   <search><query>index=web | stats count by host</query></search>
-  <option name="mon_app.bars.max">$max$</option>
+  <option name="my_app.bars.max">$max$</option>
   <option name="height">300</option>
   <drilldown><set token="host">$row.host$</set></drilldown>
 </viz>
 ```
 
-Dans une Suite :
+In a Suite:
 
 ```
---- extension name=mon_app.bars title="Hosts" options="max=500" link="host?name=$row.host$" width=1/2
+--- extension name=my_app.bars title="Hosts" options="max=500" link="host?name=$row.host$" width=1/2
 index=web | stats count by host
 ```
 
-Pour créer l'application autour, l'empaqueter et l'installer : [Créer une application](apps.md).
+To create the app around it, package and install it: [Creating an app](apps.md).
 
-Une application à copier, avec un tableau et une Suite :
+An app to copy, with a dashboard and a Suite:
 [examples/urbex_examples](../examples/urbex_examples).
 
-## Où poser le fichier
+## Where to put the file
 
 | | |
 |---|---|
-| Fichier | `etc/apps/<application>/appserver/static/extensions/<nom>.html` |
-| Nom | `<application>.<nom>` ; lettres, chiffres, `_` et `-` |
-| Autres fichiers | JavaScript, CSS et images de la **même** application, par une adresse relative : `<script src="d3.js"></script>` |
+| File | `etc/apps/<app>/appserver/static/extensions/<name>.html` |
+| Name | `<app>.<name>`; letters, digits, `_` and `-` |
+| Other files | JavaScript, CSS and images of the **same** app, by a relative address: `<script src="d3.js"></script>` |
 
-Le fichier se relit à chaque ouverture : pour voir une modification, recharger la page. Un
-fichier partagé (`commun.js`…) peut rester en mémoire : changer son adresse, `commun.js?v=2`. Avec
-Splunk, une application nouvelle demande de redémarrer Splunk Web.
+The file is read again at each opening: to see a change, reload the page. A shared file (`common.js`…) may stay in memory: change its address, `common.js?v=2`. With Splunk, a new app requires restarting Splunk Web.
 
-## Ce que l'extension reçoit
+## What the extension receives
 
-`urbex.render(f)` donne la fonction qui dessine. urbex l'appelle au premier résultat, puis à chaque
-changement du résultat, d'une option, du thème ou de la largeur. Elle redessine tout à chaque fois.
+`urbex.render(f)` gives the function that draws. urbex calls it at the first result, then at each change of the result, of an option, of the theme or of the width. It redraws everything each time.
 
-`f` reçoit un objet :
+`f` receives an object:
 
-| Clé | Contenu |
+| Key | Content |
 |---|---|
-| `fields` | noms des colonnes, dans l'ordre : `["host", "count"]` |
-| `rows` | au plus 1000 lignes : `[{ host: "web1", count: "12" }]` |
-| `options` | réglages écrits par l'auteur du tableau, jetons déjà remplacés |
-| `tokens` | valeur des jetons, ou champs de la page, que l'extension peut changer |
-| `theme` | `dark` (vrai en mode sombre) et `colors` |
-| `locale`, `timeZone` | pour `Intl.NumberFormat` et `Intl.DateTimeFormat` |
+| `fields` | column names, in order: `["host", "count"]` |
+| `rows` | at most 1000 rows: `[{ host: "web1", count: "12" }]` |
+| `options` | settings written by the dashboard's author, tokens already replaced |
+| `tokens` | value of the tokens, or page fields, the extension may change |
+| `theme` | `dark` (true in dark mode) and `colors` |
+| `locale`, `timeZone` | for `Intl.NumberFormat` and `Intl.DateTimeFormat` |
 
-- **Les valeurs sont du texte**, même les nombres : écrire `Number(row.count)`.
-- Un champ à plusieurs valeurs est une liste. Une valeur absente manque dans la ligne.
-- `_time` est une date ISO : `new Date(row._time)`.
-- `rows` peut être vide.
+- **Values are text**, even numbers: write `Number(row.count)`.
+- A multivalued field is a list. A missing value is absent from the row.
+- `_time` is an ISO date: `new Date(row._time)`.
+- `rows` may be empty.
 
-## Ce que l'extension peut faire
+## What the extension can do
 
-| Appel | Effet |
+| Call | Effect |
 |---|---|
-| `urbex.click(row, field)` | la personne choisit une ligne. Le tableau joue son `<drilldown>`, la Suite suit son `link`. Compte seulement après un vrai clic, ou une touche, dans l'extension |
-| `urbex.set(name, value)` | change un jeton, ou un champ de la page, que l'auteur lui a confié. Sans `value`, le jeton est effacé |
+| `urbex.click(row, field)` | the person chooses a row. The dashboard runs its `<drilldown>`, the Suite follows its `link`. Only counts after a real click, or a key press, in the extension |
+| `urbex.set(name, value)` | changes a token, or a page field, the author entrusted to it. Without `value`, the token is erased |
 
-L'auteur confie des jetons par `<option name="urbex.tokens">choix, form.host</option>` dans un
-tableau, et par `sets="host"` dans une Suite. Dans un tableau, un clic n'ouvre alors plus la recherche :
-il change le jeton, et joue le `<drilldown>` s'il y en a un.
+The author entrusts tokens with `<option name="urbex.tokens">choice, form.host</option>` in a dashboard, and with `sets="host"` in a Suite. In a dashboard, a click then no longer opens the search: it changes the token, and runs the `<drilldown>` if there is one.
 
-## Couleurs et taille
+## Colours and size
 
-Le texte et le fond suivent déjà le thème. Prendre ses couleurs dans ces variables CSS garde
-l'extension lisible en clair comme en sombre : `--ink` (texte), `--ink-soft`, `--page`, `--surface`,
-`--grid`, `--axis`, `--accent`, `--critical`, et `--series-1` à `--series-8` pour les séries, dans cet
-ordre. Pour un canvas, les mêmes valeurs sont dans `theme.colors['series-1']`.
+Text and background already follow the theme. Taking colours from these CSS variables keeps the extension readable in light and dark: `--ink` (text), `--ink-soft`, `--page`, `--surface`, `--grid`, `--axis`, `--accent`, `--critical`, and `--series-1` to `--series-8` for series, in that order. For a canvas, the same values are in `theme.colors['series-1']`.
 
-La hauteur suit le contenu. L'auteur peut la fixer avec `height` ; lire alors `innerHeight`. Ne pas
-donner à `body` une hauteur en `vh` sans cela.
+The height follows the content. The author may fix it with `height`; then read `innerHeight`. Do not give `body` a height in `vh` without that.
 
-## Règles
+## Rules
 
-1. Écrire les données avec `textContent`, jamais `innerHTML` : elles viennent de journaux.
-2. Tout élément cliquable est un `<button>`, ou répond aussi au clavier.
-3. Une couleur ne dit jamais seule un état : ajouter un mot ou une icône.
-4. Ne pas appeler `urbex.set` depuis la fonction qui dessine : la recherche repartirait sans fin.
-5. Pas de `<script type="module">` venu d'un fichier, ni de police externe : le cadre les refuse.
+1. Write data with `textContent`, never `innerHTML`: it comes from logs.
+2. Every clickable element is a `<button>`, or also answers the keyboard.
+3. A colour never states a condition alone: add a word or an icon.
+4. Do not call `urbex.set` from the drawing function: the search would start again endlessly.
+5. No `<script type="module">` from a file, nor external font: the frame refuses them.
 
-Une erreur du code s'affiche au-dessus de l'extension.
+An error of the code shows above the extension.
 
-## Ce qui est isolé
+## What is isolated
 
-Une extension tourne dans un cadre à part. Elle n'a **pas** accès à la session, au reste de la page,
-aux autres panneaux, au stockage du navigateur, au réseau ni à l'API. Elle ne lance pas de
-recherche : c'est le tableau qui les déclare. Un lien ou une image vers un autre site est bloqué et
-signalé. Elle n'a donc pas besoin d'autorisation, contrairement aux scripts des tableaux classiques.
+An extension runs in a separate frame. It has **no** access to the session, the rest of the page, the other panels, the browser's storage, the network or the API. It runs no search: the dashboard declares them. A link or an image to another site is blocked and reported. It therefore needs no permission, unlike the scripts of classic dashboards.
 
-Restent possibles :
+It remains possible to:
 
-- montrer un résultat faux, ou imiter un formulaire : ce qui y est tapé ne peut pas sortir, mais
-  personne ne doit y saisir de mot de passe ;
-- occuper le processeur ;
-- changer les jetons confiés, donc les recherches qui les citent. Ne confier que ceux qu'il faut.
+- show a wrong result, or imitate a form: what is typed there cannot get out, but nobody should type a password in it;
+- keep the processor busy;
+- change the entrusted tokens, hence the searches that use them. Only entrust those needed.
