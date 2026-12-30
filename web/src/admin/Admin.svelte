@@ -4,6 +4,7 @@
   import { Unauthorized } from '../splunk.js';
   import Apps from './Apps.svelte';
   import Config from './Config.svelte';
+  import Deployment from './Deployment.svelte';
   import Forwarders from './Forwarders.svelte';
   import Indexes from './Indexes.svelte';
   import Inputs from './Inputs.svelte';
@@ -15,7 +16,7 @@
 
   let { can, section = $bindable(), onexpired, onsearch } = $props();
 
-  const sections = $derived([['server', tr('Server')], ['indexes', tr('Indexes')], ...(can.inputs ? [['inputs', tr('Data inputs')]] : []), ...(can.config ? [['forwarders', tr('Forwarders')]] : []), ...(can.lookups ? [['lookups', tr('Lookup tables')]] : []), ...(can.apps ? [['apps', tr('Apps')]] : []), ...(can.config ? [['config', tr('Configuration')]] : []), ...(can.users ? [['users', tr('Users')]] : []), ...(can.roles ? [['roles', tr('Roles')]] : [])]);
+  const sections = $derived([['server', tr('Server')], ['indexes', tr('Indexes')], ...(can.inputs ? [['inputs', tr('Data inputs')]] : []), ...(can.config ? [['forwarders', tr('Forwarders')]] : []), ...(can.deployment ? [['deployment', tr('Deployment')]] : []), ...(can.lookups ? [['lookups', tr('Lookup tables')]] : []), ...(can.apps ? [['apps', tr('Apps')]] : []), ...(can.config ? [['config', tr('Configuration')]] : []), ...(can.users ? [['users', tr('Users')]] : []), ...(can.roles ? [['roles', tr('Roles')]] : [])]);
   const shown = $derived(sections.some(([s]) => s === section) ? section : 'server');
   let error = $state('');
 
@@ -38,7 +39,7 @@
   let restarting = $state(false);
   const readNotice = async () => (waiting = (await restartNotice()) || waiting);
   // svelte-ignore state_referenced_locally
-  if (can.config || can.lookups) guard(async () => {
+  if (can.config || can.lookups || can.deployment) guard(async () => {
     machine = await product();
     if (can.config) await readNotice();
   });
@@ -83,6 +84,7 @@
 {:else if shown === 'indexes'}<Indexes {can} {guard} {onsearch} />
 {:else if shown === 'inputs'}<Inputs {can} {guard} {onsearch} />
 {:else if shown === 'forwarders'}{#if machine}<Forwarders {can} {guard} {onsearch} oninputs={() => (section = 'inputs')} />{/if}
+{:else if shown === 'deployment'}{#if machine}<Deployment {can} server={machine} {guard} />{/if}
 {:else if shown === 'lookups'}{#if machine}<Lookups server={machine} {guard} {onsearch} />{/if}
 {:else if shown === 'apps'}<Apps {guard} />
 {:else if shown === 'config'}{#if machine}<Config server={machine} {guard} {onsearch} onsaved={saved} />{/if}

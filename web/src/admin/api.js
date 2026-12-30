@@ -16,7 +16,7 @@ export async function abilities() {
   const { username, capabilities = [] } = await currentContext();
   const can = (c) => capabilities.includes(c);
   const inputs = { monitor: can('edit_monitor'), 'tcp/raw': can('edit_tcp'), 'tcp/cooked': can('edit_splunktcp'), udp: can('edit_udp'), script: can('edit_scripted'), http: can('edit_token_http') };
-  return { username, config: can('admin_all_objects'), restart: can('restart_splunkd'), lookups: can('output_file') && can('upload_lookup_files'), indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
+  return { username, config: can('admin_all_objects'), deployment: can('list_deployment_server') ? { edit: can('edit_deployment_server') } : null, restart: can('restart_splunkd'), lookups: can('output_file') && can('upload_lookup_files'), indexes: can('indexes_edit'), apps: can('install_apps') || can('edit_local_apps'), users: can('edit_user'), roles: can('edit_roles'), inputs: Object.values(inputs).some(Boolean) ? inputs : null };
 }
 
 export const indexes = async () => (await list('/services/data/indexes', { datatype: 'all' })).map(item);
@@ -44,6 +44,22 @@ export async function forwarders() {
   const { sid } = await runSearch(SENDERS, { earliest: '-24h', latest: 'now' });
   return senders((await getResults(sid, 0)).rows, Date.now() / 1000);
 }
+
+// Serveur de déploiement. Une application est rangée dans une classe par son propre objet.
+const DEPLOYMENT = '/services/deployment/server';
+export async function deployment() {
+  const [clients, classes, apps] = await Promise.all(['clients', 'serverclasses', 'applications'].map(async (l) => (await list(`${DEPLOYMENT}/${l}`)).map(item)));
+  return { clients, classes, apps: apps.map((a) => ({ ...a, serverclasses: [a.serverclasses ?? []].flat() })) };
+}
+export const saveClass = (name, values) => send(name ? one(`${DEPLOYMENT}/serverclasses`, name) : `${DEPLOYMENT}/serverclasses`, values);
+export const removeClass = (name) => drop(one(`${DEPLOYMENT}/serverclasses`, name));
+export const mapApp = ({ name, restart }, serverclass) => send(one(`${DEPLOYMENT}/applications`, name), { serverclass, ...(restart !== undefined && { restartSplunkd: restart ? 1 : 0 }) });
+export const unmapApp = (name, serverclass) => send(one(`${DEPLOYMENT}/applications`, name), { serverclass, unmap: 1 });
+export const forgetClient = (name) => drop(one(`${DEPLOYMENT}/clients`, name));
+/** Relit les dossiers des applications à distribuer. */
+export const reloadDeployment = () => send(`${DEPLOYMENT}/config/_reload`);
+/** Dépose une archive parmi elles ; propre à urbex. */
+export const sendDeploymentApp = (file, update) => call(`${DEPLOYMENT}/upload`, { method: 'POST', params: update ? { update: 1 } : {}, file });
 
 /** `name` vide : crée le compte ou le rôle, son nom est dans `values`. */
 export const saveUser = (name, values) => send(name ? one(USERS, name) : USERS, values);
