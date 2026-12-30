@@ -26,7 +26,7 @@
   let open = $state.raw(null);
   let error = $state('');
 
-  const TYPES = { postgres: 'PostgreSQL', generic_mssql: 'SQL Server', mssql: 'SQL Server', clickhouse: 'ClickHouse' };
+  const TYPES = { postgres: 'PostgreSQL', generic_mssql: 'SQL Server', mssql: 'SQL Server', oracle: 'Oracle', oracle_service: 'Oracle', clickhouse: 'ClickHouse' };
   const every = (v) => INTERVALS.find(([i]) => i === v)?.[1] ?? (/^\d+$/.test(v) ? trn(Number(v), 'Every {n} second', 'Every {n} seconds') : `cron ${v}`);
 
   async function guard(action) {
@@ -161,7 +161,7 @@
       </section>
     {/if}
   {:else}
-    <p class="muted">{tr('No connection yet. PostgreSQL, SQL Server and ClickHouse are supported.')}</p>
+    <p class="muted">{tr('No connection yet. PostgreSQL, SQL Server, Oracle and ClickHouse are supported.')}</p>
   {/each}
 
   {#if data.connections.length}
