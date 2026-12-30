@@ -14,6 +14,8 @@
   let password = $state('');
   let oldpassword = $state('');
   let busy = $state(false);
+  /** Compte tenu par un annuaire : seul son fuseau se règle ici. */
+  const held = (u) => Boolean(u.type) && u.type !== 'Splunk';
 
   const load = async () => ([all, known] = await Promise.all([users(), roles().then((l) => l.map((r) => r.name))]));
   guard(load);
@@ -53,18 +55,23 @@
       <h3>{edited.name ?? tr('New user')}</h3>
       {#if !edited.name}<label>{tr('Name')} <input bind:value={draft.name} required pattern="[^\s:\/\\\-.#][^\s:\/\\]*" title={tr('No space, colon or slash')} autocomplete="off" /></label>{/if}
       {#if edited.name === can.username && password}<label>{tr('Current password')} <input type="password" bind:value={oldpassword} required autocomplete="current-password" /></label>{/if}
+      {#if held(edited)}<p class="muted full">{tr('This account comes from {type}: its name, password and roles are managed there.', { type: edited.type })}</p>
+      {:else}
       <label>{edited.name ? tr('New password') : tr('Password')} <input type="password" bind:value={password} required={!edited.name} minlength="8" placeholder={edited.name ? tr('Unchanged') : tr('8 characters or more')} autocomplete="new-password" /></label>
       <label>{tr('Full name')} <input bind:value={draft.realname} autocomplete="off" /></label>
       <label>{tr('Email')} <input type="email" bind:value={draft.email} autocomplete="off" /></label>
+      {/if}
       <label>{tr('Time zone')}
         <select bind:value={draft.tz}>
           <option value="">{tr('Server time zone')}</option>
           {#each zoneNames(draft.tz) as z}<option value={z}>{z.replaceAll('_', ' ')}</option>{/each}
         </select>
       </label>
-      <fieldset class="full"><legend>{tr('Roles')}</legend>
-        {#each [...new Set([...known, ...draft.roles])] as r (r)}<label class="check"><input type="checkbox" value={r} bind:group={draft.roles} /> {r}</label>{/each}
-      </fieldset>
+      {#if !held(edited)}
+        <fieldset class="full"><legend>{tr('Roles')}</legend>
+          {#each [...new Set([...known, ...draft.roles])] as r (r)}<label class="check"><input type="checkbox" value={r} bind:group={draft.roles} /> {r}</label>{/each}
+        </fieldset>
+      {/if}
       <div class="ed-buttons">
         <button class="primary" disabled={busy}>{busy ? tr('Saving…') : tr('Save')}</button>
         <button type="button" onclick={() => (edited = null)}>{tr('Cancel')}</button>
@@ -73,11 +80,11 @@
   {/if}
   <section class="card scroll admin-list">
     <table>
-      <thead><tr><th>{tr('Name')}</th><th>{tr('Full name')}</th><th>{tr('Email')}</th><th>{tr('Roles')}</th><th>{tr('Time zone')}</th><th></th></tr></thead>
+      <thead><tr><th>{tr('Name')}</th><th>{tr('Type')}</th><th>{tr('Full name')}</th><th>{tr('Email')}</th><th>{tr('Roles')}</th><th>{tr('Time zone')}</th><th></th></tr></thead>
       <tbody>
         {#each all as u (u.name)}
           <tr>
-            <th scope="row">{u.name}</th><td>{u.realname}</td><td>{u.email}</td><td>{(u.roles ?? []).join(', ')}</td><td>{u.tz || '–'}</td>
+            <th scope="row">{u.name}</th><td>{held(u) ? u.type : tr('Local')}</td><td>{u.realname}</td><td>{u.email}</td><td>{(u.roles ?? []).join(', ')}</td><td>{u.tz || '–'}</td>
             <td class="admin-actions">
               <button onclick={() => edit(u)}>{tr('Edit')}</button>
               {#if u.name !== can.username}<button onclick={() => drop(u.name)}>{tr('Delete')}</button>{/if}
