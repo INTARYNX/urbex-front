@@ -116,7 +116,7 @@
     {:else if kind === 'input'}
       {#key open}<InputForm input={item} draft={open.draft} connections={data.connections} {indexes} {guard} onsaved={saved} onclose={close} />{/key}
     {:else}
-      <AccountForm identity={item} {guard} onsaved={() => accountSaved(item.name)} onclose={close} />
+      <AccountForm identity={item} {guard} onsaved={() => accountSaved(item?.name)} onclose={close} />
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {/if}
@@ -200,8 +200,11 @@
     {/each}
   {/if}
 
-  {#if data.identities.length}
-    <div class="toolbar"><h2>{tr('Accounts')}</h2></div>
+  {#if data.identities.length || data.creator}
+    <div class="toolbar"><h2>{tr('Accounts')}</h2><span class="spacer"></span>
+      {#if data.creator}<button onclick={() => edit('account')}>{tr('New account')}</button>{/if}
+    </div>
+    {@render form('account')}
     {#each data.identities as i (i.name)}
       {#if open?.kind === 'account' && open.item?.name === i.name}
         {@render form('account', i)}
