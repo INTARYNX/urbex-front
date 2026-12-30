@@ -269,3 +269,6 @@ pour le serveur.
 | Les champs extraits manquent | l'application est désactivée, ou `props.conf` nomme un autre `sourcetype` |
 
 Une application complète à copier : [examples/urbex_examples](../examples/urbex_examples).
+
+Une application plus grande, avec ses entrées de base de données et une extension qui dessine les plans
+d'exécution : [examples/urbex_sqlserver](../examples/urbex_sqlserver).

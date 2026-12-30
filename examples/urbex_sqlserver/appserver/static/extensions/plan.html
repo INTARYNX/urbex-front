@@ -1,0 +1,194 @@
+<!-- An execution plan of SQL Server, drawn from its XML.
+     Options: column (query_plan by default). Reads the XML directly: browsers are removing XSLT. -->
+<style>
+  #out { font-size: 13px; }
+  .choice { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .choice button { padding: 4px 10px; border: 1px solid var(--axis); border-radius: 6px; background: none; }
+  .choice button[aria-pressed=true] { border-color: var(--accent); font-weight: 700; }
+  .finding { margin: 0 0 8px; padding: 8px 12px; border-left: 4px solid var(--critical); background: color-mix(in srgb, var(--critical) 8%, transparent); }
+  .finding pre { margin: 6px 0 0; white-space: pre-wrap; user-select: all; }
+  .scroll { overflow-x: auto; }
+  .tree { position: relative; }
+  .tree svg { position: absolute; inset: 0; pointer-events: none; }
+  .node { position: absolute; box-sizing: border-box; width: 176px; height: 84px; padding: 6px 9px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); text-align: left; overflow: hidden; }
+  .node[aria-pressed=true], .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .node span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .soft { color: var(--ink-soft); }
+  .bar { height: 4px; margin: 3px 0; background: var(--grid); }
+  .bar i { display: block; height: 100%; background: var(--series-1); }
+  .hot .bar i { background: var(--critical); }
+  .hot .cost { color: var(--critical); font-weight: 700; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 12px 0 0; }
+  dt { color: var(--ink-soft); } dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+<div id="out"></div>
+<script>
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const WIDTH = 176, HEIGHT = 84, GAPX = 32, GAPY = 16;
+  const bare = (s) => (s ?? '').replace(/[[\]]/g, '');
+  const num = (e, name) => Number(e.getAttribute(name)) || 0;
+
+  /** Elements of this operator, without those of the operators below it. */
+  function own(op, name) {
+    return [...op.getElementsByTagNameNS('*', name)].filter((e) => e.parentElement.closest('RelOp') === op);
+  }
+  const names = (list) => list.map((c) => [bare(c.getAttribute('Table')), bare(c.getAttribute('Column'))].filter(Boolean).join('.')).join(', ');
+  const scalars = (list) => list.map((e) => e.querySelector('ScalarOperator')?.getAttribute('ScalarString')).filter(Boolean).join(' AND ');
+
+  function read(op, depth) {
+    const children = own(op, 'RelOp').map((c) => read(c, depth + 1));
+    const total = num(op, 'EstimatedTotalSubtreeCost');
+    const object = own(op, 'Object')[0];
+    const times = num(op, 'EstimateRebinds') + num(op, 'EstimateRewinds') + 1;
+    const counters = own(op, 'RunTimeCountersPerThread');
+    const physical = op.getAttribute('PhysicalOp'), logical = op.getAttribute('LogicalOp');
+    return {
+      op, depth, children, physical, logical: logical === physical ? '' : logical,
+      cost: Math.max(0, total - children.reduce((s, c) => s + num(c.op, 'EstimatedTotalSubtreeCost'), 0)),
+      rows: num(op, 'EstimateRows') * times, times,
+      read: num(op, 'EstimatedRowsRead') * times,
+      actual: counters.length ? counters.reduce((s, c) => s + num(c, 'ActualRows'), 0) : null,
+      object: object ? [bare(object.getAttribute('Table')), bare(object.getAttribute('Index'))].filter(Boolean).join(' · ') : '',
+      parallel: ['1', 'true'].includes(op.getAttribute('Parallel')),
+      warnings: own(op, 'Warnings').flatMap(warnings),
+    };
+  }
+
+  function warnings(w) {
+    const out = [];
+    if (['1', 'true'].includes(w.getAttribute('NoJoinPredicate'))) out.push('A join has no predicate: every row meets every other.');
+    for (const e of w.children) {
+      if (e.localName === 'PlanAffectingConvert') out.push(`A type conversion prevents a good plan (${e.getAttribute('ConvertIssue')}): ${e.getAttribute('Expression')}`);
+      else if (e.localName === 'ColumnsWithNoStatistics') out.push(`No statistics on ${names([...e.getElementsByTagNameNS('*', 'ColumnReference')])}.`);
+      else if (e.localName === 'SpillToTempDb' || e.localName.endsWith('SpillDetails')) out.push('Not enough memory: this work spilled to tempdb.');
+      else out.push(`${e.localName} ${[...e.attributes].map((a) => `${a.name}=${a.value}`).join(' ')}`);
+    }
+    return out;
+  }
+
+  const quote = (s) => `[${bare(s)}]`;
+  function missing(statement) {
+    return [...statement.getElementsByTagNameNS('*', 'MissingIndexGroup')].flatMap((g) => [...g.getElementsByTagNameNS('*', 'MissingIndex')].map((i) => {
+      const columns = (usage) => [...i.getElementsByTagNameNS('*', 'ColumnGroup')].filter((c) => c.getAttribute('Usage') === usage)
+        .flatMap((c) => [...c.getElementsByTagNameNS('*', 'Column')]).map((c) => c.getAttribute('Name'));
+      const keys = [...columns('EQUALITY'), ...columns('INEQUALITY')], include = columns('INCLUDE');
+      const table = ['Database', 'Schema', 'Table'].map((a) => quote(i.getAttribute(a))).join('.');
+      const name = quote(`IX_${[i.getAttribute('Table'), ...keys].map(bare).join('_')}`.slice(0, 120));
+      return { text: `Missing index: SQL Server expects ${Math.floor(10 * num(g, 'Impact')) / 10}% less cost with it. Check the indexes of the table before creating it.`,
+        sql: `CREATE INDEX ${name} ON ${table} (${keys.map(quote).join(', ')})${include.length ? ` INCLUDE (${include.map(quote).join(', ')})` : ''};` };
+    }));
+  }
+
+  function draw(statement, locale) {
+    const f = (n) => n.toLocaleString(locale, { maximumFractionDigits: n < 10 ? 2 : 0 });
+    const box = el('div');
+    const first = statement.getElementsByTagNameNS('*', 'RelOp')[0];
+    const nodes = [];
+    let leaves = 0;
+    const place = (n) => {
+      nodes.push(n);
+      n.children.forEach(place);
+      n.y = n.children.length ? n.children[0].y : leaves++;
+    };
+    const root = first && read(first, 0);
+    if (root) place(root);
+    const total = root ? num(first, 'EstimatedTotalSubtreeCost') || 1 : 1;
+
+    const plan = statement.getElementsByTagNameNS('*', 'QueryPlan')[0];
+    const general = plan ? [...plan.children].filter((e) => e.localName === 'Warnings').flatMap(warnings) : [];
+    const findings = [...missing(statement), ...[...new Set([...general, ...nodes.flatMap((n) => n.warnings)])].map((text) => ({ text }))];
+    for (const n of nodes) {
+      if (n.read > 1000 && n.read > 100 * Math.max(1, n.rows)) findings.push({ text: `${n.physical} on ${n.object} reads ${f(n.read)} rows to keep ${f(n.rows)}.` });
+    }
+    for (const x of findings) {
+      const p = el('div', `⚠ ${x.text}`, 'finding');
+      if (x.sql) p.append(el('pre', x.sql));
+      box.append(p);
+    }
+    if (!root) return box.append(el('p', 'This statement has no operators to draw.')), box;
+
+    const tree = el('div', null, 'tree');
+    const x = (n) => n.depth * (WIDTH + GAPX) + 3, y = (n) => n.y * (HEIGHT + GAPY) + 3;
+    const w = Math.max(...nodes.map(x)) + WIDTH + 6, h = Math.max(...nodes.map(y)) + HEIGHT + 6;
+    tree.style.cssText = `width:${w}px;height:${h}px`;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    const details = el('dl');
+    for (const n of nodes) {
+      for (const c of n.children) {
+        const line = document.createElementNS(svg.namespaceURI, 'path');
+        const x1 = x(n) + WIDTH, y1 = y(n) + HEIGHT / 2, y2 = y(c) + HEIGHT / 2, m = x1 + GAPX / 2;
+        line.setAttribute('d', `M${x1} ${y1}H${m}V${y2}H${x(c)}`);
+        line.setAttribute('fill', 'none'); line.setAttribute('stroke', 'var(--axis)');
+        // Thicker when more rows travel.
+        line.setAttribute('stroke-width', Math.min(12, 1 + Math.log10(1 + (c.actual ?? c.rows)) * 1.4));
+        svg.append(line);
+      }
+      const share = (100 * n.cost) / total;
+      const b = el('button', null, `node${share >= 25 ? ' hot' : ''}`);
+      b.style.left = `${x(n)}px`; b.style.top = `${y(n)}px`;
+      const bar = el('div', null, 'bar'), fill = el('i');
+      fill.style.width = `${Math.min(100, share)}%`; bar.append(fill);
+      b.append(el('span', `${n.warnings.length ? '⚠ ' : ''}${n.physical}${n.parallel ? ' ⇉' : ''}`), el('span', n.object || n.logical || '\u00a0', 'soft'), bar,
+        el('span', `${f(share)}% · ${f(n.actual ?? n.rows)} rows`, 'cost'));
+      b.title = [n.physical, n.object].filter(Boolean).join('\n');
+      b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => {
+        tree.querySelectorAll('.node').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+        const lines = [
+          ['Operator', [n.physical, n.logical && `(${n.logical})`, n.parallel && 'parallel'].filter(Boolean).join(' ')],
+          ['Object', n.object],
+          ['Rows', `${f(n.rows)} estimated${n.actual == null ? '' : `, ${f(n.actual)} actual`}${n.times > 1 ? `, in ${f(n.times)} runs` : ''}`],
+          ['Rows read', n.read ? f(n.read) : ''],
+          ['Own cost', `${n.cost.toPrecision(3)} (CPU ${num(n.op, 'EstimateCPU').toPrecision(3)}, I/O ${num(n.op, 'EstimateIO').toPrecision(3)} per run)`],
+          ['Seek', own(n.op, 'SeekKeys').flatMap((k) => [...k.children]).map((k) => `${names([...k.querySelectorAll('RangeColumns ColumnReference')])} ${k.getAttribute('ScanType') ?? ''} ${[...k.querySelectorAll('RangeExpressions > ScalarOperator')].map((s) => s.getAttribute('ScalarString')).join(', ')}`).join(' AND ')],
+          ['Filter', scalars([...own(n.op, 'Predicate'), ...own(n.op, 'ProbeResidual')])],
+          ['Output', names([...(own(n.op, 'OutputList')[0]?.children ?? [])])],
+          ['Warnings', n.warnings.join(' ')],
+        ];
+        details.replaceChildren(...lines.filter(([, v]) => v).flatMap(([k, v]) => [el('dt', k), el('dd', v)]));
+      };
+      tree.append(b);
+    }
+    tree.prepend(svg);
+    const scroll = el('div', null, 'scroll');
+    scroll.append(tree);
+    box.append(scroll, details);
+    // The most expensive operator is the one to look at.
+    const worst = nodes.reduce((a, b) => (b.cost > a.cost ? b : a));
+    tree.querySelectorAll('.node')[nodes.indexOf(worst)].click();
+    requestAnimationFrame(() => { scroll.scrollLeft = x(worst) + WIDTH - scroll.clientWidth; });
+    return box;
+  }
+
+  let chosen = 0;
+  urbex.render(({ rows, options, locale }) => {
+    const out = document.querySelector('#out');
+    const column = options.column || 'query_plan';
+    const plans = rows.filter((r) => r[column]);
+    if (!plans.length) return out.replaceChildren('No plan: it has left the cache of SQL Server, or was never kept there.');
+    const show = () => {
+      const xml = new DOMParser().parseFromString((plans[chosen] ?? plans[chosen = 0])[column], 'text/xml');
+      const parts = [];
+      if (plans.length > 1) {
+        const choice = el('div', null, 'choice');
+        plans.forEach((r, i) => {
+          const b = el('button', r.plan_hash || `Plan ${i + 1}`);
+          b.setAttribute('aria-pressed', String(i === chosen));
+          b.onclick = () => { chosen = i; show(); };
+          choice.append(b);
+        });
+        parts.push(choice);
+      }
+      if (xml.querySelector('parsererror') || xml.documentElement.localName !== 'ShowPlanXML') parts.push(el('p', 'This is not a plan of SQL Server, or it was cut.'));
+      else {
+        const all = [...xml.getElementsByTagNameNS('*', 'Statements')].flatMap((s) => [...s.children]);
+        parts.push(...all.filter((s) => s.getElementsByTagNameNS('*', 'RelOp').length).map((s) => draw(s, locale)));
+        if (parts.length === (plans.length > 1 ? 1 : 0)) parts.push(el('p', 'This plan has no operators to draw.'));
+      }
+      out.replaceChildren(...parts);
+    };
+    show();
+  });
+</script>
