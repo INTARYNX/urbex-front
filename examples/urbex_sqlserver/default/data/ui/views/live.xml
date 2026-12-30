@@ -1,0 +1,54 @@
+<form version="1.1" theme="light">
+  <label>SQL Server: live</label>
+  <description>One sample per second. Click a point of the chart to see who was doing what at that moment.</description>
+  <fieldset submitButton="false">
+    <input type="dropdown" token="instance" searchWhenChanged="true">
+      <label>Instance</label>
+      <choice value="*">All</choice><default>*</default>
+      <fieldForLabel>instance</fieldForLabel><fieldForValue>instance</fieldForValue>
+      <search><query>`mssql(cpu)` | stats count by instance</query><earliest>-24h</earliest><latest>now</latest></search>
+    </input>
+    <input type="time" token="period" searchWhenChanged="true"><label>Period</label><default><earliest>-5m</earliest><latest>now</latest></default></input>
+  </fieldset>
+  <row>
+    <panel><single><title>CPU</title>
+      <search><query>`mssql(cpu)` instance=$instance|s$ | timechart span=5s sum(cpu_ms) as ms sum(eval(delta_seconds*cpus)) as s | eval cpu=round(ms/s/10, 1) | table _time cpu</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>5s</refresh></search>
+      <option name="unit">%</option><option name="numberPrecision">0.0</option><option name="rangeValues">[60,85]</option><option name="rangeColors">["0x2f8f5b","0xd98e04","0xc93c37"]</option><option name="useColors">1</option></single></panel>
+    <panel><single><title>Batches per second</title>
+      <search><query>`mssql(rate)` instance=$instance|s$ counter="Batch Requests/sec" | eval r=value/delta_seconds | timechart span=5s avg(r) as batches</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>5s</refresh></search>
+      <option name="numberPrecision">0</option></single></panel>
+    <panel><single><title>Sessions blocked at worst</title>
+      <search><query>`mssql(request)` instance=$instance|s$ blocked_by=* | stats dc(session_id) as n by _time | stats max(n) as n | eval n=coalesce(n, 0)</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>5s</refresh></search>
+      <option name="rangeValues">[0,5]</option><option name="rangeColors">["0x2f8f5b","0xd98e04","0xc93c37"]</option><option name="useColors">1</option></single></panel>
+    <panel><single><title>Deadlocks</title>
+      <search><query>`mssql(deadlock)` instance=$instance|s$ | stats count</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>5s</refresh></search>
+      <option name="rangeValues">[0]</option><option name="rangeColors">["0x2f8f5b","0xc93c37"]</option><option name="useColors">1</option></single></panel>
+  </row>
+  <row>
+    <panel><chart><title>Active sessions, by what they wait for</title>
+      <search><query>`mssql_active` | search instance=$instance|s$ | eval n=1 | timechart bins=300 per_second(n) by activity limit=8</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>5s</refresh></search>
+      <option name="charting.chart">column</option><option name="charting.chart.stackMode">stacked</option><option name="height">280</option>
+      <option name="charting.axisTitleX.visibility">collapsed</option><option name="charting.axisTitleY.text">sessions</option>
+      <drilldown><set token="from">$earliest$</set><set token="to">$latest$</set></drilldown></chart></panel>
+  </row>
+  <row depends="$from$">
+    <panel><table><title>Who was doing what at that moment</title>
+      <search><query>`mssql(request)` instance=$instance|s$ | fillnull value="" client program db query_hash statement | stats max(_time) as last max(running_ms) as running_ms max(wait_ms) as wait_ms latest(wait_type) as wait_type latest(blocked_by) as blocked_by max(open_tran) as open_tran max(logical_reads) as logical_reads by session_id client program db query_hash statement | sort - running_ms | table session_id blocked_by wait_type wait_ms running_ms open_tran logical_reads client program db query_hash statement</query><earliest>$from$</earliest><latest>$to$</latest></search>
+      <option name="count">10</option>
+      <drilldown><link>query?form.query_hash=$row.query_hash$</link></drilldown></table></panel>
+  </row>
+  <row>
+    <panel><table><title>Who blocks the others</title>
+      <search><query>`mssql(request)` instance=$instance|s$ | eventstats values(blocked_by) as blockers by _time instance | eval blocks=if(isnotnull(mvfind(blockers, "^".session_id."$")), 1, 0) | where blocks=1 AND isnull(blocked_by) | fillnull value="" client program | stats dc(_time) as seconds min(_time) as since latest(state) as state max(open_tran) as open_tran latest(idle_ms) as idle_ms latest(statement) as statement by session_id client program login | sort - seconds | eval since=strftime(since, "%H:%M:%S")</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>5s</refresh></search>
+      <option name="count">5</option></table></panel>
+  </row>
+  <row>
+    <panel><table><title>Statements that cost the most CPU</title>
+      <search><query>`mssql(query)` instance=$instance|s$ | where query_hash!="0x0000000000000000" | stats sum(cpu_us) as cpu sum(duration_us) as duration sum(executions) as executions sum(logical_reads) as reads dc(plan_hash) as plans by query_hash | sort - cpu | head 10 | eval cpu_s=round(cpu/1000000, 2), avg_ms=round(duration/executions/1000, 1), reads_each=round(reads/executions) | table query_hash cpu_s executions avg_ms reads_each plans</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>15s</refresh></search>
+      <option name="count">10</option>
+      <drilldown><link>query?form.query_hash=$row.query_hash$</link></drilldown></table></panel>
+    <panel><table><title>Slow disks</title>
+      <search><query>`mssql(file)` instance=$instance|s$ | stats sum(reads) as reads sum(read_ms) as read_ms sum(writes) as writes sum(write_ms) as write_ms by db type | eval ms_per_read=round(read_ms/reads, 1), ms_per_write=round(write_ms/writes, 1) | sort - write_ms | table db type reads ms_per_read writes ms_per_write | head 10</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>10s</refresh></search>
+      <option name="count">10</option></table></panel>
+  </row>
+</form>

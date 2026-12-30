@@ -1,0 +1,26 @@
+<form version="1.1" theme="light">
+  <label>SQL Server: one statement</label>
+  <description>The history of a statement, with its plans, even those SQL Server has forgotten.</description>
+  <search id="plans"><query>`mssql(plan)` query_hash=$query_hash|s$ | dedup plan_hash | eval plan_from="index, ".strftime(_time, "%Y-%m-%d %H:%M") | table plan_hash plan_from statement query_plan | append [| dbxquery connection=mssql_monitor query="SELECT TOP 5 CONVERT(varchar(20), q.query_plan_hash, 1) AS plan_hash, SUBSTRING(t.text, q.statement_start_offset / 2 + 1, (CASE q.statement_end_offset WHEN -1 THEN DATALENGTH(t.text) ELSE q.statement_end_offset END - q.statement_start_offset) / 2 + 1) AS statement, p.query_plan FROM sys.dm_exec_query_stats q CROSS APPLY sys.dm_exec_sql_text(q.sql_handle) t OUTER APPLY sys.dm_exec_text_query_plan(q.plan_handle, q.statement_start_offset, q.statement_end_offset) p WHERE q.query_hash = CONVERT(binary(8), ?, 1) ORDER BY q.last_execution_time DESC" params="$query_hash$" | eval plan_from="SQL Server, now" | table plan_hash plan_from statement query_plan] | dedup plan_hash</query><earliest>-30d</earliest><latest>now</latest></search>
+  <fieldset submitButton="false">
+    <input type="text" token="query_hash" searchWhenChanged="true"><label>query_hash</label></input>
+    <input type="time" token="period" searchWhenChanged="true"><label>Period</label><default><earliest>-60m</earliest><latest>now</latest></default></input>
+  </fieldset>
+  <row>
+    <panel><chart><title>Average duration, by plan (ms)</title>
+      <search><query>`mssql(query)` query_hash=$query_hash|s$ | timechart sum(duration_us) as d sum(executions) as n by plan_hash | foreach "d: *" [eval "&lt;&lt;MATCHSTR&gt;&gt;"=round('d: &lt;&lt;MATCHSTR&gt;&gt;'/'n: &lt;&lt;MATCHSTR&gt;&gt;'/1000, 1)] | fields - "d: *" "n: *"</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest></search>
+      <option name="charting.chart">line</option><option name="charting.chart.nullValueMode">connect</option></chart></panel>
+    <panel><chart><title>Executions</title>
+      <search><query>`mssql(query)` query_hash=$query_hash|s$ | timechart sum(executions) as executions</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest></search>
+      <option name="charting.chart">column</option></chart></panel>
+  </row>
+  <row>
+    <panel><viz type="urbex_sqlserver.plan"><title>Execution plan</title>
+      <search base="plans"><query>| table plan_hash query_plan</query></search></viz></panel>
+  </row>
+  <row>
+    <panel><table><title>Text</title>
+      <search base="plans"><query>| table plan_hash plan_from statement</query></search>
+      <option name="count">5</option></table></panel>
+  </row>
+</form>
