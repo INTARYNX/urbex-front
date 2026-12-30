@@ -51,6 +51,15 @@ export const removeUser = (name) => drop(one(USERS, name));
 export const saveRole = (name, values) => send(name ? one(ROLES, name) : ROLES, values);
 export const removeRole = (name) => drop(one(ROLES, name));
 
+// Annuaire LDAP. Splunk ne relit ses fichiers qu'à la demande ; urbex, à chaque changement.
+const GROUPS = '/services/admin/LDAP-groups';
+export const reloadSignIn = (server) => (server.urbex ? null : send('/services/authentication/providers/services/_reload'));
+export const directoryGroups = async () => (await list(GROUPS)).map(item).map((g) => ({ ...g, roles: g.roles ?? [], users: g.users ?? [] }));
+export async function saveGroup({ strategy, name }, names, server) {
+  await send(one(GROUPS, `${strategy},${name}`), { roles: names.length ? names : '' });
+  await reloadSignIn(server);
+}
+
 // Entrées : une route par sorte (`monitor`, `tcp/raw`, `udp`, `script`, `http`). Dans un nom, Splunk attend des `/` codés deux fois.
 const inputPath = (kind, app, name) => `/servicesNS/nobody/${encodeURIComponent(app || 'search')}/data/inputs/${kind}${name ? `/${encodeURIComponent(name).replaceAll('%2F', '%252F')}` : ''}`;
 const COLLECTOR = '/servicesNS/nobody/splunk_httpinput/data/inputs/http';

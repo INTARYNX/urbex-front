@@ -4,7 +4,8 @@
   import { tr } from '../i18n.js';
   import ConfForm from './ConfForm.svelte';
   import ConfList from './ConfList.svelte';
-  import { apps as readApps, confFiles, createStanza, editStanza, indexes, stanzas } from './api.js';
+  import Groups from './Groups.svelte';
+  import { apps as readApps, confFiles, createStanza, editStanza, indexes, reloadSignIn, stanzas } from './api.js';
   import { pages } from './catalog.js';
   import { shown } from './conf.js';
 
@@ -59,11 +60,13 @@
   });
 
   async function changed(what = '') {
+    if (page.signin) await reloadSignIn(server);
     await load();
     saved = what;
     await onsaved(page.restart === true || (page.restart === 'splunk' && !server.urbex));
   }
 
+  const ldap = $derived(data.authentication?.findLast((e) => e.name === 'authentication')?.content.authType?.toUpperCase() === 'LDAP');
   const stanzaOf = (s) => data[s.file]?.findLast((e) => e.name === s.stanza) ?? null;
   const save = (s) => async (_, values) => {
     if (!Object.keys(values).length) return (saved = s.title);
@@ -102,5 +105,9 @@
     {#if list && data[list.file]}
       {#key list}<ConfList def={list} {server} entries={data[list.file]} {lists} {apps} {guard} onchange={() => changed()} {onsearch} />{/key}
     {:else if list && !page.sections}<progress aria-label={tr('Loading')}></progress>{/if}
+    <!-- Les groupes se relisent à chaque changement de l'annuaire. -->
+    {#if page.signin && data.authentication}
+      {#key data}{#if ldap}<Groups {server} {guard} />{/if}{/key}
+    {/if}
   </div>
 </div>

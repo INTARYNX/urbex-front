@@ -12,7 +12,7 @@
   /** Stanza en cours de réglage ; `{}` : une nouvelle. */
   let edited = $state.raw(null);
 
-  const all = $derived(entries.filter((e) => listed(def, e.name)));
+  const all = $derived(entries.filter((e) => listed(def, e.name, e.content)));
   const visible = $derived(all.filter((e) => `${e.name} ${e.acl.app}`.toLowerCase().includes(filter.trim().toLowerCase())));
   /** Splunk ne sait pas supprimer une stanza au nom codé : on en retire les tags. */
   const removable = (e) => e.acl.removable && (server.urbex || !encoded(e.name));

@@ -40,6 +40,36 @@ export const pages = [
     ],
   },
   {
+    id: 'signin', group: tr('Server'), title: tr('Sign-in'), signin: true,
+    help: tr('Accounts of this server always work. To let in those of an LDAP directory: describe the directory, switch the sign-in to LDAP, then give roles to its groups.'),
+    sections: [
+      { file: 'authentication', stanza: 'authentication', title: tr('Who may sign in'), fields: [
+        select('authType', tr('Accounts'), [['Splunk', tr('Accounts of this server')], ['LDAP', tr('This server, then LDAP')]]),
+        text('authSettings', tr('Directories, in order'), { hint: 'corp', when: (v) => v.authType === 'LDAP', help: tr('Names given below, separated by commas.') }),
+      ] },
+    ],
+    list: { file: 'authentication', app: 'system', add: tr('New directory'), naming: tr('Name'), pattern: '[\\w.\\-]+', columns: ['host', 'userBaseDN'], match: (n, c) => 'userBaseDN' in c, fields: [
+      text('host', tr('Server'), { required: true, hint: 'ldap.example.org' }),
+      number('port', tr('Port'), { hint: '389 / 636' }),
+      bool('SSLEnabled', tr('Encrypted (LDAPS)')),
+      bool('sslVerifyServerCert', tr('Check its certificate'), { when: (v) => v.SSLEnabled === '1', help: tr('By default, urbex checks it and Splunk does not.') }),
+      text('sslRootCAPath', tr('Authority of its certificate'), { when: (v) => v.SSLEnabled === '1' }),
+      text('bindDN', tr('Account that reads the directory'), { hint: 'cn=reader,dc=example,dc=org', wide: true }),
+      text('bindDNpassword', tr('Its password')),
+      text('userBaseDN', tr('Where the users are'), { required: true, hint: 'ou=people,dc=example,dc=org', wide: true }),
+      text('userBaseFilter', tr('Only these users (LDAP filter)'), { hint: '(objectClass=person)', wide: true }),
+      text('userNameAttribute', tr('Attribute of the user name'), { required: true, hint: 'uid, sAMAccountName' }),
+      text('realNameAttribute', tr('Attribute of the full name'), { required: true, hint: 'cn' }),
+      text('emailAttribute', tr('Attribute of the email'), { hint: 'mail' }),
+      text('groupBaseDN', tr('Where the groups are'), { required: true, hint: 'ou=groups,dc=example,dc=org', wide: true }),
+      text('groupBaseFilter', tr('Only these groups (LDAP filter)'), { wide: true }),
+      text('groupNameAttribute', tr('Attribute of the group name'), { required: true, hint: 'cn' }),
+      text('groupMemberAttribute', tr('Attribute of the members'), { required: true, hint: 'member, memberUid' }),
+      text('groupMappingAttribute', tr('What groups quote of a user'), { hint: 'dn', help: tr('dn, or uid when the groups list user names.') }),
+      bool('nestedGroups', tr('Follow groups inside groups')),
+    ] },
+  },
+  {
     id: 'cluster', group: tr('Server'), title: tr('Cluster and distributed search'), restart: true,
     sections: [
       { file: 'server', stanza: 'clustering', title: tr('Indexer cluster'), fields: [

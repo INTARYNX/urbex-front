@@ -55,7 +55,7 @@ export function tagChanges(content, text) {
 export const shortName = ({ prefix = '' }, name) => (name.startsWith(prefix) ? name.slice(prefix.length) : name);
 
 /** Vrai si la page montre cette stanza. */
-export const listed = ({ prefix = '', match }, name) => name.startsWith(prefix) && (!match || match(name));
+export const listed = ({ prefix = '', match }, name, content = {}) => name.startsWith(prefix) && (!match || match(name, content));
 
 /** Un champ ou une page se montre selon le produit, le système et les autres valeurs. */
 export const shown = ({ only, when }, server, values = {}) => (!only || only === (server.urbex ? 'urbex' : 'splunk') || (only === 'windows' && server.windows)) && (!when || when(values));
