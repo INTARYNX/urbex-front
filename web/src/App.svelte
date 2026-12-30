@@ -27,9 +27,13 @@
     history.replaceState(null, '', `/#${asked}`);
   }
 
+  const arrival = splunk.returning();
   const initial = new URLSearchParams(location.hash.slice(1));
 
-  let logged = $state(splunk.hasSession());
+  let logged = $state(!arrival && splunk.hasSession());
+  /** Le serveur propose la connexion par un fournisseur d'identité. */
+  let sso = $state(false);
+  let arriving = $state(!!arrival);
   let username = $state('admin');
   let password = $state('');
   let loginError = $state('');
@@ -79,6 +83,12 @@
   $effect(() => {
     if (page === 'alerts' && (unseen.count || logged)) markSeen();
   });
+
+  if (arrival) splunk.finishSignOn(arrival).then(() => (logged = true), (e) => (loginError = e.message)).finally(() => (arriving = false));
+  $effect(() => {
+    if (!logged) splunk.singleSignOn().then((yes) => (sso = yes));
+  });
+  const leave = () => splunk.leaveForSignOn().catch((e) => (loginError = e.message));
 
   async function signIn(event) {
     event.preventDefault();
@@ -161,7 +171,8 @@
   </select>
 {/snippet}
 
-{#if !logged}
+{#if arriving}<main class="login"><progress aria-label={tr('Loading')}></progress></main>
+{:else if !logged}
   <main class="login">
     <form onsubmit={signIn}>
       <h1 class="brand">URBEX</h1>
@@ -170,6 +181,7 @@
       <label>{tr('Password')} <input type="password" bind:value={password} autocomplete="current-password" required /></label>
       {#if loginError}<p class="error" role="alert">{loginError}</p>{/if}
       <button class="primary">{tr('Sign in')}</button>
+      {#if sso}<button type="button" onclick={leave}>{tr('Single sign-on (SSO)')}</button>{/if}
       {@render languages()}
     </form>
   </main>
