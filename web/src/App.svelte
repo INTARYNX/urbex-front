@@ -27,13 +27,16 @@
     history.replaceState(null, '', `/#${asked}`);
   }
 
-  const arrival = splunk.returning();
+  const ticket = splunk.takeTicket();
+  const arrival = ticket ? null : splunk.returning();
   const initial = new URLSearchParams(location.hash.slice(1));
 
-  let logged = $state(!arrival && splunk.hasSession());
+  let logged = $state(!arrival && !ticket && splunk.hasSession());
   /** Le serveur propose la connexion par un fournisseur d'identité. */
   let sso = $state(false);
-  let arriving = $state(!!arrival);
+  /** urbex portable : son icône ouvre une session sans mot de passe. */
+  let portable = $state(false);
+  let arriving = $state(!!arrival || !!ticket);
   let username = $state('admin');
   let password = $state('');
   let loginError = $state('');
@@ -84,9 +87,11 @@
     if (page === 'alerts' && (unseen.count || logged)) markSeen();
   });
 
-  if (arrival) splunk.finishSignOn(arrival).then(() => (logged = true), (e) => (loginError = e.message)).finally(() => (arriving = false));
+  if (arriving) (ticket ? splunk.useTicket(ticket) : splunk.finishSignOn(arrival)).then(() => (logged = true), (e) => (loginError = e.message)).finally(() => (arriving = false));
   $effect(() => {
-    if (!logged) splunk.singleSignOn().then((yes) => (sso = yes));
+    if (logged) return;
+    splunk.singleSignOn().then((yes) => (sso = yes));
+    splunk.portable().then((yes) => (portable = yes));
   });
   const leave = () => splunk.leaveForSignOn().catch((e) => (loginError = e.message));
 
@@ -176,7 +181,7 @@
   <main class="login">
     <form onsubmit={signIn}>
       <h1 class="brand">URBEX</h1>
-      <p class="muted">{tr('Sign in with a Splunk account')}</p>
+      <p class="muted">{portable ? tr('Open urbex again from its icon to sign in without a password.') : tr('Sign in with a Splunk account')}</p>
       <label>{tr('User')} <input bind:value={username} autocomplete="username" required /></label>
       <label>{tr('Password')} <input type="password" bind:value={password} autocomplete="current-password" required /></label>
       {#if loginError}<p class="error" role="alert">{loginError}</p>{/if}

@@ -71,6 +71,22 @@ export async function finishSignOn({ code, state }) {
   setZone((await currentContext()).tz);
 }
 
+// urbex portable ouvre le navigateur avec un ticket, qui vaut une minute et une fois.
+const PORTABLE = '/services/auth/portable';
+export const portable = () => fetch(PORTABLE, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : {})).then((r) => r.enabled === true).catch(() => false);
+/** Le ticket de l'adresse, qui l'oublie aussitôt. */
+export function takeTicket() {
+  const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket');
+  if (ticket) history.replaceState(null, '', location.pathname);
+  return ticket;
+}
+export async function useTicket(ticket) {
+  logout();
+  const { sessionKey } = await call(PORTABLE, { method: 'POST', params: { ticket } });
+  sessionStorage.setItem(KEY, sessionKey);
+  setZone((await currentContext()).tz);
+}
+
 /** Change le fuseau du compte ; vide : celui du serveur. */
 export async function saveZone(tz) {
   await call(`/services/authentication/users/${encodeURIComponent(await currentUser())}`, { method: 'POST', params: { tz } });

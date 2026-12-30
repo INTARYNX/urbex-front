@@ -33,6 +33,12 @@ Après un redémarrage de Windows : `podman machine start`, puis `podman start s
 
 Compte `admin`, mot de passe dans `.env` (généré au premier démarrage, hors git).
 
+Sans Splunk ni container : [urbex](https://github.com/INTARYNX/urbex) se construit avec ce front à l'intérieur et tient en un seul programme (`URBEX_FRONT`, voir son README).
+
+## Ajouter des fichiers
+
+Dans Recherche, « Ajouter des fichiers », ou les déposer n'importe où sur la page : journaux, CSV, TSV, JSON. Le type de source est déduit du nom et se corrige avant l'envoi. Avec urbex seulement, jusqu'à 512 Mo par fichier ; il faut `edit_tcp`.
+
 ## Logs des containers Podman
 
 ```powershell

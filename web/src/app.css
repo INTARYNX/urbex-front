@@ -41,6 +41,8 @@ code, textarea { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace
 .search-input { position: relative; flex: 1 1 320px; min-width: 0; }
 .searchbar textarea { display: block; width: 100%; resize: vertical; field-sizing: content; }
 .custom { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 12px; }
+.add-files { display: flex; margin-top: 8px; }
+.examples + .admin-drop, .examples + form { margin-top: 12px; }
 .examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .chip { font-size: 12px; padding: 2px 8px; border-color: var(--border); border-radius: 99px; max-width: 100%; }
 progress { width: 100%; height: 4px; margin-top: 10px; }
