@@ -41,6 +41,36 @@ export async function login(username, password) {
   setZone((await currentContext()).tz);
 }
 
+// Connexion par un fournisseur d'identité, sur urbex. `state` ne quitte pas ce navigateur : sans lui, le code de retour ne vaut rien.
+const SAML = '/services/auth/saml';
+const TRIP = 'saml.trip';
+export const singleSignOn = () => fetch(SAML, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : {})).then((r) => r.enabled === true).catch(() => false);
+export async function leaveForSignOn() {
+  const { state, url, fields } = await call(SAML, { method: 'POST' });
+  sessionStorage.setItem(TRIP, JSON.stringify({ state, hash: location.hash }));
+  if (!Object.keys(fields).length) return location.assign(url);
+  const form = Object.assign(document.createElement('form'), { method: 'post', action: url, hidden: true });
+  for (const [name, value] of Object.entries(fields)) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
+  document.body.append(form);
+  form.submit();
+}
+/** Retour du fournisseur : remet l'adresse d'avant et rend de quoi finir ; rien si ce n'en est pas un. */
+export function returning() {
+  const code = new URLSearchParams(location.hash.slice(1)).get('saml');
+  if (!code) return null;
+  const { state = '', hash = '' } = JSON.parse(sessionStorage.getItem(TRIP) ?? '{}');
+  sessionStorage.removeItem(TRIP);
+  history.replaceState(null, '', location.pathname + hash);
+  return { code, state };
+}
+export async function finishSignOn({ code, state }) {
+  if (code === 'refused') throw new Error(tr('The single sign-on was refused. An administrator can find the reason in the _audit index.'));
+  logout();
+  const { sessionKey } = await call(`${SAML}/session`, { method: 'POST', params: { code, state } });
+  sessionStorage.setItem(KEY, sessionKey);
+  setZone((await currentContext()).tz);
+}
+
 /** Change le fuseau du compte ; vide : celui du serveur. */
 export async function saveZone(tz) {
   await call(`/services/authentication/users/${encodeURIComponent(await currentUser())}`, { method: 'POST', params: { tz } });

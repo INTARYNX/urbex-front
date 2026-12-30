@@ -60,6 +60,23 @@ export async function saveGroup({ strategy, name }, names, server) {
   await reloadSignIn(server);
 }
 
+// Fournisseur d'identité SAML. Splunk et urbex lisent ses métadonnées de la même façon.
+const SAML_GROUPS = '/services/admin/SAML-groups';
+export const samlGroups = async () => (await list(SAML_GROUPS)).map(item).map((g) => ({ ...g, roles: g.roles ?? [] }));
+export async function saveSamlGroup(old, name, names, server) {
+  await send(old ? one(SAML_GROUPS, old) : SAML_GROUPS, { ...(!old && { name }), roles: names });
+  await reloadSignIn(server);
+}
+export async function dropSamlGroup(name, server) {
+  await drop(one(SAML_GROUPS, name));
+  await reloadSignIn(server);
+}
+/** Réglages que donnent des métadonnées ; le serveur range lui-même le certificat. */
+export async function readMetadata(xml) {
+  const [{ content: c }] = (await send('/services/admin/SAML-idp-metadata', { name: 'idpMetadataPayload', idpMetadataPayload: xml })).entry;
+  return { issuerId: c.issuerId, idpSSOUrl: c.protocol_endpoints.idpSSOUrl, idpCertPath: c.idpCertPath, signAuthnRequest: c.signAuthnRequest ? 1 : 0, ...(c.ssoBinding && { ssoBinding: c.ssoBinding }) };
+}
+
 // Entrées : une route par sorte (`monitor`, `tcp/raw`, `udp`, `script`, `http`). Dans un nom, Splunk attend des `/` codés deux fois.
 const inputPath = (kind, app, name) => `/servicesNS/nobody/${encodeURIComponent(app || 'search')}/data/inputs/${kind}${name ? `/${encodeURIComponent(name).replaceAll('%2F', '%252F')}` : ''}`;
 const COLLECTOR = '/servicesNS/nobody/splunk_httpinput/data/inputs/http';

@@ -15,6 +15,13 @@ server {
         proxy_read_timeout 300s;
     }
 
+    # Retour d'un fournisseur d'identité SAML, sur urbex.
+    location ^~ /saml/ {
+        set $splunk ${SPLUNK_URL};
+        proxy_pass $splunk;
+        proxy_ssl_verify off;
+    }
+
     # Fichiers que les apps publient pour leurs tableaux. Ouverts seuls, ils
     # n'atteignent pas la session du front.
     location ^~ /en-US/static/app/ {

@@ -44,8 +44,8 @@ export const pages = [
     help: tr('Accounts of this server always work. To let in those of an LDAP directory: describe the directory, switch the sign-in to LDAP, then give roles to its groups.'),
     sections: [
       { file: 'authentication', stanza: 'authentication', title: tr('Who may sign in'), fields: [
-        select('authType', tr('Accounts'), [['Splunk', tr('Accounts of this server')], ['LDAP', tr('This server, then LDAP')]]),
-        text('authSettings', tr('Directories, in order'), { hint: 'corp', when: (v) => v.authType === 'LDAP', help: tr('Names given below, separated by commas.') }),
+        select('authType', tr('Accounts'), [['Splunk', tr('Accounts of this server')], ['LDAP', tr('This server, then LDAP')], ['SAML', tr('This server, or a SAML provider')]]),
+        text('authSettings', tr('Directories in order, or provider'), { hint: 'corp', when: (v) => ['LDAP', 'SAML'].includes(v.authType), help: tr('Names given to them, separated by commas.') }),
       ] },
     ],
     list: { file: 'authentication', app: 'system', add: tr('New directory'), naming: tr('Name'), pattern: '[\\w.\\-]+', columns: ['host', 'userBaseDN'], match: (n, c) => 'userBaseDN' in c, fields: [
@@ -67,6 +67,24 @@ export const pages = [
       text('groupMemberAttribute', tr('Attribute of the members'), { required: true, hint: 'member, memberUid' }),
       text('groupMappingAttribute', tr('What groups quote of a user'), { hint: 'dn', help: tr('dn, or uid when the groups list user names.') }),
       bool('nestedGroups', tr('Follow groups inside groups')),
+    ] },
+  },
+  {
+    id: 'saml', group: tr('Server'), title: tr('SAML sign-on'), signin: true, saml: true,
+    help: tr('Lets people sign in with the accounts of an identity provider. Import its metadata, declare this service there, give roles to its groups, then choose SAML on the Sign-in page.'),
+    list: { file: 'authentication', app: 'system', add: tr('New provider'), naming: tr('Name'), pattern: '[\\w.\\-]+', columns: ['issuerId', 'fqdn'], match: (n, c) => 'entityId' in c, fields: [
+      text('entityId', tr('Identifier of this service (entityId)'), { required: true, hint: 'urbex' }),
+      text('fqdn', tr('Address of this interface'), { required: true, hint: 'https://urbex.example.org', help: tr('The provider sends people back to this address, followed by /saml/acs.') }),
+      text('issuerId', tr('Identifier of the provider'), { required: true, wide: true }),
+      text('idpSSOUrl', tr('Sign-in address of the provider'), { required: true, wide: true }),
+      text('idpCertPath', tr('Certificate of the provider'), { help: tr('File or folder under etc/auth/idpCerts.') }),
+      select('ssoBinding', tr('Send requests by'), [['HTTP-POST', tr('Form (POST)')], ['HTTP-Redirect', tr('Redirect')]]),
+      bool('signAuthnRequest', tr('Sign the requests')),
+      text('clientCert', tr('Certificate that signs the requests'), { hint: '$SPLUNK_HOME/etc/auth/…', help: tr('PEM file with its key, in RSA. Empty: the one of the server, or one made for this.') }),
+      bool('enableAutoMappedRoles', tr('A group named like a role gives it')),
+      text('defaultRoleIfMissing', tr('Role of people without a group')),
+      text('excludedUsers', tr('People to refuse'), { help: tr('Separated by commas.') }),
+      number('assertionTimeSkew', tr('Clock difference allowed (seconds)'), { hint: '120' }),
     ] },
   },
   {

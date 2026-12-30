@@ -5,6 +5,7 @@
   import ConfForm from './ConfForm.svelte';
   import ConfList from './ConfList.svelte';
   import Groups from './Groups.svelte';
+  import Saml from './Saml.svelte';
   import { apps as readApps, confFiles, createStanza, editStanza, indexes, reloadSignIn, stanzas } from './api.js';
   import { pages } from './catalog.js';
   import { shown } from './conf.js';
@@ -106,7 +107,9 @@
       {#key list}<ConfList def={list} {server} entries={data[list.file]} {lists} {apps} {guard} onchange={() => changed()} {onsearch} />{/key}
     {:else if list && !page.sections}<progress aria-label={tr('Loading')}></progress>{/if}
     <!-- Les groupes se relisent à chaque changement de l'annuaire. -->
-    {#if page.signin && data.authentication}
+    {#if page.saml && data.authentication}
+      {#key data}<Saml {server} {guard} providers={data.authentication.filter((e) => page.list.match(e.name, e.content))} onchange={() => changed()} />{/key}
+    {:else if page.signin && data.authentication}
       {#key data}{#if ldap}<Groups {server} {guard} />{/if}{/key}
     {/if}
   </div>
