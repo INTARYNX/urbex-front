@@ -14,10 +14,11 @@
   import EventList from './EventList.svelte';
   import AddToDashboard from './AddToDashboard.svelte';
   import SaveDataset from './data/SaveDataset.svelte';
+  import AddFiles from './AddFiles.svelte';
 
   let { request, onexpired, onhash, onopen } = $props();
 
-  const EXAMPLES = [
+  const DEMO = [
     'index=demo',
     'index=demo sourcetype=access_combined status>=500',
     'index=demo sourcetype=access_combined | timechart count by status',
@@ -25,6 +26,14 @@
     'index=demo "Failed password" | rex "for (?<user>\\S+) from" | top limit=10 user',
     'index=podman severity=error | timechart count by host',
   ];
+  const FIRST = [
+    'index=*',
+    'index=* | stats count by index sourcetype source',
+    'index=* | timechart count by sourcetype',
+    'index=_audit | stats count by action user',
+  ];
+  /** Les données de démonstration ne sont pas partout. */
+  let demo = $state(true);
   const PAGE = 50;
 
   const initial = new URLSearchParams(location.hash.slice(1));
@@ -121,6 +130,15 @@
     search();
   }
 
+  async function start() {
+    demo = await splunk.hasIndex('demo').catch(() => true);
+    if (!demo && !initial.has('q') && query === 'index=demo') {
+      query = 'index=*';
+      range = '0';
+    }
+    search();
+  }
+
   // Recherche demandée par un panneau de tableau de bord.
   function openRequest({ query: q, earliest, latest }) {
     query = q;
@@ -136,7 +154,7 @@
 
   $effect(() => {
     const next = request;
-    untrack(() => (next ? openRequest(next) : search()));
+    untrack(() => (next ? openRequest(next) : start()));
   });
 
   onDestroy(() => controller?.abort());
@@ -159,10 +177,12 @@
 
 <div class="examples">
   <span class="muted">{tr('Examples:')}</span>
-  {#each EXAMPLES as example}
+  {#each demo ? DEMO : FIRST as example}
     <button class="chip" onclick={() => { query = example; search(); }}>{example}</button>
   {/each}
 </div>
+
+<AddFiles {onexpired} inviting={!demo && result?.query === 'index=*' && result.total === 0} ondone={(query) => openRequest({ query, earliest: '0', latest: 'now' })} />
 
 {#if running}<progress value={progress} max="1" aria-label={tr('Progress')}></progress>{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}

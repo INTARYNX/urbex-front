@@ -1144,4 +1144,10 @@ export default {
   'Someone may sign in when one of their groups gives at least one role. A group named like a role gives that role, except admin and power.': 'Une personne peut se connecter si l’un de ses groupes donne au moins un rôle. Un groupe du nom d’un rôle donne ce rôle, sauf admin et power.',
   'Single sign-on (SSO)': 'Authentification unique (SSO)',
   'The single sign-on was refused. An administrator can find the reason in the _audit index.': 'L’authentification unique a été refusée. Un administrateur en trouve la raison dans l’index _audit.',
+  'Open urbex again from its icon to sign in without a password.': 'Rouvrez urbex par son icône pour vous connecter sans mot de passe.',
+  'Add files': 'Ajouter des fichiers',
+  'Sourcetype of {file}': 'Sourcetype de {file}',
+  'Adding {n} of {total}…': 'Ajout de {n} sur {total}…',
+  'Add {n} files': { one: 'Ajouter {n} fichier', other: 'Ajouter {n} fichiers' },
+  'Drop log, CSV or JSON files here to explore them.': 'Déposez ici des fichiers de logs, CSV ou JSON pour les explorer.',
 };
