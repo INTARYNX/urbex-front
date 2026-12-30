@@ -1,6 +1,6 @@
 // Machines qui envoient leurs données, et réglages à copier pour en raccorder une.
-// Splunk écrit cette ligne pour chaque connexion toutes les 30 s ; urbex-forwarder envoie la même.
-export const SENDERS = `search index=_internal sourcetype=splunkd group=tcpin_connections fwdType=* | stats latest(_time) as last latest(hostname) as hostname latest(sourceIp) as ip latest(fwdType) as type latest(version) as version latest(os) as os latest(arch) as arch latest(ssl) as ssl sum(kb) as kb by guid`;
+// Le serveur écrit cette ligne pour chaque connexion toutes les 30 s ; par la collecte HTTP, urbex-forwarder envoie la même. Pour Splunk, il est un « uf » dont seul `build` diffère.
+export const SENDERS = `search index=_internal sourcetype=splunkd group=tcpin_connections fwdType=* | eval fwdType=if(build="urbex", "urbex", fwdType) | stats latest(_time) as last latest(hostname) as hostname latest(sourceIp) as ip latest(fwdType) as type latest(version) as version latest(os) as os latest(arch) as arch latest(ssl) as ssl sum(kb) as kb by guid`;
 
 /** Sans nouvelle depuis ce délai, une machine est dite silencieuse : trois lignes manquées, et la marge d'écriture. */
 const SILENCE = 120;
@@ -16,7 +16,7 @@ const bracket = (host) => (host.includes(':') && !host.startsWith('[') ? `[${hos
 
 /**
  * Fichiers à poser dans `etc/system/local` de la machine.
- * `kind` : `urbex` (collecte HTTP et jeton) ou `splunk` (port de réception de Splunk).
+ * `kind` : `urbex` (collecte HTTP et jeton) ou `splunk` (port de réception des forwarders).
  */
 export function setup({ kind, host, port, ssl, token, verify, path, index, sourcetype }) {
   const server = `${bracket(host.trim())}:${port}`;

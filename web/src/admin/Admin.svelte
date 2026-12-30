@@ -82,7 +82,7 @@
 {#if shown === 'server'}<Server {guard} />
 {:else if shown === 'indexes'}<Indexes {can} {guard} {onsearch} />
 {:else if shown === 'inputs'}<Inputs {can} {guard} {onsearch} />
-{:else if shown === 'forwarders'}{#if machine}<Forwarders {can} server={machine} {guard} {onsearch} oninputs={() => (section = 'inputs')} />{/if}
+{:else if shown === 'forwarders'}{#if machine}<Forwarders {can} {guard} {onsearch} oninputs={() => (section = 'inputs')} />{/if}
 {:else if shown === 'lookups'}{#if machine}<Lookups server={machine} {guard} {onsearch} />{/if}
 {:else if shown === 'apps'}<Apps {guard} />
 {:else if shown === 'config'}{#if machine}<Config server={machine} {guard} {onsearch} onsaved={saved} />{/if}

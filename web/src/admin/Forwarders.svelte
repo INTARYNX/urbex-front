@@ -6,14 +6,13 @@
   import { setup } from './forwarders.js';
   import { fmtSize } from './values.js';
 
-  /** `server` : produit ; `oninputs` ouvre les entrées, où se règle la collecte HTTP. */
-  let { can, server, guard, onsearch, oninputs } = $props();
+  /** `oninputs` ouvre les entrées, où se règle la collecte HTTP. */
+  let { can, guard, onsearch, oninputs } = $props();
 
   const PORTS = 'tcp/cooked';
   const TYPES = { urbex: 'urbex', uf: tr('Universal forwarder'), full: 'Splunk', lwf: tr('Light forwarder') };
-  // Le port de réception parle le protocole privé de Splunk : urbex ne l'a pas.
   // svelte-ignore state_referenced_locally
-  const ports = !server.urbex && can.inputs?.['tcp/raw'];
+  const ports = !!can.inputs?.[PORTS];
   // svelte-ignore state_referenced_locally
   const tokens = !!can.inputs?.http;
 
@@ -36,6 +35,7 @@
     http = main;
     known = all.filter((t) => !t.disabled && t.token);
     draft.token = known[0]?.token ?? '';
+    if (open.length && (!http || http.disabled)) draft.kind = 'splunk';
     names = idx.map((i) => i.name).filter((n) => !n.startsWith('_'));
   });
   $effect(() => {
@@ -75,7 +75,7 @@
 {#if adding}
   <section class="card">
     <div class="db-form">
-      {#if tokens && !server.urbex}
+      {#if tokens && ports}
         <label>{tr('Program on the machine')}
           <select bind:value={draft.kind}><option value="splunk">{tr('Universal forwarder')} (Splunk)</option><option value="urbex">urbex-forwarder</option></select>
         </label>
