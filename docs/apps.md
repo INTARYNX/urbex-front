@@ -8,11 +8,12 @@ Ce guide va du dossier vide à l'application installée. Il se donne aussi tel q
 [Faire écrire l'application par une IA](#faire-écrire-lapplication-par-une-ia).
 
 1. [Une première application](#une-première-application)
-2. [Ajouter un affichage](#ajouter-un-affichage)
-3. [L'empaqueter et l'installer](#lempaqueter-et-linstaller)
-4. [Ce qu'elle peut contenir](#ce-quelle-peut-contenir)
-5. [Publier une nouvelle version](#publier-une-nouvelle-version)
-6. [Quand quelque chose ne marche pas](#quand-quelque-chose-ne-marche-pas)
+2. [En faire un module : un onglet et un menu](#en-faire-un-module--un-onglet-et-un-menu)
+3. [Ajouter un affichage](#ajouter-un-affichage)
+4. [L'empaqueter et l'installer](#lempaqueter-et-linstaller)
+5. [Ce qu'elle peut contenir](#ce-quelle-peut-contenir)
+6. [Publier une nouvelle version](#publier-une-nouvelle-version)
+7. [Quand quelque chose ne marche pas](#quand-quelque-chose-ne-marche-pas)
 
 ## Une première application
 
@@ -84,6 +85,36 @@ tout serveur remplit, et qu'un administrateur peut lire.
 ```
 
 Le plus simple pour un vrai tableau : le construire à l'écran, puis copier son XML ici.
+
+## En faire un module : un onglet et un menu
+
+Avec un menu, l'application devient un **module** : son onglet à côté de ceux d'urbex, ses pages dessous,
+et sa page d'accueil. Le fichier est celui de Splunk, `mon_app/default/data/ui/nav/default.xml` :
+
+```xml
+<nav>
+  <view name="activite" default="true"/>
+  <view name="comptes"/>
+  <collection label="Plus">
+    <view source="unclassified"/>
+    <a href="https://example.com/aide">Aide</a>
+  </collection>
+</nav>
+```
+
+| | |
+|---|---|
+| `<view name="…"/>` | un tableau ou une Suite de l'application ; `default="true"` : l'accueil, sinon la première page |
+| `<view source="unclassified"/>` | toutes les pages que le menu ne nomme pas ; `all` : toutes ; `match="mot"` : celles dont le nom contient ce mot |
+| `<collection label="…">` | un sous-menu |
+| `<a href="…">` | un lien `http(s)`, dans un nouvel onglet |
+
+Les pages que le front ne sait pas montrer sont omises : `search`, `reports`, Dashboard Studio, rapports
+enregistrés (`<saved>`). Sans page à montrer, avec `is_visible = 0` ou une fois désactivée, l'application
+n'a pas d'onglet. Au-delà de quatre modules, ils se rangent dans une liste.
+
+Chacun choisit dans Réglages le module ouvert à la connexion. Pour tous les comptes d'urbex, écrire
+`[general] default_namespace = mon_app` dans `etc/apps/user-prefs/local/user-prefs.conf`.
 
 ## Ajouter un affichage
 
@@ -199,6 +230,7 @@ lui-même ne sait pas les dessiner.
 | Fichier | Apporte | Pris en compte par urbex |
 |---|---|---|
 | `default/data/ui/views/*.xml` | tableaux et Suites | aussitôt |
+| `default/data/ui/nav/default.xml` | l'onglet et le menu | aussitôt |
 | `appserver/static/extensions/*.html` | affichages | aussitôt |
 | `appserver/static/` | images, CSS (`dashboard.css` s'applique à tous les tableaux de l'application) | aussitôt |
 | `default/savedsearches.conf` | recherches enregistrées et alertes | aussitôt |
@@ -242,7 +274,8 @@ supprimer efface son dossier, y compris les tableaux enregistrés dedans.
 
 ## Faire écrire l'application par une IA
 
-Donner à l'IA ce guide et [la référence des extensions](extensions.md), puis :
+Une IA qui travaille dans ce dépôt lit [AGENTS.md](../AGENTS.md) d'elle-même : il suffit de lui décrire
+l'outil voulu. Sinon, lui donner ce guide et [la référence des extensions](extensions.md), puis :
 
 > Écris une application urbex nommée `mon_app`, selon ces deux guides.
 > Affichage voulu : *un calendrier où chaque jour est coloré selon le nombre d'erreurs ; cliquer sur
@@ -262,6 +295,7 @@ pour le serveur.
 | *The archive holds a link or a special file* | remplacer le lien symbolique par une copie du fichier |
 | *The configuration of this app cannot be loaded* | un `.conf` est faux ; la suite du message dit lequel |
 | *already exists* par l'API | ajouter `update=1` |
+| L'onglet n'apparaît pas | `nav/default.xml` mal formé, ou aucune des pages qu'il nomme n'existe |
 | L'affichage reste introuvable | `type` doit être `<dossier de l'app>.<nom du fichier sans .html>` |
 | Il est vide | vérifier la recherche seule ; une valeur est un texte, une colonne absente manque dans `row` |
 | Une image ou un script externe est bloqué | le copier dans l'application et le citer par une adresse relative |

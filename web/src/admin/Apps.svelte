@@ -56,6 +56,8 @@
     });
     if (ok) {
       done = text;
+      // Les onglets des modules suivent.
+      window.dispatchEvent(new Event('appschange'));
       restart ||= !!app.state_change_requires_restart;
     }
     busy = false;

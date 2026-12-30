@@ -96,6 +96,18 @@ figcaption { font-weight: 600; margin-bottom: 8px; }
 .bar { height: 18px; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
 
 header .tabs { margin: 0 auto 0 16px; }
+.module-tab.first { margin-left: 9px; position: relative; }
+.module-tab.first::before { content: ''; position: absolute; left: -6px; top: 8px; bottom: 8px; border-left: 1px solid var(--axis); }
+select.modules { border-color: transparent; background: none; max-width: 180px; }
+select.modules.on { color: var(--accent); font-weight: 700; }
+select.modules option { color: var(--ink); background: var(--surface); }
+.module { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; margin: -4px 0 12px; border-bottom: 1px solid var(--border); }
+.module a, .module summary { color: var(--ink-soft); text-decoration: none; padding: 7px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer; }
+.module a:hover, .module summary:hover { color: var(--ink); }
+.module a[aria-current], .module summary.on { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+.module details { position: relative; }
+.module details .card { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; display: grid; gap: 2px; width: max-content; max-width: min(320px, 85vw); max-height: 70vh; overflow: auto; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.module details .card a { border: 0; padding: 5px 4px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 .toolbar h2 { font-size: 16px; margin: 0; }
 .spacer { margin-left: auto; }

@@ -6,8 +6,8 @@
   import { parse } from './simplexml/parse.js';
   import { suiteHash } from './suite/page.js';
 
-  // `current` : « application/nom » du tableau ouvert.
-  let { current = $bindable(''), params = $bindable(new URLSearchParams()), onexpired, onsearch, onsuite } = $props();
+  // `current` : « application/nom » du tableau ouvert. `module` : son application a son propre onglet.
+  let { current = $bindable(''), params = $bindable(new URLSearchParams()), module = false, onexpired, onsearch, onsuite } = $props();
 
   let views = $state.raw([]);
   let loaded = $state(false);
@@ -91,7 +91,7 @@
 
 {#if opened}
   {#key `${current} ${visit}`}
-    <Classic {...opened} {params} {start} {onexpired} {onsearch} onparams={(p) => (params = p)} onnavigate={navigate} onsuite={() => onsuite(suiteHash(opened.app, opened.name, params))} onback={() => { current = ''; params = new URLSearchParams(); guard(reload); }} />
+    <Classic {...opened} {module} {params} {start} {onexpired} {onsearch} onparams={(p) => (params = p)} onnavigate={navigate} onsuite={() => onsuite(suiteHash(opened.app, opened.name, params))} onback={() => { current = ''; params = new URLSearchParams(); guard(reload); }} />
   {/key}
 {:else}
   <div class="toolbar">

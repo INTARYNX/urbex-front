@@ -8,7 +8,7 @@
   import { parse, suiteHash } from './page.js';
   import { unwrap, wrap } from './view.js';
 
-  let { app, name, params, onexpired, onsearch } = $props();
+  let { app, name, params, module = false, onexpired, onsearch } = $props();
 
   let view = $state.raw(null);
   let sharing = $state(false);
@@ -61,9 +61,9 @@
 <svelte:window onbeforeunload={(e) => dirty && e.preventDefault()} />
 
 <div class="toolbar">
-  <a href="#p=">{tr('Suites')}</a> <span class="muted">›</span>
+  {#if !module}<a href="#p=">{tr('Suites')}</a> <span class="muted">›</span>{/if}
   <a href="#{suiteHash(app, name)}">{opened.suite?.title || name}</a>
-  <span class="muted">{app}</span>
+  {#if !module}<span class="muted">{app}</span>{/if}
   <span class="spacer"></span>
   {#if draft !== null}
     {#if view.acl.removable}<button onclick={remove}>{tr('Delete')}</button>{/if}
