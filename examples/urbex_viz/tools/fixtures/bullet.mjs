@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension bullet.
+// Test data of the bullet extension.
 const longLabel = "une region au libelle vraiment tres long qui ne tient pas dans la largeur disponible du cadre";
 
 export default [

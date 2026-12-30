@@ -1,7 +1,7 @@
-// Fabrique ce que Splunk Web attend pour montrer les visualisations : un visualization.js par extension,
-// avec ses réglages (formatter.html) et default/visualizations.conf. Le dessin reste celui de extensions/<nom>.html.
-//   node tools/splunk.mjs            écrit les fichiers
-//   node tools/splunk.mjs --check    dit s'ils sont à jour
+// Builds what Splunk Web expects to show the visualizations: one visualization.js per extension,
+// with its settings (formatter.html) and default/visualizations.conf. The drawing remains that of extensions/<name>.html.
+//   node tools/splunk.mjs            writes the files
+//   node tools/splunk.mjs --check    says whether they are up to date
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const read = (...p) => readFileSync(path.join(...p), 'utf8').replaceAll('\r\n', '\n');
 
-// Nom montré par Splunk, hauteur d'un panneau, et fin de recherche qui donne les bons champs.
+// Name shown by Splunk, height of a panel, and end of search that gives the right fields.
 const VIZ = {
   boxplot: ['Boîtes à moustaches', 300, '| table service duree'],
   bullet: ['Objectifs', 420, '| stats avg(charge) AS charge by host | eval cible=80'],
@@ -32,13 +32,13 @@ const css = read(here, 'apercu.html');
 const palette = (selector) => Object.fromEntries([...css.match(new RegExp(`${selector} \\{([^}]*)\\}`))[1].matchAll(/--([\w-]+): (#\w+)/g)].map((m) => [m[1], m[2]]));
 const palettes = { light: palette(':root'), dark: palette('body\\.dark') };
 
-/** En-tête d'une extension : ce qu'elle montre, et ses options avec leur explication. */
+/** Header of an extension: what it shows, and its options with their explanation. */
 function describe(name) {
   const header = read(root, 'appserver/static/extensions', `${name}.html`).match(/^<!--([\s\S]*?)-->/)[1].replace(/\s+/g, ' ');
-  const what = header.match(/ : (.*?) Champs : /)[1];
+  const what = header.match(/ : (.*?) Fields : /)[1];
   const options = [];
   let depth = 0, start = 0, waiting = [];
-  const text = `${header.match(/ Options : (.*?) Clic : /)[1].replace(/\.$/, '')},`;
+  const text = `${header.match(/ Options : (.*?) Click : /)[1].replace(/\.$/, '')},`;
   for (let i = 0; i < text.length; i++) {
     if (text[i] === '(') depth++;
     else if (text[i] === ')') depth--;
@@ -46,7 +46,7 @@ function describe(name) {
       const [, option, help] = text.slice(start, i).trim().match(/^(\w+)(?: \((.*)\))?$/s) ?? [];
       if (!option) throw new Error(`${name} : option illisible « ${text.slice(start, i)} »`);
       waiting.push(option);
-      // « min, max (bornes) » : la même explication pour les deux.
+      // "min, max (bounds)": the same explanation for both.
       if (help) { options.push(...waiting.map((o) => [o, help])); waiting = []; }
       start = i + 1;
     }
@@ -56,7 +56,7 @@ function describe(name) {
 
 const html = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const files = new Map();
-const conf = ['# Écrit par tools/splunk.mjs.'];
+const conf = ['# Written by tools/splunk.mjs.'];
 const adapter = read(here, 'adaptateur.js');
 const names = readdirSync(path.join(root, 'appserver/static/extensions')).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)).sort();
 for (const name of names) {
@@ -65,7 +65,7 @@ for (const name of names) {
   const { what, options } = describe(name);
   const dir = `appserver/static/visualizations/${name}`;
   const fill = { NOM: name, BRIDGE: JSON.stringify(read(root, '../../web/src/extension/bridge.js')), PALETTES: JSON.stringify(palettes), PAGE: page.toString().replaceAll('\r\n', '\n') };
-  files.set(`${dir}/visualization.js`, adapter.replace(/__(NOM|BRIDGE|PALETTES|PAGE)__/g, (_, k) => fill[k]).replace('Écrit par tools/splunk.mjs : ne pas modifier ici. ', 'Écrit par tools/splunk.mjs depuis tools/adaptateur.js : ne pas modifier ici. '));
+  files.set(`${dir}/visualization.js`, adapter.replace(/__(NOM|BRIDGE|PALETTES|PAGE)__/g, (_, k) => fill[k]).replace('Written by tools/splunk.mjs: do not edit here. ', 'Written by tools/splunk.mjs from tools/adaptateur.js: do not edit here. '));
   files.set(`${dir}/visualization.css`, '.urbex-viz { height: 100%; overflow: auto; box-sizing: border-box; padding: 0 10px; }\n.urbex-viz iframe { display: block; width: 100%; height: 100%; border: 0; }\n');
   files.set(`${dir}/formatter.html`, `<form class="splunk-formatter-section" section-label="Options">\n${options.map(([o, help]) => `  <splunk-control-group label="${o}" help="${html(help)}">\n    <splunk-text-input name="{{VIZ_NAMESPACE}}.${o}"></splunk-text-input>\n  </splunk-control-group>`).join('\n')}\n</form>\n`);
   conf.push('', `[${name}]`, `label = ${label} (urbex)`, `description = ${what[0].toUpperCase()}${what.slice(1)}`, `search_fragment = ${fragment}`, `default_height = ${height}`);

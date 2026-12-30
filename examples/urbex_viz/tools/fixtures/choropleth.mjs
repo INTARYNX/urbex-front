@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension choropleth.
+// Test data of the choropleth extension.
 const base = [
   ['France', 'FR', '1200'], ['Germany', 'DE', '900'], ['United States', 'US', '4200'], ['Canada', 'CA', '640'],
   ['Brazil', 'BR', '1500'], ['China', 'CN', '3100'], ['India', 'IN', '2600'], ['Japan', 'JP', '880'],

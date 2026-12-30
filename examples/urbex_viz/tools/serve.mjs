@@ -1,5 +1,5 @@
-// Petit serveur statique pour l'apercu des visualisations, sans installer l'application.
-//   node tools/serve.mjs [port]      puis ouvrir http://127.0.0.1:5199/examples/urbex_viz/tools/apercu.html
+// Small static server to preview the visualizations, without installing the application.
+//   node tools/serve.mjs [port]      then open http://127.0.0.1:5199/examples/urbex_viz/tools/apercu.html
 import { createServer } from 'node:http';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';

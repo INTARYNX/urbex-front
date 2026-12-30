@@ -1,5 +1,5 @@
 <script>
-  // Passage d'une page de lignes à l'autre. `count` : lignes lues ; `total` : lignes trouvées.
+  // Moving from one page of rows to another. `count`: rows read; `total`: rows found.
   import { tr } from '../i18n.js';
 
   let { current, size, count, total, onpage } = $props();

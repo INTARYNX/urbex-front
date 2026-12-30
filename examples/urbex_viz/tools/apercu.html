@@ -32,7 +32,7 @@
 </header>
 <main id="list"></main>
 <script type="module">
-  // Cette page rejoue le cadre du front (web/src/extension) : même page, même pont, même isolement.
+  // This page replays the frame of the front (web/src/extension): same page, same bridge, same isolation.
   const base = new URL('../appserver/static/extensions/', location.href);
   const bridge = await (await fetch('/web/src/extension/bridge.js')).text();
   const index = await (await fetch('/__index.json')).json();
@@ -51,7 +51,7 @@
       + `<script>${bridge}<\/script></head><body>${source}`;
   };
 
-  // ?nom=heatmap n'affiche qu'une visualisation ; ?nom=treemap,sunburst en affiche plusieurs.
+  // ?nom=heatmap shows only one visualization; ?nom=treemap,sunburst shows several.
   const only = new URLSearchParams(location.search).get('nom')?.split(',').filter(Boolean);
   const entries = [];
   for (const { name, fixture } of index.extensions) {
@@ -90,7 +90,7 @@
   function show() {
     const dark = ui.dark.checked;
     document.body.classList.toggle('dark', dark);
-    // Les couleurs se lisent apres le changement de theme, sinon le cadre reste clair.
+    // Colours are read after the theme change, otherwise the frame stays light.
     const palette = colors();
     const width = Number(ui.width.value);
     const lend = ui.jeton.checked;

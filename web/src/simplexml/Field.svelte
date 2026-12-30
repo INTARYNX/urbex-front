@@ -1,11 +1,11 @@
 <script>
-  // Un réglage du designer. `kind` : text, area, number, bool, ou un objet { valeur: libellé }.
+  // A setting of the designer. `kind`: text, area, number, bool, or an object { value: label }.
   import { tr } from '../i18n.js';
 
   let { label, value = '', kind = 'text', hint = '', tokens = [], empty = tr('Default'), onset } = $props();
   let field = $state();
 
-  // Insère le jeton choisi à la place du curseur.
+  // Inserts the chosen token at the cursor.
   function insert(event) {
     const token = `$${event.currentTarget.value}$`;
     event.currentTarget.value = '';

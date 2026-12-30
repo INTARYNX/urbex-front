@@ -1,5 +1,5 @@
 <script>
-  // Bases externes d'urbex : connexions, comptes et lectures planifiées.
+  // External databases of urbex: connections, accounts and scheduled reads.
   import { tr, trn } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import { fmt, fmtTime } from '../format.js';
@@ -12,15 +12,15 @@
   import ConnectionForm from './ConnectionForm.svelte';
   import InputForm from './InputForm.svelte';
 
-  /** `last` : la dernière recherche faite, { query, range }. */
+  /** `last`: the last search made, { query, range }. */
   let { last, onexpired, onsearch } = $props();
 
   let data = $state.raw(null);
   let indexes = $state.raw([]);
-  /** Résultat du dernier essai de chaque connexion, et état de chaque lecture. */
+  /** Result of the last trial of each connection, and state of each read. */
   let tests = $state({});
   let runs = $state({});
-  /** Connexion dont les tables sont affichées. */
+  /** Connection whose tables are displayed. */
   let browsed = $state('');
   /** Formulaire ouvert : { kind, item, draft }. */
   let open = $state.raw(null);
@@ -54,7 +54,7 @@
     runs = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await inputStatus(n)])));
   }
 
-  // Sans `guard` : l'actualisation ne doit pas effacer un message affiché.
+  // Without `guard`: the refresh must not erase a displayed message.
   const poll = () => readRuns().catch((e) => e instanceof splunk.Unauthorized && onexpired(e.message));
 
   async function load() {
@@ -88,7 +88,7 @@
     await saved();
     if (!paused(data.connections.find((c) => c.name === name) ?? {})) test(name);
   };
-  // Le mot de passe d'un compte change ce que donnent ses connexions.
+  // The password of an account changes what its connections give.
   const accountSaved = async (identity) => {
     await saved();
     for (const c of data.connections) if (c.identity === identity && !paused(c)) test(c.name);

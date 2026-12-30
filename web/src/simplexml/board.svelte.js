@@ -1,4 +1,4 @@
-// État d'un tableau ouvert : ses jetons et ses recherches.
+// State of an open dashboard: its tokens and its searches.
 import { locale, tr } from '../i18n.js';
 import { getContext, setContext, untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
@@ -12,7 +12,7 @@ export const useBoard = () => getContext(KEY);
 
 const ROWS = 1000;
 
-// Splunk limite les recherches simultanées d'un compte.
+// Splunk limits the simultaneous searches of an account.
 const queue = [];
 let running = 0;
 async function slot(signal) {
@@ -25,8 +25,8 @@ async function slot(signal) {
 }
 
 export class Board {
-  // Deux jeux de jetons, comme Splunk : ce qui s'affiche suit la saisie,
-  // les recherches attendent l'envoi.
+  // Two sets of tokens, like Splunk: what is displayed follows the input,
+  // searches wait for the submit.
   draft = $state({});
   sent = $state({});
   started = $state(false);
@@ -34,21 +34,21 @@ export class Board {
   risky = $state([]);
   tick = $state(0);
   notice = $state('');
-  // <style> des panneaux lus à part (`<panel ref>`).
+  // <style> of panels read apart (`<panel ref>`).
   styles = $state.raw([]);
-  // Ce que les scripts du tableau changent : réglages et cellules, par élément.
+  // What the scripts of the dashboard change: settings and cells, per element.
   changes = $state.raw({});
   renderers = $state.raw({});
   sheets = $state.raw([]);
-  /** Prises sur les scripts en marche, `null` sans script. */
+  /** Holds on the running scripts, `null` without scripts. */
   scripts = null;
-  /** Morceaux du tableau encore en route. */
+  /** Pieces of the dashboard still on the way. */
   loading = [];
   results = new Map();
   searches = new SvelteMap();
   inputs = {};
 
-  /** `finished` : recherches déjà faites, reprises après une modification du tableau. */
+  /** `finished`: searches already done, taken up again after a modification of the dashboard. */
   constructor({ model, app, name, user, params, navigate, onexpired, finished }) {
     Object.assign(this, { model, app, name, user, params, navigate, onexpired, finished });
     this.env = { user, app, page: name, locale, product: 'enterprise', version: '10' };
@@ -61,7 +61,7 @@ export class Board {
     setContext(KEY, this);
   }
 
-  // `own` : contient, sans prendre `constructor` ou `toString` pour des jetons.
+  // `own`: contains, without taking `constructor` or `toString` for tokens.
   get(name, tokens = this.draft) {
     if (name.startsWith('env:')) return this.env[name.slice(4)];
     return Object.hasOwn(tokens, name) ? tokens[name] : undefined;
@@ -84,7 +84,7 @@ export class Board {
     this.started = true;
   }
 
-  /** Attend l'accord de la personne pour une commande qui écrit ou agit. */
+  /** Waits for the person's consent for a command that writes or acts. */
   permit(command, signal) {
     if (this.allowed) return true;
     if (!this.risky.includes(command)) this.risky.push(command);
@@ -103,7 +103,7 @@ export class Board {
     return substitute(text, (n) => this.get(n, tokens));
   }
 
-  /** Texte affiché : un jeton absent y reste écrit. */
+  /** Displayed text: an absent token stays written in it. */
   text = (text) => this.resolve(text).text;
 
   shown({ depends, rejects }) {
@@ -111,15 +111,15 @@ export class Board {
     return names(depends).every(present) && !names(rejects).some(present);
   }
 
-  /** Un panneau dont tout le contenu est caché ne prend pas de place. */
+  /** A panel whose whole content is hidden takes no room. */
   filled(panel) {
     return this.shown(panel) && (!!panel.ref || !!panel.title || panel.items.some((i) => this.shown(i)));
   }
 
-  /** Joue la première règle qui convient. `context` porte `value`, `click.value`, `job.*`… */
+  /** Plays the first rule that fits. `context` carries `value`, `click.value`, `job.*`… */
   run(rules, context, fields = []) {
     untrack(() => {
-      // Une règle voit ce que la précédente vient d'écrire.
+      // A rule sees what the previous one has just written.
       const get = (n) => (Object.hasOwn(context, n) ? context[n] : this.get(n));
       const rule = rules.find((r) => {
         if (r.match) return this.attempt(() => matches(r.match, get)) ?? false;
@@ -142,7 +142,7 @@ export class Board {
     });
   }
 
-  /** Écrire « form.x » change aussi la saisie x. */
+  /** Writing "form.x" also changes input x. */
   assign(name, value) {
     this.set(name, value);
     this.sync(name, value);
@@ -175,8 +175,8 @@ export class Board {
 }
 
 /**
- * Suit une recherche du tableau : la relance quand ses jetons changent.
- * À appeler pendant la création d'un composant.
+ * Follows a search of the dashboard: relaunches it when its tokens change.
+ * To be called during the creation of a component.
  */
 export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
   let saved = $state.raw(null);
@@ -187,7 +187,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
   let first = true;
 
   const parent = $derived(def?.base ? board.searches.get(def.base) : null);
-  // Texte : la recherche ne repart que si sa forme finale change.
+  // Text: the search only starts again if its final form changes.
   const plan = $derived.by(() => {
     if (!def) return '';
     if (!board.started) return JSON.stringify({ early: true });
@@ -260,7 +260,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     const known = first && board.finished?.get(key);
     first = false;
     if (known) {
-      // Le résultat a pu expirer sur le serveur : on relance alors.
+      // The result may have expired on the server: then relaunch.
       try { return await finish(known, signal); } catch (e) { signal.throwIfAborted(); if (e instanceof splunk.Unauthorized) throw e; }
     }
     const release = await slot(signal);
@@ -317,7 +317,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     get status() { return state.status; }, get progress() { return state.progress; }, get missing() { return state.missing; },
     get error() { return state.error; }, get messages() { return state.messages; }, get sid() { return state.sid; }, get post() { return state.post; },
     get query() { return state.query; }, get earliest() { return state.earliest; }, get latest() { return state.latest; },
-    // Bornes de la recherche en secondes, comme `$earliest$` et `$latest$` d'un clic.
+    // Bounds of the search in seconds, like `$earliest$` and `$latest$` of a click.
     get range() { return ['earliestTime', 'latestTime'].map((k, i) => { const t = Date.parse(job?.[k]) / 1000; return t > 0 ? String(t) : i ? state.latest || 'now' : state.earliest || '0'; }); },
     get data() { return data; }, get total() { return state.total; },
     refresh: () => again++,

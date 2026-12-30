@@ -1,6 +1,6 @@
-// Fabrique appserver/static/extensions/world.js : les contours des pays, prets pour le choropleth.
-//   node tools/build-world.mjs        (depuis examples/urbex_viz)
-// Source : world-atlas/countries-110m.json (Natural Earth, domaine public ; world-atlas, licence ISC).
+// Builds appserver/static/extensions/world.js: the outlines of countries, ready for the choropleth.
+//   node tools/build-world.mjs        (from examples/urbex_viz)
+// Source: world-atlas/countries-110m.json (Natural Earth, public domain; world-atlas, ISC licence).
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ const topo = require('world-atlas/countries-110m.json');
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-// Noms raccourcis de Natural Earth que la table des regions ne reconnait pas.
+// Shortened names from Natural Earth that the region table does not recognize.
 const ALIASES = {
   unitedstatesofamerica: 'US', demrepcongo: 'CD', congo: 'CG', bosniaandherz: 'BA', macedonia: 'MK',
   ssudan: 'SS', wsahara: 'EH', frsantarcticlands: 'TF', falklandis: 'FK', solomonis: 'SB',
@@ -22,9 +22,9 @@ const ALIASES = {
   trinidadandtobago: 'TT', turkey: 'TR', turkiye: 'TR', unitedstates: 'US', russianfederation: 'RU',
   southafrica: 'ZA', unitedarabemirates: 'AE', papuanewguinea: 'PG', newzealand: 'NZ', newcaledonia: 'NC',
 };
-// Deux territoires que Natural Earth trace a part et qui n'ont pas de code ISO : on les rend a leur pays.
+// Two territories Natural Earth draws apart and that have no ISO code: they are given back to their country.
 const MERGE = { ncyprus: '196', somaliland: '706' };
-// Noms courants que ni Natural Earth ni la table des regions ne donnent.
+// Common names that neither Natural Earth nor the region table give.
 const ALT = {
   US: ['USA', 'America', 'United States of America'], GB: ['UK', 'Great Britain', 'Britain', 'England'],
   AE: ['UAE', 'Emirates'], CD: ['DRC', 'Democratic Republic of the Congo', 'Congo-Kinshasa', 'Zaire'],
@@ -38,10 +38,10 @@ const ALT = {
   FK: ['Malvinas'], MM: ['Burma'], HK: ['Hong Kong'], MO: ['Macau'],
 };
 
-// Table des regions : un code a deux lettres -> son nom, dans les deux langues.
+// Region table: a two-letter code -> its name, in both languages.
 const regions = { en: new Intl.DisplayNames(['en'], { type: 'region' }), fr: new Intl.DisplayNames(['fr'], { type: 'region' }) };
-// Deux codes peuvent porter le meme nom : on garde celui que l'ISO 3166-1 reconnait.
-// Codes obsoletes ou reserves que la table des regions confond avec les vrais : on choisit le bon.
+// Two codes may carry the same name: keep the one ISO 3166-1 recognizes.
+// Obsolete or reserved codes the region table confuses with the real ones: choose the right one.
 const PREFER = {
   vietnam: 'VN', unitedkingdom: 'GB', greece: 'GR', curacao: 'CW', germany: 'DE', myanmar: 'MM',
   serbia: 'RS', vanuatu: 'VU', yemen: 'YE', zimbabwe: 'ZW',
@@ -63,7 +63,7 @@ for (let a = 65; a <= 90; a++) {
   }
 }
 
-// Contours : le topojson code des arcs relatifs, on les remet en longitude et latitude.
+// Outlines: the topojson encodes relative arcs, put them back in longitude and latitude.
 const [sx, sy] = topo.transform.scale;
 const [tx, ty] = topo.transform.translate;
 const arcs = topo.arcs.map((arc) => {
@@ -75,8 +75,8 @@ const arcs = topo.arcs.map((arc) => {
     return [x * sx + tx, y * sy + ty];
   });
 });
-// Un anneau qui franchit l'antimeridien (Russie, Fidji, Antarctique) est rendu continu :
-// la longitude depasse alors 180, et la partie hors carte est coupee au dessin.
+// A ring that crosses the antimeridian (Russia, Fiji, Antarctica) is made continuous:
+// the longitude then exceeds 180, and the part off the map is cut when drawing.
 const unwrap = (points) => {
   const out = [];
   let shift = 0;
@@ -101,7 +101,7 @@ const ring = (indexes) => {
       if (!last || last[0] !== p[0] || last[1] !== p[1]) points.push(p);
     }
   }
-  // Deux decimales : 0,01 degre, bien moins qu'un pixel a l'echelle d'un tableau de bord.
+  // Two decimals: 0.01 degree, much less than a pixel at the scale of a dashboard.
   return unwrap(points).flatMap(([lon, lat]) => [+lon.toFixed(2), +lat.toFixed(2)]);
 };
 const ringsOf = (geometry) => (geometry.type === 'Polygon' ? [geometry.arcs] : geometry.arcs).flatMap((polygon) => polygon.map(ring));
@@ -113,7 +113,7 @@ for (const geometry of topo.objects.countries.geometries) {
   const name = geometry.properties.name;
   const target = MERGE[norm(name)];
   if (target) {
-    // Le pays d'accueil peut venir apres dans le fichier : on fusionne a la fin.
+    // The host country may come later in the file: merge at the end.
     pending.push({ name, target, rings: ringsOf(geometry) });
     continue;
   }
@@ -142,11 +142,11 @@ const unknown = list.filter((c) => !c.a2);
 const points = list.reduce((n, c) => n + c.rings.reduce((m, r) => m + r.length / 2, 0), 0);
 
 const lines = list.map((c) => `  ${JSON.stringify(c)},`).join('\n');
-const source = `// Fichier fabrique par tools/build-world.mjs : ne pas le modifier a la main.
-// Contours des pays, d'apres Natural Earth 110m (domaine public) par world-atlas (licence ISC).
-// Chaque pays : id (ISO 3166-1 numerique), a2 (ISO 3166-1 alpha-2), name (Natural Earth), en et fr
-// (noms de la table des regions), alt (autres noms courants), rings (anneaux de [longitude, latitude]
-// aplatis ; un anneau qui franchit l'antimeridien depasse 180).
+const source = `// File built by tools/build-world.mjs: do not edit it by hand.
+// Outlines of countries, from Natural Earth 110m (public domain) through world-atlas (ISC licence).
+// Each country: id (ISO 3166-1 numeric), a2 (ISO 3166-1 alpha-2), name (Natural Earth), en and fr
+// (names from the region table), alt (other common names), rings (rings of [longitude, latitude],
+// flattened; a ring that crosses the antimeridian exceeds 180).
 window.urbexWorld = {
   countries: [
 ${lines}

@@ -2,7 +2,7 @@
   import { tr } from './i18n.js';
   import { fmt, fmtAxis, fmtTick, fmtTime, ticks } from './format.js';
 
-  // fields : colonnes renvoyées par Splunk ; rows : lignes (valeurs en texte).
+  // fields: columns returned by Splunk; rows: rows (values as text).
   let { fields, rows } = $props();
 
   let width = $state(800);
@@ -14,7 +14,7 @@
   let overTime = $derived(visible[0] === '_time');
   let measures = $derived(visible.slice(1).filter((f) => rows.some((r) => isNumber(r[f]))));
 
-  // Courbes : 8 séries au plus, le reste est additionné dans « Autres ».
+  // Lines: 8 series at most, the rest is added into "Others".
   let series = $derived.by(() => {
     const value = (r, f) => (isNumber(r[f]) ? Number(r[f]) : null);
     const make = (name, values, i) => ({ name, values, color: `var(--series-${i + 1})` });
@@ -24,7 +24,7 @@
     return [...kept, make(tr('Other'), rest, 7)];
   });
 
-  // Barres : une seule mesure à la fois, pour ne pas mélanger les unités.
+  // Bars: only one measure at a time, so as not to mix units.
   let measure = $derived(measures.includes(chosen) ? chosen : measures[0]);
   let bars = $derived(rows.slice(0, 30).map((r) => ({ label: String(r[visible[0]] ?? ''), value: Number(r[measure]) || 0 })));
   let barMax = $derived(Math.max(...bars.map((b) => Math.abs(b.value)), 0) || 1);

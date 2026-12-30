@@ -1,12 +1,12 @@
-// Le texte d'une Suite pendant qu'on l'écrit : ses couleurs, et ce qui peut suivre le curseur.
-// Il est souvent incomplet ou faux : rien ici n'échoue, contrairement à la lecture de page.js.
+// The text of a Suite while it is being written: its colours, and what may follow the cursor.
+// It is often incomplete or wrong: nothing here fails, unlike the reading of page.js.
 import { complete } from '../complete.js';
 import { splitPipe } from '../requete.js';
 import { ATTRIBUTES, CHARTS, EVERY, MODIFIER, WIDTHS } from './page.js';
 
 const COMPONENTS = Object.keys(ATTRIBUTES).filter((c) => c !== 'suite' && c !== 'page');
 
-/** Parties du texte : `from` début, `body` fin de l'en-tête, `to` fin. */
+/** Parts of the text: `from` start, `body` end of the header, `to` end. */
 export function sections(source) {
   const all = [{ kind: 'suite', from: 0, body: 0 }];
   for (const m of source.matchAll(/^(===|---)(?=\s|$)(?:[ \t]+([\w-]*))?.*$/gm)) {
@@ -21,7 +21,7 @@ const HEADER = /(\w+)(=)("[^"]*"?|[^\s"]*)/g;
 const SEARCH = /(?<comment>```[\s\S]*?(?:```|$))|(?<string>"(?:[^"\\]|\\[\s\S])*"?)|(?<macro>`[^`]*`?)|(?<param>\$\$|\$[\w.]+\$)|(?<pipe>[|[])(?<gap>\s*)(?<command>[a-z]\w*)?|\b(?<word>and|or|not|by|as|in|over|where)\b|(?<field>[\w.]+)(?=\s*!?=)/gi;
 const PARAM = /(?<param>\$\$|\$[\w.]+\$)/g;
 
-/** Morceaux du texte, [genre, texte] ; mis bout à bout ils redonnent le texte. */
+/** Pieces of the text, [kind, text]; put end to end they give the text back. */
 export function paint(source) {
   const out = [];
   const put = (kind, text) => text && out.push([kind, text]);
@@ -60,20 +60,20 @@ export function paint(source) {
 
 const unique = (list) => [...new Set(list)];
 
-/** Colonnes qu'une recherche nomme : ce qui suit `by`, `as`, `table`, `fields`, `top`. */
+/** Columns a search names: what follows `by`, `as`, `table`, `fields`, `top`. */
 export function columns(query) {
   const lists = [...query.matchAll(/\b(?:by|over|table|fields|top|rare)\s+([^|[\]]+)/gi)].flatMap((m) => m[1].split(/[\s,]+/));
   const names = [...query.matchAll(/\bas\s+"?([\w.]+)/gi)].map((m) => m[1]);
   return unique([...lists, ...names, ...(/\b(count|top|rare)\b(?!\s*\(?\w*\)?\s+as\b)/i.test(query) ? ['count'] : [])]).filter((n) => /^[a-z_][\w.]*$/i.test(n) && !/^(as|by|over|limit|count\(.*)$/i.test(n));
 }
 
-// Après ces commandes, les champs des événements n'existent plus.
+// After these commands, the fields of the events no longer exist.
 const TRANSFORMS = /\|\s*(stats|chart|timechart|geostats|top|rare|table|xyseries|transpose)\b/i;
 const searches = (kind) => !['suite', 'page', 'text', 'tab', 'include'].includes(kind);
 
 /**
- * Recherche qui dit quels champs ont les événements visés au curseur, et sa période ; null s'il n'y a
- * rien à regarder. Le mot en cours d'écriture, les paramètres et les sous-recherches n'y filtrent pas.
+ * Search that says which fields the events targeted at the cursor have, and its time range; null if there is
+ * nothing to look at. The word being written, the parameters and the subsearches do not filter there.
  */
 export function sampleOf(source, cursor) {
   const all = sections(source);
@@ -93,7 +93,7 @@ export function sampleOf(source, cursor) {
     .replace(/(\bNOT\s+)?[\w.]+\s+IN\s*\([^()]*\$\w+\$[^()]*\)/gi, '*')
     .replace(/(\bNOT\s+)?([\w.]+\s*(!=|[<>]=?|=)\s*)?\$\w+\$/gi, '*')
     .replace(/\$\$/g, () => '$').replace(/\s+/g, ' ')
-    // Une étoile finale ne change rien, mais ferait une autre recherche.
+    // A final star changes nothing, but would make another search.
     .replace(/(?<!\b(OR|AND|NOT))( \*)+ ?$/i, '').trimEnd();
   if (!base.replace(/\b(AND|OR|NOT)\b|[\s*()]/g, '') || base.split('"').length % 2 === 0) return null;
   const page = all.findLast((s, i) => i <= index && s.kind === 'page');
@@ -101,24 +101,24 @@ export function sampleOf(source, cursor) {
   return { search: `search ${base} | head 500 | fieldsummary maxvals=10`, earliest: MODIFIER.test(range ?? '') ? range : '-24h' };
 }
 
-// Champs que Splunk ajoute à tout événement.
+// Fields Splunk adds to every event.
 const OWN = /^(_.*|date_.*|punct|linecount|timestartpos|timeendpos|splunk_server(_group)?|eventtype|tag(::.*)?)$/;
 
-/** Champs vus par cette recherche, les plus fréquents d'abord, avec leurs valeurs courantes. */
+/** Fields seen by this search, the most frequent first, with their common values. */
 export function seenIn(rows) {
   const kept = rows.filter((r) => /^[a-z][\w.]*$/i.test(r.field) && !OWN.test(r.field) && Number(r.count) > 0).sort((a, b) => b.count - a.count);
   return Object.fromEntries(kept.map((r) => {
     let modes = [];
-    try { modes = JSON.parse(r.values).filter((v) => String(v.value).length <= 80); } catch { /* sans valeurs */ }
+    try { modes = JSON.parse(r.values).filter((v) => String(v.value).length <= 80); } catch { /* without values */ }
     return [r.field, { modes }];
   }));
 }
 
 const RANGES = ['-15m', '-1h', '-24h', '-7d', '-30d', '@d'];
-// Écriture d'un attribut : sans guillemets quand sa valeur se choisit dans une liste.
+// Writing of an attribute: without quotes when its value is chosen from a list.
 const BARE = { type: 'type=', range: 'range=', name: 'name=', multiple: 'multiple=yes ', width: 'width=', page: 'page=' };
 
-/** Propositions au curseur : { start, items: [{ label, insert, back }] }, `back` : recul du curseur après l'ajout. `pages` : celles de la dernière version juste ; `asked` : demandé au clavier ; `seen` : les champs des données. */
+/** Suggestions at the cursor: { start, items: [{ label, insert, back }] }, `back`: how far the cursor steps back after the addition. `pages`: those of the last correct version; `asked`: asked with the keyboard; `seen`: the fields of the data. */
 export function suggest(source, cursor, known = {}, pages = [], asked = false, seen = {}) {
   const all = sections(source);
   const index = all.findLastIndex((s) => s.from <= cursor);
@@ -141,14 +141,14 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
   const inputs = page.filter((s) => s.kind === 'input').map((s) => source.slice(s.from, s.body).match(/\bname="?(\w+)/)?.[1]).filter(Boolean);
   const fieldsOf = (s) => (source.slice(s.from, s.body).match(/\bfields="?([^"\n]*)/)?.[1] ?? '').split(',').map((f) => f.trim()).filter(Boolean);
   const typedHere = here.kind === 'write' ? fieldsOf(here) : [];
-  // Le bloc qu'un `field` décrit.
+  // The block a `field` describes.
   const writer = here.kind === 'field' && all.slice(0, index).findLast((s) => s.kind !== 'field');
   const used = page.length ? [...source.slice(page[0].from, page.at(-1).to).matchAll(/\$([a-z_]\w*)\$/gi)].map((m) => m[1]) : [];
-  // Ceux des pages incluses ne sont pas écrits ici.
+  // Those of the included pages are not written here.
   const read = pages.find((p) => p.name === page[0]?.name);
   const given = read ? [...read.inputs.map((i) => i.name), ...read.names] : [];
   const parameters = unique([...typedHere, ...inputs, ...used, ...given]).map((n) => `$${n}$`);
-  // Un « $ » sans son pareil sur la ligne ouvre un paramètre.
+  // A "$" without its match on the line opens a parameter.
   const opened = line.split('$').length % 2 === 0 && line.match(/\$[\w.]*$/)?.[0];
 
   const rowFields = () => {
@@ -184,11 +184,11 @@ export function suggest(source, cursor, known = {}, pages = [], asked = false, s
   const bodies = all.filter((s) => searches(s.kind)).map((s) => source.slice(s.body, s.to));
   const fields = unique(bodies.flatMap((b) => [...columns(b), ...[...b.matchAll(/\b([a-z_][\w.]*)\s*!?=/gi)].map((m) => m[1])]));
   const before = source.slice(here.body, cursor);
-  // Rien n'est encore transformé par la commande en cours d'écriture.
+  // Nothing is transformed yet by the command being written.
   const raw = !TRANSFORMS.test(before.slice(0, before.lastIndexOf('|') + 1));
   const summary = { ...Object.fromEntries(fields.map((f) => [f, {}])), ...(raw && seen) };
   const found = complete(source.slice(here.body, here.to), cursor - here.body, known, summary, asked);
-  // Seul un bloc qui écrit accepte ces commandes.
+  // Only a block that writes accepts these commands.
   const items = found?.items.filter((i) => here.kind === 'write' || !['outputlookup', 'collect'].includes(i.label));
   return items?.length ? { ...found, items, start: found.start + here.body } : null;
 }

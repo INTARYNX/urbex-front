@@ -1,12 +1,12 @@
 <script>
-  // Jeux de données : la liste, ou celui que nomme l'adresse « data=application/modèle/ensemble ».
+  // Datasets: the list, or the one the address "data=application/model/set" names.
   import { tr, trn } from '../i18n.js';
   import { Unauthorized } from '../splunk.js';
   import { get, list } from './api.js';
   import Dataset from './Dataset.svelte';
   import { dataset, tree } from './model.js';
 
-  // `onhash` remplace l'adresse sans nouvelle entrée d'historique.
+  // `onhash` replaces the address without a new history entry.
   let { hash, onhash, onexpired, onsearch, onopen } = $props();
 
   let params = $derived(new URLSearchParams(hash));
@@ -34,7 +34,7 @@
     entry = null;
     guard(async () => {
       if (!app) all = await list();
-      // Un modèle privé n'est visible que dans l'espace de son compte : la liste donne ses droits.
+      // A private model is only visible in the space of its account: the list gives its rights.
       else entry = (await list()).find((e) => e.name === name && e.acl.app === app) ?? (await get({ name, acl: { app, sharing: 'app' } }));
     });
   });

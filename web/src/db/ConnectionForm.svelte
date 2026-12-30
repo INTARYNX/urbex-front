@@ -1,5 +1,5 @@
 <script>
-  // Une connexion et, au besoin, son compte.
+  // A connection and, if needed, its account.
   import { tr } from '../i18n.js';
   import { zoneNames } from '../zone.js';
   import { save } from './api.js';
@@ -33,7 +33,7 @@
     await guard(async () => {
       if (!identity) {
         await save('identities', '', { name: account.trim(), username: username.trim(), password });
-        // Si la suite échoue, le compte existe déjà : ne pas le créer deux fois.
+        // If what follows fails, the account already exists: do not create it twice.
         identities = [...identities, { name: account.trim() }];
         identity = account.trim();
       }

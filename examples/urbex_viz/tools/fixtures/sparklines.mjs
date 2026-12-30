@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension sparklines.
+// Test data of the sparklines extension.
 const series = (base, n, amp) => Array.from({ length: n }, (_, i) =>
   String(Number((base + amp * Math.sin(i / 1.7 + base) + i * amp * 0.08).toFixed(1))));
 const mainRows = [

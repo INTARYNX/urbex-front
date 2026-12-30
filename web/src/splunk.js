@@ -1,4 +1,4 @@
-// Client minimal de l'API REST Splunk (recherche v2).
+// Minimal client of the Splunk REST API (search v2).
 import { tr } from './i18n.js';
 import { modulesOf } from './module.js';
 import { setZone } from './zone.js';
@@ -14,7 +14,7 @@ export const logout = () => {
   sessionStorage.removeItem(KEY);
 };
 
-/** `file` : un fichier, envoyé tel quel comme corps de l'appel. */
+/** `file`: a file, sent as it is as the body of the call. */
 export async function call(path, { method = 'GET', params = {}, signal, file } = {}) {
   const data = new URLSearchParams({ output_mode: 'json' });
   for (const [k, v] of Object.entries(params)) for (const one of [v].flat()) data.append(k, one);
@@ -26,7 +26,7 @@ export async function call(path, { method = 'GET', params = {}, signal, file } =
   const res = await fetch(inUrl ? `${path}?${data}` : path, { method, headers, body: file ?? (inUrl ? undefined : data), signal });
   const text = await res.text();
   let json = {};
-  try { json = text ? JSON.parse(text) : {}; } catch { /* réponse non JSON */ }
+  try { json = text ? JSON.parse(text) : {}; } catch { /* non-JSON response */ }
   if (res.status === 401) {
     logout();
     throw new Unauthorized(tr('Wrong credentials or expired session.'));
@@ -42,7 +42,7 @@ export async function login(username, password) {
   setZone((await currentContext()).tz);
 }
 
-// Connexion par un fournisseur d'identité, sur urbex. `state` ne quitte pas ce navigateur : sans lui, le code de retour ne vaut rien.
+// Login through an identity provider, on urbex. `state` does not leave this browser: without it, the return code is worth nothing.
 const SAML = '/services/auth/saml';
 const TRIP = 'saml.trip';
 export const singleSignOn = () => fetch(SAML, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : {})).then((r) => r.enabled === true).catch(() => false);
@@ -55,7 +55,7 @@ export async function leaveForSignOn() {
   document.body.append(form);
   form.submit();
 }
-/** Retour du fournisseur : remet l'adresse d'avant et rend de quoi finir ; rien si ce n'en est pas un. */
+/** Return from the provider: puts back the previous address and returns what is needed to finish; nothing if it is not one. */
 export function returning() {
   const code = new URLSearchParams(location.hash.slice(1)).get('saml');
   if (!code) return null;
@@ -72,10 +72,10 @@ export async function finishSignOn({ code, state }) {
   setZone((await currentContext()).tz);
 }
 
-// urbex portable ouvre le navigateur avec un ticket, qui vaut une minute et une fois.
+// Portable urbex opens the browser with a ticket, which is valid for one minute and once.
 const PORTABLE = '/services/auth/portable';
 export const portable = () => fetch(PORTABLE, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : {})).then((r) => r.enabled === true).catch(() => false);
-/** Le ticket de l'adresse, qui l'oublie aussitôt. */
+/** The ticket of the address, which forgets it at once. */
 export function takeTicket() {
   const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket');
   if (ticket) history.replaceState(null, '', location.pathname);
@@ -88,13 +88,13 @@ export async function useTicket(ticket) {
   setZone((await currentContext()).tz);
 }
 
-/** Change le fuseau du compte ; vide : celui du serveur. */
+/** Changes the time zone of the account; empty: that of the server. */
 export async function saveZone(tz) {
   await call(`/services/authentication/users/${encodeURIComponent(await currentUser())}`, { method: 'POST', params: { tz } });
   setZone(tz);
 }
 
-/** Application ouverte à la connexion ; `search` : la recherche. */
+/** Application opened at login; `search`: the search. */
 export const defaultApp = async () => (await currentContext()).defaultApp ?? '';
 export const saveDefaultApp = async (app) => call(`/services/authentication/users/${encodeURIComponent(await currentUser())}`, { method: 'POST', params: { defaultApp: app } });
 
@@ -103,13 +103,13 @@ let user = '';
 
 export const currentContext = async () => (await call('/services/authentication/current-context')).entry[0].content;
 
-/** Compte de la session, lu une fois. */
+/** Account of the session, read once. */
 export async function currentUser() {
   user ||= (await currentContext()).username;
   return user;
 }
 
-// Les macros et objets d'une application ne se voient que dans son espace.
+// The macros and objects of an application are only seen in its space.
 const inApp = async (app, path) => (app ? `/servicesNS/${encodeURIComponent(await currentUser())}/${encodeURIComponent(app)}${path.slice(9)}` : path);
 
 export const normalize = (query) => {
@@ -117,12 +117,12 @@ export const normalize = (query) => {
   return q.startsWith('|') || /^search\s/i.test(q) ? q : `search ${q}`;
 };
 
-/** Lance une recherche et attend sa fin. Retourne le sid et l'état du job. */
+/** Launches a search and waits for its end. Returns the sid and the state of the job. */
 export async function runSearch(search, { earliest, latest }, { signal, onProgress, app, sampleRatio = 1 } = {}) {
   const JOBS = await inApp(app, JOBS_PATH);
   const params = { search, earliest_time: earliest, latest_time: latest, status_buckets: app ? 0 : 300, adhoc_search_level: 'smart' };
   if (sampleRatio > 1) params.sample_ratio = sampleRatio;
-  // Sans signal : il faut le sid pour pouvoir annuler le job côté Splunk.
+  // Without a signal: the sid is needed to be able to cancel the job on the Splunk side.
   const { sid } = await call(JOBS, { method: 'POST', params });
   try {
     for (let delay = 150; ; delay = Math.min(delay * 1.5, 1000)) {
@@ -143,21 +143,21 @@ export async function runSearch(search, { earliest, latest }, { signal, onProgre
 export const getEvents = (sid, offset, count, signal) =>
   call(`${JOBS_PATH}/${sid}/events`, { params: { offset, count }, signal }).then((r) => r.results ?? []);
 
-/** `post` : suite de commandes appliquée aux résultats, sans relancer la recherche. */
+/** `post`: sequence of commands applied to the results, without relaunching the search. */
 export const getResults = async (sid, count, signal, { app, post, offset = 0 } = {}) =>
   call(`${await inApp(app, JOBS_PATH)}/${sid}/results`, { method: post ? 'POST' : 'GET', params: { count, ...(post && { search: post }), ...(offset && { offset }) }, signal }).then((r) => ({
     fields: (r.fields ?? []).map((f) => f.name ?? f),
     rows: r.results ?? [],
   }));
 
-/** Vrai si ce serveur déclare l'index ; une tête de recherche ignore parfois ceux de ses indexeurs. */
+/** True if this server declares the index; a search head sometimes does not know those of its indexers. */
 export const hasIndex = (name) => listIndexes().then((l) => l.includes(name));
 export const listIndexes = () => call('/services/data/indexes', { params: { count: 0 } }).then((r) => r.entry.map((e) => e.name));
 
 export const getFieldSummary = (sid, signal) =>
   call(`${JOBS_PATH}/${sid}/summary`, { params: { top_count: 10, min_freq: 0.05 }, signal }).then((r) => r.fields ?? {});
 
-// Tableaux de bord : vues Simple XML de l'utilisateur, dans l'app « search ».
+// Dashboards: Simple XML views of the user, in the "search" app.
 async function userPath(resource) {
   return `/servicesNS/${encodeURIComponent(await currentUser())}/search/${resource}`;
 }
@@ -167,12 +167,12 @@ export async function createView(name, xml) {
   await call(await viewsPath(), { method: 'POST', params: { name, 'eai:data': xml } });
 }
 
-// Une Suite est une vue comme une autre : son texte la distingue.
-/** Tableaux classiques de toutes les applications visibles. */
+// A Suite is a view like any other: its text tells it apart.
+/** Classic dashboards of all the visible applications. */
 export const listAllViews = () => viewsWhere('eai:data!=*urbex-suite*');
 export const listSuites = () => viewsWhere('eai:data=*urbex-suite*');
 
-/** Applications à menu : onglet, pages et accueil de chacune. Un compte qui ne peut pas lister les applications voit leur nom de dossier. */
+/** Applications with a menu: tab, pages and home of each. An account that cannot list the applications sees their folder name. */
 export async function listModules() {
   const every = { count: 0 };
   const { entry: navs = [] } = await call('/servicesNS/-/-/data/ui/nav', { params: every });
@@ -182,7 +182,7 @@ export async function listModules() {
     listAllViews(),
     listSuites(),
   ]);
-  // Les pages propres à Splunk Web et Dashboard Studio ne s'affichent pas ici.
+  // Pages specific to Splunk Web and Dashboard Studio are not shown here.
   return modulesOf(navs, apps, [...boards.filter((v) => v.drawable), ...suites.map((s) => ({ ...s, suite: true }))]);
 }
 
@@ -192,11 +192,11 @@ async function viewsWhere(content) {
   return entry.map((e) => ({ name: e.name, app: e.acl?.app ?? 'search', owner: e.acl?.owner, mine: e.acl?.sharing === 'user', writable: !!e.acl?.can_write && e.content.version !== '2', drawable: e.content.version !== '2' && e.content.rootNode !== 'view', title: e.content.label || e.name }));
 }
 
-// Une vue partagée se modifie dans l'espace « nobody » de son application, une privée dans celui de son compte.
+// A shared view is modified in the "nobody" space of its application, a private one in that of its account.
 const viewPath = ({ name, acl }) =>
   `/servicesNS/${encodeURIComponent(acl.sharing === 'user' ? acl.owner : 'nobody')}/${encodeURIComponent(acl.app)}/data/ui/views/${encodeURIComponent(name)}`;
 
-/** Une vue : son nom, son texte et ses droits. Les fonctions suivantes la prennent telle quelle. */
+/** A view: its name, its text and its rights. The following functions take it as it is. */
 export async function getView(app, name) {
   const { entry: [e] } = await call(await inApp(app, `/services/data/ui/views/${encodeURIComponent(name)}`));
   return { name: e.name, xml: e.content['eai:data'], acl: e.acl };
@@ -207,14 +207,14 @@ export async function saveView(view, xml) {
 }
 export const removeView = (view) => call(viewPath(view), { method: 'DELETE' });
 
-/** `sharing` : user, app ou global. Rend la vue avec ses nouveaux droits. */
+/** `sharing`: user, app or global. Returns the view with its new rights. */
 export async function shareView(view, sharing, { read, write }) {
   const perms = sharing === 'user' ? {} : { 'perms.read': read.join(','), 'perms.write': write.join(',') };
   const { entry: [e] } = await call(`${viewPath(view)}/acl`, { method: 'POST', params: { owner: view.acl.owner, sharing, ...perms } });
   return { ...view, acl: e.acl };
 }
 
-/** Rôles du serveur, ou ceux du compte s'il ne peut pas les lister. */
+/** Roles of the server, or those of the account if it cannot list them. */
 export async function listRoles() {
   try {
     return (await call('/services/authorization/roles', { params: { count: 0 } })).entry.map((e) => e.name);
@@ -231,7 +231,7 @@ export async function savedSearch(app, name, signal) {
   return { query: c.search, earliest: c['dispatch.earliest_time'] ?? '', latest: c['dispatch.latest_time'] ?? '' };
 }
 
-// Alertes : recherches planifiées de Splunk, marquées par leur description.
+// Alerts: Splunk scheduled searches, marked by their description.
 const MARK = 'urbex-front';
 const savedPath = async (name) => `${await userPath('saved/searches')}${name ? `/${encodeURIComponent(name)}` : ''}`;
 
@@ -262,7 +262,7 @@ export async function deleteAlert(name) {
   await call(await savedPath(name), { method: 'DELETE' });
 }
 
-/** Déclenchements conservés par Splunk, du plus récent au plus ancien. */
+/** Triggers kept by Splunk, from the most recent to the oldest. */
 export async function firedAlerts(name) {
   const path = `${await userPath('alerts/fired_alerts')}/${encodeURIComponent(name)}`;
   try {
@@ -270,11 +270,11 @@ export async function firedAlerts(name) {
     return entry.map((e) => Number(e.content.trigger_time)).sort((a, b) => b - a);
   } catch (e) {
     if (e instanceof Unauthorized) throw e;
-    return []; // Splunk répond 404 tant que l'alerte n'a jamais été déclenchée.
+    return []; // Splunk answers 404 as long as the alert has never been triggered.
   }
 }
 
-// Valeurs connues, pour la complétion.
+// Known values, for completion.
 export async function metadata(signal) {
   const indexes = call('/services/data/indexes', { params: { count: 0 }, signal })
     .then((r) => r.entry.map((e) => e.name).filter((n) => !n.startsWith('_')));

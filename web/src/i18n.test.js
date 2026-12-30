@@ -1,4 +1,4 @@
-// Chaque texte du code a sa traduction, et aucune traduction n'est orpheline.
+// Each text of the code has its translation, and no translation is orphaned.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';

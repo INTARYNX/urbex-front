@@ -4,7 +4,7 @@
   import { blank, slug, withPanel } from './simplexml/edit.js';
   import { TYPES } from './simplexml/options.js';
 
-  // search : { query, earliest, latest, kind } de la dernière recherche exécutée ; `title` et `type` proposent le panneau.
+  // search: { query, earliest, latest, kind } of the last search run; `title` and `type` propose the panel.
   let { search, onopen } = $props();
 
   let open = $state(false);
@@ -38,10 +38,10 @@
     event.preventDefault();
     busy = true;
     error = '';
-    // Des événements se comptent pour donner une courbe ou un nombre.
+    // Events are counted to give a curve or a number.
     const counting = { chart: ' | timechart count', single: ' | stats count' }[type];
     const query = search.kind === 'events' && counting ? search.query + counting : search.query;
-    // « $ » introduit un jeton : il se double.
+    // "$" introduces a token: it is doubled.
     const plain = (text) => text.replaceAll('$', () => '$$');
     const settings = { title: plain(title), query: plain(query), earliest: search.earliest, latest: search.latest };
     try {

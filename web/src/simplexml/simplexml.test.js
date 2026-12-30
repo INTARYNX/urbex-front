@@ -1,4 +1,4 @@
-// Réponses relevées sur Splunk Enterprise 10.9 avec un tableau d'essai.
+// Answers observed on Splunk Enterprise 10.9 with a test dashboard.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { evaluate, matches, relativeTime, strftime } from './evaluate.js';

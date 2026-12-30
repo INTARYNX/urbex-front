@@ -1,29 +1,29 @@
-// La liste d'un champ : ses valeurs, ou celles de sa recherche, relancée quand elle change.
+// The list of a field: its values, or those of its search, relaunched when it changes.
 import * as splunk from '../splunk.js';
 import { choices } from './page.js';
 import { prepare, results } from './run.js';
 
-/** `read` rend { input, range, get, defaults, written }. À appeler pendant la création du composant. */
+/** `read` returns { input, range, get, defaults, written }. To be called during the creation of the component. */
 export function createList(read, onexpired) {
   let found = $state.raw(null);
   let error = $state('');
 
   const input = $derived(read().input);
-  // Une liste qui dépend d'un autre champ attend qu'il soit rempli.
+  // A list that depends on another field waits for it to be filled.
   const ready = $derived(input.uses.every((n) => read().get(n)));
   const query = $derived.by(() => {
     const { range, get, defaults } = read();
     if (!input.query || !ready || range.error) return {};
     try { return { text: prepare(input.query, get, defaults) }; } catch (e) { return { failure: e.message }; }
   });
-  // Des textes, pour ne relancer la liste que si l'un d'eux change.
+  // Texts, to relaunch the list only if one of them changes.
   const text = $derived(query.text);
   const earliest = $derived(read().range.earliest);
   const latest = $derived(read().range.latest);
   const written = $derived(read().written);
 
   $effect(() => {
-    // Une écriture a pu changer la liste.
+    // A write may have changed the list.
     void written;
     found = null;
     error = '';

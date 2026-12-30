@@ -1,11 +1,11 @@
 <!--
-  pareto : un diagramme de Pareto : barres triées par valeur décroissante et courbe du cumul en pourcentage.
-  Champs :  catégorie, valeur. Les valeurs nulles ou négatives sont ignorées.
-  Options : unit (écrit après les valeurs), limit (nombre maximal de barres, défaut 20 ; le reste est regroupé
-            dans « Autres »), threshold (seuil en pourcentage, défaut 80), color (1 à 8, défaut 1),
-            set (nom d'un jeton confié : filtre au clic sur la catégorie),
-            fill (1 : occuper la hauteur fixée par l'auteur).
-  Clic :    la barre, pour le champ de la catégorie (la barre « Autres » envoie la première ligne du groupe).
+  pareto : a Pareto chart : bars sorted by decreasing value and curve of the cumulated percentage.
+  Fields :  category, value. Null or negative values are ignored.
+  Options : unit (written after the values), limit (maximum number of bars, default 20 ; the rest is grouped
+            into "Others"), threshold (threshold in percent, default 80), color (1 to 8, default 1),
+            set (name of an entrusted token : filters on click on the category),
+            fill (1 : take the height set by the author).
+  Click :   the bar, for the category field (the "Others" bar sends the first row of the group).
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>
@@ -35,7 +35,7 @@
     if (!data.length) return empty(t('Il faut des valeurs positives pour un diagramme de Pareto.', 'Positive values are needed for a Pareto chart.'));
     data.sort((a, b) => b.value - a.value || a.idx - b.idx);
 
-    // Regroupe le reste dans « Autres » au-dela de la limite.
+    // Groups the rest into "Others" beyond the limit.
     let lim = Math.round(num(options.limit) ?? 20);
     if (!(lim >= 1)) lim = 20;
     const bars = [];
@@ -56,7 +56,7 @@
     });
     const thr = Math.min(100, Math.max(0, num(options.threshold) ?? 80));
 
-    // Graduations régulières de l'axe des valeurs.
+    // Regular ticks of the value axis.
     const niceStep = (span, count) => {
       if (!(span > 0)) return 1;
       const raw = span / Math.max(1, count);
@@ -93,7 +93,7 @@
     const yBar = (v) => plotBottom - (v / axisMax) * plotH;
     const yCum = (p) => topPad + (1 - p / 100) * plotH;
 
-    // Grille et axe des valeurs.
+    // Grid and value axis.
     lTicks.forEach((v) => {
       const y = yBar(v);
       root.append(svg('line', { class: 'grid', x1: plotLeft, x2: plotLeft + plotW, y1: y, y2: y }));
@@ -101,14 +101,14 @@
     });
     root.append(svg('line', { class: 'axis', x1: plotLeft, x2: plotLeft, y1: topPad, y2: plotBottom }));
     root.append(svg('line', { class: 'axis', x1: plotLeft, x2: plotLeft + plotW, y1: plotBottom, y2: plotBottom }));
-    // Second axe : le cumul en pourcentage, de 0 à 100.
+    // Second axis: the cumulated percentage, from 0 to 100.
     [0, 25, 50, 75, 100].forEach((p) => {
       const y = yCum(p);
       root.append(svg('line', { class: 'axis', x1: plotLeft + plotW, x2: plotLeft + plotW + 3, y1: y, y2: y }));
       root.append(svg('text', { class: 'lbl', x: plotLeft + plotW + 6, y: y + 4, 'text-anchor': 'start' }, p + ' %'));
     });
 
-    // Barres triées par valeur décroissante.
+    // Bars sorted by decreasing value.
     const barColor = theme.colors['series-' + Math.min(8, Math.max(1, Math.round(Number(options.color)) || 1))];
     const barW = Math.max(2, Math.min(56, slot * 0.72));
     bars.forEach((b, i) => {
@@ -120,13 +120,13 @@
       root.append(pickable(rect, b.row, catField, b.name));
     });
 
-    // Ligne de seuil marquée.
+    // Marked threshold line.
     const ty = yCum(thr);
     const thrLabel = t('seuil', 'threshold') + ' ' + pctText(thr);
     root.append(svg('line', { x1: plotLeft, x2: plotLeft + plotW, y1: ty, y2: ty, style: 'stroke:var(--critical);stroke-width:1.5;stroke-dasharray:5 4' }));
     root.append(svg('text', { class: 'lbl', x: plotLeft + plotW - 2, y: ty - 5, 'text-anchor': 'end', style: 'paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round' }, thrLabel));
 
-    // Courbe du cumul.
+    // Cumulative curve.
     const pts = bars.map((b, i) => ({ x: plotLeft + slot * (i + 0.5), y: yCum(b.cum), cum: b.cum, name: b.name }));
     if (pts.length > 1) {
       root.append(svg('polyline', { fill: 'none', style: 'stroke:var(--ink);stroke-width:1.75;stroke-linejoin:round', points: pts.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') }));
@@ -137,7 +137,7 @@
       root.append(dot);
     });
 
-    // Étiquettes des catégories.
+    // Category labels.
     bars.forEach((b, i) => {
       const cx = plotLeft + slot * (i + 0.5);
       let maxC;

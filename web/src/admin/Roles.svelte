@@ -8,7 +8,7 @@
   let all = $state.raw(null);
   let names = $state.raw([]);
   let abilities = $state.raw([]);
-  /** Rôle en cours de réglage ; `{}` : un nouveau. */
+  /** Role being set; `{}`: a new one. */
   let edited = $state.raw(null);
   let draft = $state({});
   let filter = $state('');
@@ -26,7 +26,7 @@
 
   const choices = $derived(edited ? patterns(names, [...(edited.srchIndexesAllowed ?? []), ...(edited.srchIndexesDefault ?? [])]) : []);
   const parents = $derived((all ?? []).filter((r) => draft.imported_roles?.includes(r.name)));
-  /** Ce que donnent déjà les rôles cochés, et les leurs. */
+  /** What the ticked roles already give, and their own. */
   const from = (field) => [...new Set(parents.flatMap((r) => [...(r[field] ?? []), ...(r[`imported_${field}`] ?? [])]))];
   const inherited = $derived(from('capabilities'));
   const given = $derived(from('srchIndexesAllowed'));
@@ -39,7 +39,7 @@
     if (!role.name) draft.imported_roles = ['user'];
   }
 
-  // Sans `bind:group` : posé dans un extrait commun, il mêle les listes entre elles.
+  // Without `bind:group`: put in a shared snippet, it mixes the lists together.
   const tick = (field, value, on) => (draft[field] = on ? [...draft[field], value] : draft[field].filter((v) => v !== value));
 
   async function submit(event) {

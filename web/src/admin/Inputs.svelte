@@ -1,5 +1,5 @@
 <script>
-  // Ce que le serveur lit, lance ou reçoit : fichiers, ports, scripts et jetons de la collecte HTTP.
+  // What the server reads, runs or receives: files, ports, scripts and HTTP collector tokens.
   import { tr } from '../i18n.js';
   import { fmt } from '../format.js';
   import { collector, indexes, inputs, removeInput, saveCollector, saveInput, switchInput } from './api.js';
@@ -7,7 +7,7 @@
 
   let { can, guard, onsearch } = $props();
 
-  // Paramètre de l'API → clé rendue par le serveur.
+  // API parameter → key returned by the server.
   const common = { index: 'index', sourcetype: 'sourcetype' };
   const port = { ...common, connection_host: 'connection_host', host: 'host' };
   const kinds = [
@@ -21,7 +21,7 @@
   let all = $state.raw(null);
   let http = $state.raw(null);
   let known = $state.raw([]);
-  /** Entrée en cours de réglage : `{ kind, old }`, `old` vide pour une nouvelle. */
+  /** Input being set: `{ kind, old }`, `old` empty for a new one. */
   let edited = $state.raw(null);
   let draft = $state({});
   let opening = $state.raw(null);
@@ -58,7 +58,7 @@
       const values = changed(draft, before);
       if (Array.isArray(values.indexes)) values.indexes = values.indexes.join(',');
       if ('useACK' in values) values.useACK = values.useACK ? 1 : 0;
-      // Splunk veut l'index avec la liste des index permis.
+      // Splunk wants the index along with the list of allowed indexes.
       if ('indexes' in values) values.index = draft.index;
       if (values.index === '') values.index = 'default';
       if (!old.name && kind.id === 'monitor') values['check-path'] = 1;

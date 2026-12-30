@@ -1,5 +1,5 @@
 <script>
-  // Un jeu de données : ses ensembles à gauche, et le contenu ou l'explorateur de celui qui est choisi.
+  // A dataset: its sets on the left, and the content or the explorer of the chosen one.
   import { tr } from '../i18n.js';
   import { fmt } from '../format.js';
   import TimeRange from '../TimeRange.svelte';
@@ -26,7 +26,7 @@
 
   const address = (set, more = []) => String(new URLSearchParams([['data', `${entry.acl.app}/${entry.name}/${set}`], ...more]));
 
-  // Un compte par racine ; un ensemble sans compte garde sa place vide.
+  // One count per root; a set without a count keeps its place empty.
   $effect(() => {
     const [model, time, app] = [entry.model, range, entry.acl.app];
     const stop = new AbortController();
@@ -38,12 +38,12 @@
         const got = Object.fromEntries(l.map((r) => [r.nodename, Number(r.count)]));
         for (const s of sets) if (s.path === root.name || (d.kind === 'events' && s.path.startsWith(`${root.name}.`))) got[s.path] ??= 0;
         found = { ...found, ...got };
-      }).catch(() => {}); // Le contenu affiche l'erreur de la même recherche.
+      }).catch(() => {}); // The content shows the error of the same search.
     }
     return () => stop.abort();
   });
 
-  /** Enregistre un changement ; rend ce que `change` a rendu, ou `undefined` en cas d'échec. */
+  /** Saves a change; returns what `change` returned, or `undefined` on failure. */
   async function save(change) {
     busy = true;
     let made;

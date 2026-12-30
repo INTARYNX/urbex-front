@@ -1,5 +1,5 @@
 <script>
-  // Une lecture planifiée : la requête, son rythme et l'index où vont ses lignes.
+  // A scheduled read: the query, its pace and the index where its rows go.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import ResultTable from '../ResultTable.svelte';
@@ -50,7 +50,7 @@
   }
 </script>
 
-<!-- Une liste dès que l'essai de la requête a donné ses colonnes. -->
+<!-- A list as soon as the trial of the query has given its columns. -->
 {#snippet column(key, required)}
   {#if result?.fields.length}
     <select bind:value={form[key]} {required}>

@@ -41,7 +41,7 @@
   let stacked = $derived(mode !== 'default' && type !== 'line');
 
   const stackable = (s) => !s.line;
-  /** Bas et haut de chaque valeur : empilés, ou depuis zéro. */
+  /** Bottom and top of each value: stacked, or from zero. */
   let spans = $derived.by(() => {
     const up = rows.map(() => 0);
     const down = rows.map(() => 0);
@@ -77,7 +77,7 @@
     return [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw * 0.999) * mag;
   }
 
-  // Une bande par graphique : une seule, ou une par série si elles sont séparées.
+  // One band per chart: a single one, or one per series if they are separated.
   let bands = $derived(split ? series.map((_, k) => [k]) : [series.map((_, k) => k)]);
   let legend = $derived((opt('legend.placement') ?? 'right') === 'none' || split || (series.length < 2 && !round) ? 'none' : (opt('legend.placement') ?? 'right'));
   const collapsed = (name) => opt(`${name}.visibility`) === 'collapsed';
@@ -96,7 +96,7 @@
   let plot = $derived(Math.max(40, (height - foot) / bands.length - TOP));
   let slot = $derived((bar ? plot : inner) / Math.max(1, rows.length));
   let columns = $derived(series.some((s) => !s.line) && type !== 'area');
-  // Avec des colonnes, chaque ligne a sa case ; sinon le temps donne la position.
+  // With columns, each row has its slot; otherwise time gives the position.
   let x = $derived((i) => left + (columns || !overTime || !span ? slot * (i + 0.5) : (inner * (times[i] - times[0])) / span));
   let every = $derived(Math.max(1, Math.ceil(rows.length / Math.max(1, Math.floor(inner / (overTime ? 90 : tall ? 16 : 1))))));
 
@@ -134,7 +134,7 @@
     const a = series[k].over ? axes[b].side : axes[b].main;
     return (v) => (bar ? left + inner * a.at(v) : TOP + b * (plot + TOP) + plot * (1 - a.at(v)));
   };
-  /** Rectangle d'une barre : groupées, ou empilées avec un filet entre elles. */
+  /** Rectangle of a bar: grouped, or stacked with a gap between them. */
   function box(k, i) {
     const s = spans[k][i];
     if (!s) return null;
@@ -171,7 +171,7 @@
   const point = (a, r) => `${r * Math.sin(a)} ${-r * Math.cos(a)}`;
   const wedge = (s) => (s.part > 0.9999 ? `M0 ${-radius}A${radius} ${radius} 0 1 1 -0.01 ${-radius}Z` : `M0 0L${point(s.start, radius)}A${radius} ${radius} 0 ${s.end - s.start > Math.PI ? 1 : 0} 1 ${point(s.end, radius)}Z`);
 
-  // --- nuages : [série], x, y [, taille]
+  // --- scatter charts: [series], x, y [, size]
   let dots = $derived.by(() => {
     if (!cloud) return null;
     const named = fields.length > (type === 'bubble' ? 3 : 2) || !rows.some((r) => isNumber(r[fields[0]]));
@@ -188,7 +188,7 @@
     return { fx, fy, fs, groups, list, sx: scale('x'), sy: scale('y'), r: (d) => (type === 'bubble' ? 4 + 22 * Math.sqrt(d.size / top) : 4) };
   });
 
-  // --- jauges : valeur et bornes, par options ou par la commande `gauge`
+  // --- gauges: value and bounds, by options or by the `gauge` command
   let dial = $derived.by(() => {
     if (!gauge) return null;
     const given = numbers(opt('chart.rangeValues'));

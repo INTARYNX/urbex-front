@@ -8,13 +8,13 @@
 
   let all = $state.raw(null);
   let known = $state.raw([]);
-  /** Compte en cours de réglage ; `{}` : un nouveau. */
+  /** Account being set; `{}`: a new one. */
   let edited = $state.raw(null);
   let draft = $state({});
   let password = $state('');
   let oldpassword = $state('');
   let busy = $state(false);
-  /** Compte tenu par un annuaire : seul son fuseau se règle ici. */
+  /** Account held by a directory: only its time zone is set here. */
   const held = (u) => Boolean(u.type) && u.type !== 'Splunk';
 
   const load = async () => ([all, known] = await Promise.all([users(), roles().then((l) => l.map((r) => r.name))]));

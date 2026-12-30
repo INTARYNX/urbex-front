@@ -1,13 +1,13 @@
-// Verifie chaque extension sans navigateur : elles doivent se dessiner sans erreur avec des donnees d'essai.
-//   node tools/check.mjs             toutes les extensions
-//   node tools/check.mjs heatmap     une seule
-// Chaque extension a ses donnees d'essai dans tools/fixtures/<nom>.mjs (facultatif).
+// Checks each extension without a browser: they must draw without error with test data.
+//   node tools/check.mjs             all the extensions
+//   node tools/check.mjs heatmap     only one
+// Each extension has its test data in tools/fixtures/<name>.mjs (optional).
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-// jsdom est celui du front (web/node_modules).
+// jsdom is that of the front (web/node_modules).
 const require = createRequire(new URL('../../../web/package.json', import.meta.url));
 const { JSDOM, VirtualConsole } = require('jsdom');
 
@@ -23,7 +23,7 @@ const COLORS = {
 };
 const DARK = { ...COLORS, page: '#0b0b0b', surface: '#191919', ink: '#efefef', 'ink-soft': '#9c9c9c', grid: '#303030', axis: '#474747' };
 
-// Regles de la doc des extensions, verifiees sur le texte du fichier.
+// Rules of the extensions doc, checked on the text of the file.
 const FORBIDDEN = [
   [/innerHTML|insertAdjacentHTML|outerHTML\s*=/, 'ecrit avec innerHTML : les donnees passent par textContent'],
   [/\bfetch\s*\(|XMLHttpRequest|EventSource|WebSocket|sendBeacon/, 'appelle le reseau : le cadre le refuse'],
@@ -61,7 +61,7 @@ function run(name, source, scenario) {
       pretendToBeVisual: true,
       virtualConsole,
       beforeParse(window) {
-        // Les fichiers de l'application que l'extension charge par une adresse relative.
+        // The files of the application the extension loads by a relative address.
         for (const [, file] of source.matchAll(/<script src="([^"?]+)[^"]*"/g)) window.eval(readFileSync(path.join(dir, file), 'utf8'));
         Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
         Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
@@ -110,7 +110,7 @@ function run(name, source, scenario) {
       }
     }
   }
-  // Un second dessin, plus etroit : l'extension doit suivre la largeur.
+  // A second drawing, narrower: the extension must follow the width.
   try {
     Object.defineProperty(window, 'innerWidth', { value: 380, configurable: true });
     draw(state);
@@ -121,8 +121,8 @@ function run(name, source, scenario) {
   return problems;
 }
 
-// Epreuves de robustesse : mille lignes, valeurs manquantes, textes dans un nombre, negatifs, multivaleurs,
-// dates en secondes, libelles tres longs, puis noms de champs avec espaces et parentheses.
+// Robustness trials: a thousand rows, missing values, texts in a number, negatives, multivalues,
+// dates in seconds, very long labels, then field names with spaces and parentheses.
 function stress(scenario, rename) {
   const base = scenario.rows ?? [];
   const fields = scenario.fields ?? [];
@@ -161,7 +161,7 @@ for (const file of files) {
     const loaded = (await import(pathToFileURL(fixtureFile).href)).default;
     scenarios = Array.isArray(loaded) ? loaded : [loaded];
   }
-  // Toute extension doit aussi survivre a un resultat vide, a des valeurs degradees et a des noms de champs etranges.
+  // Every extension must also survive an empty result, degraded values and strange field names.
   const first = scenarios[0] ?? {};
   scenarios = [...scenarios,
     { ...first, label: 'resultat vide', rows: [], expect: undefined, clicks: undefined },

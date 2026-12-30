@@ -6,7 +6,7 @@
   import { parse } from './simplexml/parse.js';
   import { suiteHash } from './suite/page.js';
 
-  // `current` : « application/nom » du tableau ouvert. `module` : son application a son propre onglet.
+  // `current`: "application/name" of the open dashboard. `module`: its application has its own tab.
   let { current = $bindable(''), params = $bindable(new URLSearchParams()), module = false, onexpired, onsearch, onsuite } = $props();
 
   let views = $state.raw([]);
@@ -40,7 +40,7 @@
   };
   guard(reload);
 
-  /** Crée une vue par fichier .xml choisi, dans l'application « search » de l'utilisateur. */
+  /** Creates one view per chosen .xml file, in the user's "search" application. */
   async function importFiles(event) {
     const input = event.currentTarget;
     const files = [...input.files];
@@ -67,7 +67,7 @@
 
   function navigate({ app, name, params: next, blank: aside }) {
     if (!aside) {
-      // Une entrée d'historique de plus : le retour revient à ce tableau.
+      // One more history entry: going back returns to this dashboard.
       history.pushState(null, '');
       return open(app, name, next);
     }

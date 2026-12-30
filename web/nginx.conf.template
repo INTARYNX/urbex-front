@@ -5,9 +5,9 @@ server {
     gzip on;
     gzip_types text/css application/javascript application/json;
 
-    # API REST de Splunk (certificat auto-signé sur le réseau interne).
+    # Splunk's REST API (self-signed certificate on the internal network).
     location ~ ^/services(NS)?/ {
-        # L'archive d'une application passe par ici.
+        # The archive of an application goes through here.
         client_max_body_size 128m;
         set $splunk ${SPLUNK_URL};
         proxy_pass $splunk;
@@ -15,15 +15,15 @@ server {
         proxy_read_timeout 300s;
     }
 
-    # Retour d'un fournisseur d'identité SAML, sur urbex.
+    # Return from a SAML identity provider, on urbex.
     location ^~ /saml/ {
         set $splunk ${SPLUNK_URL};
         proxy_pass $splunk;
         proxy_ssl_verify off;
     }
 
-    # Fichiers que les apps publient pour leurs tableaux. Ouverts seuls, ils
-    # n'atteignent pas la session du front.
+    # Files apps publish for their dashboards. Opened on their own, they
+    # do not reach the session of the front.
     location ^~ /en-US/static/app/ {
         set $splunk_web ${SPLUNK_WEB_URL};
         proxy_pass $splunk_web;

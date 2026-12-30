@@ -1,5 +1,5 @@
 <script>
-  // Un champ de la page : son choix va dans l'adresse. Une liste vient de `values` ou d'une recherche.
+  // A field of the page: its choice goes into the address. A list comes from `values` or from a search.
   import { tr } from '../i18n.js';
   import Choices from './Choices.svelte';
   import { createList } from './list.svelte.js';

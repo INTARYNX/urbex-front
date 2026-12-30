@@ -1,5 +1,5 @@
 <script>
-  // Un composant de la page et sa recherche, lancée une fois : une autre adresse recrée la page.
+  // A component of the page and its search, launched once: another address recreates the page.
   import { tr } from '../i18n.js';
   import { onDestroy, untrack } from 'svelte';
   import * as splunk from '../splunk.js';
@@ -37,14 +37,14 @@
   }
   if (untrack(() => block.query && block.type !== 'write')) run();
 
-  // Le lien se pose sur la première colonne qu'il cite.
+  // The link goes on the first column it cites.
   let href = $derived(block.link && {
     field: [...block.link.matchAll(TOKEN)].find((m) => m[1]?.startsWith('row.'))?.[1].slice(4),
     outside: /^https?:/i.test(block.link),
     of: (row) => linkTo(block.link, (name) => (name.startsWith('row.') ? row[name.slice(4)] : get(name))),
   });
 
-  // Une extension suit le lien de la ligne choisie.
+  // An extension follows the link of the chosen row.
   function follow(row) {
     const to = href?.of(row);
     if (!to) return;

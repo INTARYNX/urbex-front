@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension calendar.
+// Test data of the calendar extension.
 const year = [];
 for (let i = 0; i < 366; i++) {
   const d = new Date(Date.UTC(2024, 0, 1 + i));

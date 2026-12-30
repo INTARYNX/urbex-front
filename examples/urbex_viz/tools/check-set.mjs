@@ -1,7 +1,7 @@
-// Verifie le filtrage au clic : quand l'auteur du tableau confie un jeton, un clic doit appeler urbex.set.
-//   node tools/check-set.mjs          toutes les extensions qui savent filtrer
-//   node tools/check-set.mjs treemap  une seule
-// Une extension sans jeton confie ne doit jamais appeler urbex.set.
+// Checks filtering on click: when the dashboard author entrusts a token, a click must call urbex.set.
+//   node tools/check-set.mjs          all the extensions that can filter
+//   node tools/check-set.mjs treemap  only one
+// An extension without an entrusted token must never call urbex.set.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,7 +27,7 @@ const files = readdirSync(dir)
   .filter((f) => f.endsWith('.html') && (!only.length || only.includes(f.replace(/\.html$/, ''))))
   .filter((f) => /Options[\s\S]*?\bset \([\s\S]*?-->/.test(readFileSync(path.join(dir, f), 'utf8')));
 
-/** Dessine un essai, puis declenche `geste` sur chaque element cliquable jusqu'a un premier effet. */
+/** Draws a trial, then triggers `geste` on each clickable element until a first effect. */
 function run(source, scenario, { lend, gesture }) {
   const calls = [];
   const errors = [];

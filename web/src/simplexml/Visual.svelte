@@ -22,13 +22,13 @@
   const count = Number(def.options.count) || 10;
   const search = createSearch(board, def.search, { events: type === 'event' || type === 'list' ? Math.min(100, count) : 0, rows: type === 'table' ? 5000 : 1000 });
 
-  // Une option dont le jeton manque prend sa valeur par défaut.
+  // An option whose token is missing takes its default value.
   const changed = $derived(board.changes[def.id] ?? {});
   const title = $derived(changed.title ?? def.title);
   let options = $derived(Object.fromEntries(Object.entries({ ...def.options, ...changed.options }).filter(([, v]) => v !== undefined).map(([k, v]) => [k, board.resolve(v)]).filter(([, r]) => !r.missing.length).map(([k, r]) => [k, r.text])));
   let height = $derived(Number.parseInt(options.height ?? options['charting.height']) || undefined);
 
-  // `trellis` : un petit graphique par valeur du champ, ou par mesure.
+  // `trellis`: one small chart per value of the field, or per measure.
   let parts = $derived.by(() => {
     const data = search.data;
     if (!data || !on(options['trellis.enabled']) || !['chart', 'single'].includes(type)) return null;
@@ -40,7 +40,7 @@
     const first = data.fields[0];
     return data.fields.slice(1).filter((f) => !f.startsWith('_')).slice(0, 60).map((f) => ({ name: f, field, data: { fields: [first, f], rows: data.rows } }));
   });
-  // Une même échelle partout, sauf demande contraire.
+  // The same scale everywhere, unless asked otherwise.
   let shared = $derived.by(() => {
     if (!parts || type !== 'chart' || !on(options['trellis.scales.shared'], true)) return null;
     const all = parts.flatMap((p) => p.data.rows.flatMap((r) => p.data.fields.slice(1).map((f) => r[f]))).filter(isNumber).map(Number);
@@ -48,14 +48,14 @@
   });
   const size = $derived({ small: 180, medium: 260, large: 400 }[options['trellis.size']] ?? 260);
 
-  // Sans <drilldown>, un clic ouvre les événements d'où vient la valeur. Une valeur unique le demande par `drilldown=all`.
+  // Without <drilldown>, a click opens the events the value comes from. A single value asks for it with `drilldown=all`.
   const acts = def.drilldown.length > 0;
   let asked = $derived((type === 'chart' ? options['charting.drilldown'] : undefined) ?? options.drilldown ?? (type === 'single' ? 'none' : 'all'));
   let clickable = $derived(asked !== 'none' && (acts || (type !== 'map' && !!search.query)));
   const inPart = (p) => clickable && ((click, fields) => select({ ...click, trellis: { name: p.field ?? '', value: p.name } }, fields));
 
   function select(click, fields) {
-    // La tranche va jusqu'à la suivante quand la recherche ne dit pas sa durée.
+    // The slice goes up to the next one when the search does not say its duration.
     let [from, to] = search.range;
     let bucket = click.span;
     if (bucket && Number(bucket[1]) <= Number(bucket[0])) {
@@ -75,7 +75,7 @@
     const query = drill(search.query, { name, value: row[name], name2, value2: row[name2], row, whole: type === 'table' && asked === 'row', trellis: click.trellis });
     onsearch({ query, earliest: bucket?.[0] ?? (from || '0'), latest: bucket?.[1] ?? (to || 'now') });
   }
-  // Un événement donne la seconde qui commence à son instant.
+  // An event gives the second that starts at its instant.
   function pickEvent(row, name, value) {
     const click = clickContext(row, Object.keys(row), name, name, { iso: true });
     const at = Date.parse(row._time) / 1000;
@@ -99,7 +99,7 @@
     board.styles = [...board.styles, ...styles];
     return source;
   }
-  // <viz type="app.nom"> : ses options portent son nom ; « urbex.tokens » cite les jetons qu'elle peut changer.
+  // <viz type="app.name">: its options carry its name; "urbex.tokens" cites the tokens it may change.
   const own = $derived(Object.fromEntries(Object.entries(options).map(([k, v]) => [k.startsWith(`${def.viz}.`) ? k.slice(def.viz.length + 1) : k, v]).filter(([k]) => !/^(urbex\.tokens|height|drilldown)$/.test(k))));
   const lent = $derived(Object.fromEntries(names(options['urbex.tokens']).map((t) => [t, board.get(t)])));
   const custom = !['chart', 'table', 'single', 'event', 'list', 'map', 'html'].includes(type);

@@ -1,4 +1,4 @@
-// Une Suite s'enregistre dans une vue classique valide : Splunk Web l'ouvre et en montre le texte.
+// A Suite is saved in a valid classic view: Splunk Web opens it and shows its text.
 const MARK = 'urbex-suite';
 const escape = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
@@ -18,7 +18,7 @@ export function wrap(title, source) {
 `;
 }
 
-/** Texte de la Suite que porte une vue ; null si c'est un tableau ordinaire. */
+/** Text of the Suite a view carries; null if it is an ordinary dashboard. */
 export function unwrap(xml) {
   if (!xml.includes(MARK)) return null;
   const doc = new DOMParser().parseFromString(xml, 'text/xml');

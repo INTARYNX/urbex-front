@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension sankey.
+// Test data of the sankey extension.
 const rows = [
   ['Accueil', 'Recherche', '4200'], ['Accueil', 'Panier', '900'], ['Accueil', 'Compte', '600'],
   ['Recherche', 'Panier', '1800'], ['Recherche', 'Compte', '700'], ['Panier', 'Commande', '640'],

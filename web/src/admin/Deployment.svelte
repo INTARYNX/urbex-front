@@ -1,12 +1,12 @@
 <script>
-  // Déploiement : quelles applications vont chercher les forwarders, et où ils en sont.
+  // Deployment: which applications the forwarders fetch, and where they stand.
   import { tr } from '../i18n.js';
   import { fmtTime } from '../format.js';
   import { deployment, forgetClient, mapApp, reloadDeployment, removeClass, saveClass, sendDeploymentApp, unmapApp } from './api.js';
   import { appChanges, classValues, clientConf, draftOf, machines, patternsOf, restarts } from './deployment.js';
   import { reveal } from './values.js';
 
-  /** `server` : le produit, seul urbex reçoit une archive. */
+  /** `server`: the product, only urbex receives an archive. */
   let { can, server, guard } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -17,7 +17,7 @@
   let adding = $state(false);
   let copied = $state(false);
   let host = $state(`${location.hostname}:8089`);
-  /** Classe en cours de réglage ; `{}` : une nouvelle. */
+  /** Class being set; `{}`: a new one. */
   let edited = $state.raw(null);
   let draft = $state({});
 
@@ -64,7 +64,7 @@
     const ok = await change(async () => {
       const values = classValues(draft, old, all.apps);
       if (!old || Object.keys(values).length) await saveClass(old?.name, old ? values : { name, ...values });
-      // Créée, elle se règle ensuite comme les autres si une application est refusée.
+      // Once created, it is then set like the others if an application is refused.
       if (!old) edited = { name };
       for (const app of set) await mapApp(app, name);
       for (const app of remove) await unmapApp(app, name);

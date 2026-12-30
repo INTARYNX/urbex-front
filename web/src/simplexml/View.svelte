@@ -1,6 +1,6 @@
 <script>
   import { tr } from '../i18n.js';
-  // Affiche un tableau Simple XML déjà lu.
+  // Displays an already read Simple XML dashboard.
   import { onMount, tick, untrack } from 'svelte';
   import * as splunk from '../splunk.js';
   import { Board, createSearch } from './board.svelte.js';
@@ -20,14 +20,14 @@
     onnavigate(to);
   }
 
-  // Les saisies ont écrit leurs valeurs initiales pendant leur création.
+  // The inputs wrote their initial values during their creation.
   onMount(() => {
-    // Une saisie qui relance d'elle-même et a déjà une valeur vaut un envoi.
+    // An input that relaunches by itself and already has a value is worth a submit.
     const eager = model.inputs.some((i) => i.submits && (i.type === 'time' || board.get(i.token) !== undefined));
     if (!model.submitButton || model.autoRun || eager) board.submit();
   });
 
-  // Les autres jetons reçus par l'adresse y restent : un retour ou un rechargement les retrouve.
+  // The other tokens received by the address stay there: a return or a reload finds them again.
   const given = untrack(() => [...params].filter(([k]) => !k.startsWith('form.')));
   $effect(() => {
     const out = new URLSearchParams(given);
@@ -41,8 +41,8 @@
     return () => clearInterval(timer);
   });
 
-  // Scripts du tableau. Ils attendent que la page soit dessinée, et ne tournent pas pendant une modification.
-  /** `null` : rien à dire ; sinon les fichiers retenus et les applications à autoriser. */
+  // Scripts of the dashboard. They wait for the page to be drawn, and do not run during an edit.
+  /** `null`: nothing to say; otherwise the files held back and the applications to authorize. */
   let held = $state.raw(null);
   let problems = $state.raw([]);
   let closed = false;
@@ -76,7 +76,7 @@
     };
   });
   $effect(() => {
-    // Lire chaque jeton : le script apprend tout changement.
+    // Read each token: the script learns of every change.
     JSON.stringify([board.draft, board.sent]);
     untrack(() => board.scripts?.pull());
   });
@@ -92,7 +92,7 @@
   }
 
   let missing = $state.raw([]);
-  /** Pose une feuille sur la page le temps du tableau. */
+  /** Puts a stylesheet on the page for the time of the dashboard. */
   function adopt(css) {
     if (!css) return;
     const sheet = new CSSStyleSheet();
@@ -108,7 +108,7 @@
   });
   const own = untrack(() => inlineStyles(model.rows.flatMap((r) => r.panels)));
   let inline = $derived([...own, ...board.styles].map((s) => scoped(board.text(s))).join('\n'));
-  // Les <style> du tableau passent après les fichiers.
+  // The <style> of the dashboard come after the files.
   $effect(() => adopt([files, inline, ...board.sheets].filter(Boolean).join('\n')));
 
   export const refresh = () => board.tick++;

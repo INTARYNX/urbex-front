@@ -1,6 +1,6 @@
-// Distribution des applications aux forwarders : ce que montre le serveur de déploiement, et ce qu'il attend, pareils sur Splunk et urbex.
+// Distribution of applications to forwarders: what the deployment server shows, and what it expects, the same on Splunk and urbex.
 
-/** Motifs d'une liste, dans l'ordre de leurs numéros. */
+/** Patterns of a list, in the order of their numbers. */
 export const patternsOf = (cls, list) =>
   Object.entries(cls ?? {})
     .map(([k, v]) => [k.match(new RegExp(`^${list}\\.(\\d+)$`))?.[1], v])
@@ -14,14 +14,14 @@ export const yes = (v) => v === true || v === 1 || ['1', 'true'].includes(String
 
 const appsOf = (cls, apps) => apps.filter((a) => a.serverclasses.includes(cls.name));
 
-/** Applications de la classe qui redémarrent le forwarder : chacune peut dire autre chose que sa classe. */
+/** Applications of the class that restart the forwarder: each may say something else than its class. */
 export function restarts(cls, apps) {
   const mine = appsOf(cls, apps);
   const some = mine.filter((a) => yes(a.restartSplunkd)).map((a) => a.name);
   return { some, all: mine.length ? some.length === mine.length : yes(cls.restartSplunkd) };
 }
 
-/** Formulaire d'une classe ; sans classe, celui d'une nouvelle. */
+/** Form of a class; without a class, that of a new one. */
 export const draftOf = (cls, apps) => ({
   name: cls?.name ?? '',
   include: patternsOf(cls, 'whitelist').join('\n'),
@@ -31,7 +31,7 @@ export const draftOf = (cls, apps) => ({
   apps: cls ? appsOf(cls, apps).map((a) => a.name) : [],
 });
 
-/** Clés à envoyer pour une classe. Donner un motif remplace les deux listes : elles partent ensemble, ou pas du tout. */
+/** Keys to send for a class. Giving a pattern replaces both lists: they go together, or not at all. */
 export function classValues(draft, cls, apps) {
   const [include, exclude] = [lines(draft.include), lines(draft.exclude)];
   const values = {};
@@ -46,7 +46,7 @@ export function classValues(draft, cls, apps) {
   return values;
 }
 
-/** Applications à ranger dans la classe ou à y régler, avec leur redémarrage s'il ne vient pas d'elle, et celles à en retirer. */
+/** Applications to put in the class or to set there, with their restart if it does not come from it, and those to remove from it. */
 export function appChanges(draft, cls, apps) {
   const old = draftOf(cls, apps);
   const changed = draft.restart !== old.restart;
@@ -58,10 +58,10 @@ export function appChanges(draft, cls, apps) {
   return { set, remove: old.apps.filter((a) => !draft.apps.includes(a)) };
 }
 
-/** Une machine sans nouvelle depuis ce délai est dite silencieuse : trois appels manqués, à une minute par défaut. */
+/** A machine without news for this long is said silent: three missed calls, at one minute by default. */
 const SILENCE = 200;
 
-/** Machines : les silencieuses et celles en échec d'abord, puis par nom. */
+/** Machines: the silent ones and those in failure first, then by name. */
 export const machines = (clients, now) =>
   clients
     .map((c) => {
@@ -73,5 +73,5 @@ export const machines = (clients, now) =>
     })
     .sort((a, b) => b.silent - a.silent || b.failed - a.failed || String(a.hostname).localeCompare(String(b.hostname)));
 
-/** `deploymentclient.conf` à poser dans `etc/system/local` de la machine. */
+/** `deploymentclient.conf` to put in the machine's `etc/system/local`. */
 export const clientConf = (host) => `[deployment-client]\n\n[target-broker:deploymentServer]\ntargetUri = ${host.trim()}\n`;

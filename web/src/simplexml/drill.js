@@ -1,7 +1,7 @@
-// Clic par défaut, sans <drilldown> : la recherche des événements d'où vient la valeur cliquée.
+// Default click, without <drilldown>: the search of the events the clicked value comes from.
 import { term } from '../requete.js';
 
-/** Découpe une recherche en commandes, hors guillemets, crochets et macros. */
+/** Splits a search into commands, outside quotes, brackets and macros. */
 export function commands(query) {
   const out = [];
   let [start, quoted, depth, macro] = [0, false, 0, false];
@@ -27,7 +27,7 @@ const words = (s) => s.match(/(?:"(?:[^"\\]|\\.)*"|'[^']*'|\((?:[^()]|\([^()]*\)
 const nameOf = (command) => command.match(/^\w+/)?.[0].toLowerCase() ?? '';
 const TRANSFORMING = ['stats', 'chart', 'timechart', 'top', 'rare', 'sistats', 'sichart', 'sitimechart', 'sitop', 'sirare'];
 
-/** Champs de regroupement d'un agrégat : `rows` en colonnes, `split` en séries. */
+/** Grouping fields of an aggregate: `rows` as columns, `split` as series. */
 export function groups(command) {
   const name = nameOf(command).replace(/^si/, '');
   const all = words(command).slice(1);
@@ -51,7 +51,7 @@ function renames(command) {
   return w.flatMap((x, i) => (/^(as|to|->)$/i.test(x) && i > 0 && w[i + 1] ? [[w[i - 1], w[i + 1]]] : []));
 }
 
-// Commandes qui peuvent donner une autre valeur à un champ.
+// Commands that may give another value to a field.
 function changes(command, field) {
   const name = nameOf(command);
   const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -68,8 +68,8 @@ const condition = (field, value) => {
 };
 
 /**
- * `click` : { name, value, name2, value2, row, whole, trellis }. `whole` : clic sur la ligne entière.
- * Rend le texte de la recherche des événements.
+ * `click`: { name, value, name2, value2, row, whole, trellis }. `whole`: click on the whole row.
+ * Returns the text of the event search.
  */
 export function drill(query, { name, value, name2, value2, row = {}, whole = false, trellis }) {
   const list = commands(query);
@@ -80,7 +80,7 @@ export function drill(query, { name, value, name2, value2, row = {}, whole = fal
 
   if (last >= 0) {
     const { rows, split } = groups(list[last]);
-    // Nom affiché d'un champ, après les `rename` qui suivent l'agrégat.
+    // Displayed name of a field, after the `rename`s that follow the aggregate.
     const shown = (f) => list.slice(last + 1).reduce((n, c) => renames(c).find(([a]) => a === n)?.[1] ?? n, f);
     for (const f of rows) {
       const d = shown(f);
@@ -90,12 +90,12 @@ export function drill(query, { name, value, name2, value2, row = {}, whole = fal
     const series = trellis && trellis.name === '' ? trellis.value : name2;
     if (split && series !== undefined && series !== name && series !== 'OTHER') want(split, String(series).replace(/^[\w()*.]+: /, ''));
   } else if (name2 === '_raw') {
-    // Un mot cliqué dans un événement s'ajoute tel quel.
+    // A word clicked in an event is added as it is.
     const word = /^[\w.:-]+$/.test(value2) && !/^(AND|OR|NOT)$/.test(value2) ? value2 : `"${String(value2).replace(/[\\"]/g, '\\$&')}"`;
     return list.length === 1 && list[0] ? `${list[0]} ${word}` : `${list.join(' | ')} | search ${word}`.trim();
   } else if (name2 !== undefined) want(name2, value2);
 
-  // Remonte vers les événements tant que les champs voulus gardent leur sens.
+  // Goes back towards the events as long as the wanted fields keep their meaning.
   let end = last < 0 ? list.length : last;
   for (let i = end - 1; last >= 0 && i > 0; i--) {
     const command = list[i];
@@ -104,7 +104,7 @@ export function drill(query, { name, value, name2, value2, row = {}, whole = fal
       if (!wanted.every((w) => rows.includes(w.field)) || split) break;
       end = i;
     } else {
-      // Avant le premier agrégat, tout reste en place : le filtre se pose à la fin.
+      // Before the first aggregate, everything stays in place: the filter goes at the end.
       if (!list.slice(0, i).some((c) => TRANSFORMING.includes(nameOf(c)))) break;
       if (wanted.some((w) => changes(command, w.field))) break;
       const back = renames(command);

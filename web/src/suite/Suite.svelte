@@ -1,5 +1,5 @@
 <script>
-  // Une Suite ouverte : sa page en cours, ou son texte à modifier.
+  // An open Suite: its current page, or its text to modify.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import Share from '../Share.svelte';
@@ -25,7 +25,7 @@
   let wanted = $derived(params.get('page'));
   let page = $derived(opened.suite && (wanted ? opened.suite.pages.find((p) => p.name === wanted) : opened.suite.pages[0]));
 
-  // Une autre adresse referme l'éditeur : le navigateur a déjà demandé l'accord.
+  // Another address closes the editor: the browser has already asked for consent.
   $effect(() => { params; draft = null; });
 
   async function guard(action) {
@@ -45,7 +45,7 @@
   const save = () => guard(async () => {
     saving = true;
     try { view = await splunk.saveView(view, wrap(checked.suite.title || name, draft)); } finally { saving = false; }
-    // On reste sur la page de l'aperçu, si elle existe toujours ; changer d'adresse referme l'éditeur.
+    // Stay on the preview page, if it still exists; changing the address closes the editor.
     const next = new URLSearchParams(address).get('page');
     if (address !== String(params) && (!next || opened.suite.pages.some((p) => p.name === next))) location.hash = address;
     else draft = null;

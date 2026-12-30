@@ -1,14 +1,14 @@
 <!--
-  choropleth : une carte du monde colorée par pays.
-  Champs :  le premier champ nomme le pays : nom anglais (celui de `iplocation`), nom français, code ISO 3166-1
-           alpha-2 ou numérique. La mesure est le premier champ numérique qui suit ; plusieurs lignes pour un
-           même pays sont additionnées. Les pays viennent de world.js, un fichier de la même application.
-  Options : unit (écrit après la valeur), color (1 à 8 : couleur de la gamme), min, max (bornes de la gamme),
-            projection (naturalEarth | equirect), values (0 | 1 : écrire la valeur sur les grands pays),
-            antarctica (1 : montrer l'Antarctique, qui prend la moitié de la carte),
-            set (nom d'un jeton confié : filtre au clic sur le pays),
-            fill (1 : occuper la hauteur fixée par l'auteur).
-  Clic :    la ligne du pays.
+  choropleth : a world map coloured by country.
+  Fields :  the first field names the country : English name (that of `iplocation`), French name, ISO 3166-1
+           alpha-2 or numeric code. The measure is the first numeric field that follows ; several rows for a
+           same country are added up. Countries come from world.js, a file of the same application.
+  Options : unit (written after the value), color (1 to 8 : colour of the range), min, max (bounds of the range),
+            projection (naturalEarth | equirect), values (0 | 1 : write the value on the large countries),
+            antarctica (1 : show Antarctica, which takes half of the map),
+            set (name of an entrusted token : filters on click on the country),
+            fill (1 : take the height set by the author).
+  Click :   the row of the country.
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>
@@ -25,7 +25,7 @@
 <div id="out"></div>
 <script src="commun.js?v=2"></script>
 <script>
-  // Les contours projetés sont gardes d'un dessin à l'autre : la carte ne change pas de forme.
+  // Projected outlines are kept from one drawing to the next: the map does not change shape.
   const shapes = {};
   const bounds = (rings) => {
     const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
@@ -42,7 +42,7 @@
     if (shapes[key]) return shapes[key];
     const clamp = (lon) => Math.max(-180, Math.min(180, lon));
     const list = window.urbexWorld.countries
-      // L'Antarctique prend la moitié de la carte : on ne le montre que si l'auteur le demande.
+      // Antarctica takes half of the map: it is only shown if the author asks for it.
       .filter((country) => polar || country.id !== '010')
       .map((country) => {
         const rings = country.rings.map((ring) => {
@@ -50,14 +50,14 @@
           for (let i = 0; i < ring.length; i += 2) points.push(project(ring[i], ring[i + 1]));
           return points;
         });
-        // Les bornes se prennent sur la carte, pas sur ce qui déborde de l'antimeridien.
+        // The bounds are taken on the map, not on what overflows past the antimeridian.
         const inMap = country.rings.map((ring) => {
           const points = [];
           for (let i = 0; i < ring.length; i += 2) points.push(project(clamp(ring[i]), ring[i + 1]));
           return points;
         });
         const box = bounds(inMap);
-        // Le plus grand anneau donne le centre du pays, pour y écrire la valeur.
+        // The largest ring gives the centre of the country, to write the value there.
         const main = inMap.reduce((a, b) => (b.length > a.length ? b : a), inMap[0] ?? []);
         const cx = main.reduce((s, p) => s + p[0], 0) / (main.length || 1);
         const cy = main.reduce((s, p) => s + p[1], 0) / (main.length || 1);

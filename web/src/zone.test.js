@@ -16,7 +16,7 @@ test('les heures murales suivent le fuseau du compte', () => {
     assert.equal(toInput(at('2026-10-26T07:33:20Z')), '2026-10-26T08:33:20');
     assert.equal(fromInput('2026-10-26T08:33:20'), at('2026-10-26T07:33:20Z'));
     assert.equal(fromInput('2026-10-26T08:33'), at('2026-10-26T07:33:00Z'));
-    // 2 h 30 existe deux fois le 25 octobre, et n'existe pas le 29 mars.
+    // 2:30 exists twice on 25 October, and does not exist on 29 March.
     assert.equal(fromInput('2026-10-25T02:30'), at('2026-10-25T01:30:00Z'));
     assert.equal(fromInput('2026-03-29T02:30'), at('2026-03-29T01:30:00Z'));
   });
@@ -39,7 +39,7 @@ test('les tableaux de bord calculent dans le fuseau du compte', () => {
     assert.equal(shown('-2d'), '2026-10-24 12:00:00 +0200');
     assert.equal(shown('-48h'), '2026-10-24 13:00:00 +0200');
     assert.equal(shown('@mon'), '2026-10-01 00:00:00 +0200');
-    // La seconde fois où il est 2 h 30.
+    // The second time it is 2:30.
     const twice = at('2026-10-25T01:30:00Z') / 1000;
     assert.equal(relativeTime(twice, 'now'), twice);
     assert.equal(relativeTime(twice, '@h'), twice - 1800);

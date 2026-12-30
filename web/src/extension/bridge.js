@@ -1,9 +1,9 @@
-// Tourne dans le cadre isolé, avant le code de l'extension : le seul lien entre elle et la page.
+// Runs in the isolated frame, before the code of the extension: the only link between it and the page.
 (() => {
   const root = document.documentElement;
   const send = (message) => parent.postMessage(message, '*');
   const text = (e) => String(e?.message ?? e);
-  // La politique du cadre ne couvre pas WebRTC dans tous les navigateurs.
+  // The policy of the frame does not cover WebRTC in all browsers.
   for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) delete window[k];
 
   let draw;
@@ -28,7 +28,7 @@
   });
   addEventListener('error', (event) => {
     const { target } = event;
-    // Un redessin remis à l'image suivante, pas une panne.
+    // A redraw put off to the next frame, not a failure.
     if (/^ResizeObserver loop/.test(event.message)) return;
     send({ kind: 'error', text: target === window ? event.message : `${target.src || target.href || target.tagName}` });
   }, true);
@@ -44,15 +44,15 @@
   });
 
   window.urbex = Object.freeze({
-    /** `f` dessine ; elle est rappelée à chaque nouveau résultat, thème ou largeur. */
+    /** `f` draws; it is called again at each new result, theme or width. */
     render(f) {
       draw = f;
       send({ kind: 'ready' });
       run();
     },
-    /** La personne a choisi une ligne, et peut-être un de ses champs. */
+    /** The person has chosen a row, and perhaps one of its fields. */
     click: (row, field) => send({ kind: 'click', row: { ...row }, field }),
-    /** Change un jeton que l'auteur du tableau a confié à l'extension. */
+    /** Changes a token the dashboard author entrusted to the extension. */
     set: (name, value) => send({ kind: 'set', name, value }),
   });
 })();

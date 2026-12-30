@@ -1,12 +1,12 @@
 <!--
-  sankey : un diagramme de flux, des nœuds en colonnes et des rubans dont la largeur suit la valeur.
-  Champs :  source, cible, puis la valeur (premier champ numérique qui suit). Plusieurs lignes pour un
-           même couple sont additionnées ; les valeurs nulles, négatives ou les boucles sur un nœud
-           sont ignorées.
-  Options : unit (écrit après la valeur), color (1 à 8 : couleur de la première colonne),
-            set (nom d'un jeton confié : filtre au clic sur le nœud),
-            fill (1 : occuper la hauteur fixée par l'auteur).
-  Clic :    un ruban envoie sa ligne ; un nœud envoie la ligne de son plus grand ruban.
+  sankey : a flow diagram, nodes in columns and ribbons whose width follows the value.
+  Fields :  source, target, then the value (first numeric field that follows). Several rows for a
+           same pair are added up ; null or negative values and loops on a node
+           are ignored.
+  Options : unit (written after the value), color (1 to 8 : colour of the first column),
+            set (name of an entrusted token : filters on click on the node),
+            fill (1 : take the height set by the author).
+  Click :   a ribbon sends its row ; a node sends the row of its largest ribbon.
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>
@@ -30,7 +30,7 @@
     const valueF = fields.slice(2).find((f) => rows.some((r) => num(r[f]) !== null));
     if (!valueF) return empty(t('Il faut un champ numérique après la source et la cible.', 'A numeric field is needed after the source and the target.'));
 
-    // Un ruban par couple, une valeur additionnée.
+    // One ribbon per pair, a summed value.
     const links = new Map();
     for (const row of rows) {
       const value = num(row[valueF]);
@@ -56,7 +56,7 @@
       l.s.out += l.value;
       l.t.in += l.value;
     }
-    // Une colonne par étape : la profondeur d'un nœud est le plus long chemin qui y mène.
+    // One column per step: the depth of a node is the longest path leading to it.
     for (let pass = 0; pass < nodes.size; pass++) {
       let changed = false;
       for (const l of list) {
@@ -73,12 +73,12 @@
     const start = Math.min(8, Math.max(1, Number(options.color) || 1));
     const tint = (i) => theme.colors[`series-${((i + start - 1) % 8) + 1}`];
 
-    // Chaque colonne garde la place d'un libellé à sa droite, la dernière aussi ; sinon le dessin défile.
+    // Each column keeps room for a label on its right, the last one too; otherwise the drawing scrolls.
     const W = Math.max(320, innerWidth, columns.length * 92);
     const pad = 8;
     const longest = Math.max(...columns.at(-1).map((n) => Math.max(n.name.length * 6.6, (fmt(Math.max(n.in, n.out)).length + 1 + String(options.unit ?? '').length) * 6.2)));
     const labelEnd = Math.min(longest + 10, W * 0.25, 170);
-    // Une marge en haut et en bas : un ruban ni un libellé ne doit être coupé par le bord du dessin.
+    // A margin at the top and bottom: neither a ribbon nor a label must be cut by the edge of the drawing.
     const padY = 12;
     const nodeW = 14;
     const gap = 10;
@@ -92,7 +92,7 @@
     const height = (n, s) => Math.max(2, value(n) * s);
     const tallestColumn = (s) => Math.max(...columns.map((c) => c.reduce((sum, n) => sum + height(n, s), 0) + (c.length - 1) * gap));
     let scale = Math.min(...columns.map((c) => (room - (c.length - 1) * gap) / (c.reduce((s, n) => s + value(n), 0) || 1)));
-    // Un nœud minuscule garde 2 px : si une colonne déborde, l'échelle diminue jusqu'à ce qu'elle tienne.
+    // A tiny node keeps 2 px: if a column overflows, the scale decreases until it fits.
     for (let i = 0; i < 12 && tallestColumn(scale) > room; i++) scale *= (room / tallestColumn(scale)) * 0.97;
     columns.forEach((column, d) => {
       const heights = column.map((n) => height(n, scale));
@@ -105,12 +105,12 @@
         y += heights[i] + gap;
       });
     });
-    // Les rubans s'empilent sur chaque nœud, du plus grand au plus petit : les entrants à gauche du nœud,
-    // les sortants à droite. Un nœud qui reçoit et qui donne a donc deux piles, sinon ses rubans déborderaient.
+    // Ribbons stack on each node, from the largest to the smallest: the incoming ones on the left of the node,
+    // the outgoing ones on the right. A node that receives and gives therefore has two stacks, otherwise its ribbons would overflow.
     list.sort((a, b) => (a.s.depth - b.s.depth) || (a.t.depth - b.t.depth) || (b.value - a.value));
     for (const l of list) {
       l.w = Math.max(1, l.value * scale);
-      // Jamais plus large que la place restante sur le nœud : un ruban ne sort pas du dessin.
+      // Never wider than the room left on the node: a ribbon does not leave the drawing.
       l.w = Math.min(l.w, Math.max(0.5, l.s.h - l.s.outTop), Math.max(0.5, l.t.h - l.t.inTop));
       l.y0 = l.s.y + l.s.outTop + l.w / 2;
       l.s.outTop += l.w;
@@ -134,7 +134,7 @@
       const last = n.depth === columns.length - 1;
       const max = Math.max(3, Math.floor((last ? labelEnd - 8 : labelRoom) / 6.6));
       const amount = fmt(value(n)) + (options.unit ? ` ${options.unit}` : '');
-      // La valeur passe sous le nom si elle tient ; sinon elle reste dans l'infobulle.
+      // The value goes under the name if it fits; otherwise it stays in the tooltip.
       const both = n.h + gap >= 26 && amount.length * 6.2 <= (last ? labelEnd - 6 : labelRoom + 4);
       const middle = n.y + n.h / 2;
       const label = svg('text', { class: 'lbl', x: n.x + nodeW + 6, y: middle + (both ? -2 : 4) }, n.name.length > max ? `${n.name.slice(0, max - 1)}…` : n.name);

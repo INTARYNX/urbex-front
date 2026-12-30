@@ -179,10 +179,10 @@ main > .card code { overflow-wrap: anywhere; }
 .sx-multi .card { position: absolute; z-index: 6; top: calc(100% + 2px); min-width: 100%; max-width: min(420px, 90vw); max-height: 320px; overflow: auto; display: grid; gap: 6px; margin: 0; box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
 .sx-links { display: flex; flex-wrap: wrap; gap: 4px; }
 .sx-links [aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-/* Le CSS d'un tableau ne sort pas de ce cadre, même avec `position: fixed`. */
+/* The CSS of a dashboard does not leave this frame, even with `position: fixed`. */
 .sx-frame { contain: layout; }
 .sx-row { display: flex; gap: 12px; margin-bottom: 12px; }
-/* Comme sur Splunk, la largeur est celle de la cellule : le CSS d'un tableau la change souvent. */
+/* As on Splunk, the width is that of the cell: the CSS of a dashboard often changes it. */
 .sx-row > .dashboard-cell { flex: 0 1 auto; min-width: 0; display: grid; }
 .sx-row > .dashboard-cell > .card { margin: 0; }
 .sx-items { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -193,7 +193,7 @@ main > .card code { overflow-wrap: anywhere; }
 .sx-title { display: flex; gap: 8px; align-items: baseline; }
 .sx-title h3 { font-size: 13px; font-weight: 600; margin: 0 0 6px; overflow-wrap: anywhere; }
 .sx-title .link { margin-left: auto; font-size: 16px; line-height: 1; }
-/* Sans titre, la loupe se pose sur la ligne du titre du panneau, ou dans le coin au survol. */
+/* Without a title, the magnifier sits on the panel title line, or in the corner on hover. */
 .sx-title > .link:only-child { position: absolute; z-index: 3; top: -8px; right: -8px; padding: 2px 4px; background: var(--surface); border-radius: 6px; }
 h2 + .sx-items > .sx-item:first-child > .sx-title > .link:only-child { top: -28px; right: -4px; }
 @media (hover: hover) {
@@ -246,7 +246,7 @@ h2 + .sx-items > .sx-item:first-child > .sx-title > .link:only-child { top: -28p
 .sx-trellis h4 { font-size: 12px; margin: 0 0 4px; }
 .sx-map { display: block; background: var(--page); border-radius: 6px; }
 .sx-map .land { fill: var(--grid); stroke: var(--axis); stroke-width: 0.5px; vector-effect: non-scaling-stroke; }
-/* Panneaux <html> : les bases que Splunk Web leur donne. */
+/* <html> panels: the basics Splunk Web gives them. */
 .sx-html { overflow-wrap: anywhere; }
 :where(.sx-html) a { color: var(--accent); cursor: pointer; }
 :where(.sx-html) :is(h1, h2, h3, h4, h5) { margin: 0.6em 0 0.3em; line-height: 1.25; font-size: 14px; }
@@ -376,7 +376,7 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 .up-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .up-split.alone { grid-template-columns: minmax(0, 1fr); }
 .up-source { position: relative; height: calc(100vh - 200px); min-height: 320px; }
-/* Mêmes mesures dessus et dessous, barre de défilement comprise, pour que les lignes se replient au même endroit. */
+/* Same measures above and below, scrollbar included, so that lines wrap at the same place. */
 .up-source :is(pre, textarea) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 8px 10px; border: 1px solid var(--axis); border-radius: 6px; font: 13px/20px ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; letter-spacing: 0; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden scroll; }
 .up-source pre { background: var(--surface); }
 .up-source textarea { resize: none; background: none; color: transparent; caret-color: var(--ink); }
@@ -426,7 +426,7 @@ main a { color: var(--accent); }
 /* Extensions */
 iframe.extension { display: block; width: 100%; border: 0; background: transparent; color-scheme: light dark; }
 
-/* Ce que les scripts d'un tableau attendent de la page */
+/* What the scripts of a dashboard expect from the page */
 .modal { display: none; position: fixed; z-index: 1050; left: 50%; top: 10%; translate: -50% 0; width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; background: var(--surface); border: 1px solid var(--axis); border-radius: 10px; padding: 16px; }
 .modal-backdrop { position: fixed; z-index: 1040; inset: 0; background: rgb(0 0 0 / 0.4); }
 .modal-title { margin: 0 0 8px; }
@@ -511,7 +511,7 @@ i:is(.icon-x, .icon-error, .icon-x-circle):empty::before { content: '✕'; }
 .fwd-file pre { margin: 0; padding: 10px; overflow: auto; border: 1px solid var(--grid); border-radius: 6px; }
 .fwd-silent { color: var(--critical); }
 
-/* Jeux de données */
+/* Datasets */
 .data-range { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .data-main { min-width: 0; }
 @media (max-width: 800px) { .split:has(> .data-main) aside { order: 0; margin-bottom: 0; } }

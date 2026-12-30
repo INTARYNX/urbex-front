@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension boxplot.
+// Test data of the boxplot extension.
 const base = {
   nord: [12, 15, 18, 21, 24, 27, 31, 35, 48],
   sud: [8, 11, 13, 16, 19, 22, 26, 29, 33],

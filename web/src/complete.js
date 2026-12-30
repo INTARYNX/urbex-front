@@ -7,9 +7,9 @@ const FUNCTIONS = ['count', 'sum(', 'avg(', 'min(', 'max(', 'dc(', 'values(', 'p
 const BASE_FIELDS = ['index', 'sourcetype', 'host', 'source', 'severity'];
 
 /**
- * Propositions pour le mot qui précède le curseur.
- * known : { index, host, sourcetype } ; summary : champs de la dernière recherche ;
- * asked : proposer même sans mot commencé.
+ * Suggestions for the word before the cursor.
+ * known: { index, host, sourcetype }; summary: fields of the last search;
+ * asked: suggest even without a word started.
  */
 export function complete(text, cursor, known, summary = {}, asked = false) {
   const before = text.slice(0, cursor);
@@ -30,7 +30,7 @@ export function complete(text, cursor, known, summary = {}, asked = false) {
     if (!word && !asked) return null;
     const [, pipes] = splitPipe(before);
     const seen = Object.keys(summary).filter((f) => !f.startsWith('date_'));
-    // Dans une commande, les champs vus passent avant les champs généraux.
+    // In a command, the fields seen come before the general fields.
     const fields = [...new Set(pipes ? [...seen, ...BASE_FIELDS] : [...BASE_FIELDS, ...seen])];
     items = fields.map((f) => ({ label: f, insert: pipes ? f : `${f}=` }));
     if (/\b(stats|timechart|chart)\b[^|]*$/.test(head)) items.push(...FUNCTIONS.map((f) => ({ label: f, insert: f })));

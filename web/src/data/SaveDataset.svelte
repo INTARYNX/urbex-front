@@ -1,10 +1,10 @@
 <script>
-  // « Enregistrer comme jeu de données » : la dernière recherche, ses champs et ses calculs.
+  // "Save as dataset": the last search, its fields and its calculations.
   import { tr, trn } from '../i18n.js';
   import { create, list, places } from './api.js';
   import { freeName, fromSearch, newModel, usual, usualFields } from './model.js';
 
-  // search : la dernière recherche exécutée, avec `summary` (événements) ou `fields` et `rows` (tableau).
+  // search: the last search run, with `summary` (events) or `fields` and `rows` (table).
   let { search } = $props();
 
   let open = $state(false);

@@ -1,5 +1,5 @@
-// Textes de l'interface. L'anglais écrit dans le code sert de clé ; chaque autre langue est un fichier de `lang/`.
-// Ajouter une langue : copier `lang/fr.js`, le traduire, et le déclarer dans CATALOGS et LANGUAGES.
+// Texts of the interface. The English written in the code serves as the key; each other language is a file in `lang/`.
+// To add a language: copy `lang/fr.js`, translate it, and declare it in CATALOGS and LANGUAGES.
 import fr from './lang/fr.js';
 
 const CATALOGS = { en: {}, fr };
@@ -10,9 +10,9 @@ const wanted = globalThis.navigator?.languages ?? [];
 const known = (l) => (Object.hasOwn(CATALOGS, l) ? l : undefined);
 const short = (l) => l.slice(0, 2).toLowerCase();
 
-/** Choix de l'utilisateur, sinon première langue connue du navigateur, sinon l'anglais. */
+/** The user's choice, otherwise the first known language of the browser, otherwise English. */
 export const lang = known(globalThis.localStorage?.getItem(KEY)) ?? wanted.map(short).find(known) ?? 'en';
-/** Variante régionale du navigateur pour les dates et les nombres : `en-GB`, `fr-CH`… */
+/** Regional variant of the browser for dates and numbers: `en-GB`, `fr-CH`… */
 export const locale = wanted.find((l) => short(l) === lang) ?? lang;
 
 const plurals = new Intl.PluralRules(locale);
@@ -21,13 +21,13 @@ const fill = (text, values) => text.replace(/\{(\w+)\}/g, (m, k) => (Object.hasO
 /** `tr('Remove “{name}”?', { name })` */
 export const tr = (text, values = {}) => fill(CATALOGS[lang][text] ?? text, values);
 
-/** `trn(n, '{n} panel', '{n} panels')` : la clé est le pluriel, la traduction donne une forme par catégorie. */
+/** `trn(n, '{n} panel', '{n} panels')`: the key is the plural, the translation gives one form per category. */
 export function trn(n, one, other, values = {}) {
   const forms = CATALOGS[lang][other] ?? { one, other };
   return fill(forms[plurals.select(n)] ?? forms.other, { n, ...values });
 }
 
-/** Le choix se relit au chargement : l'adresse garde la page et les saisies. */
+/** The choice is read again on load: the address keeps the page and the inputs. */
 export function setLanguage(next) {
   localStorage.setItem(KEY, next);
   location.reload();

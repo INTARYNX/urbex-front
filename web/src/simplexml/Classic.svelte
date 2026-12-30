@@ -1,5 +1,5 @@
 <script>
-  // Ouvre un tableau classique du serveur : lecture, édition visuelle, source.
+  // Opens a classic dashboard of the server: reading, visual editing, source.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import { addInput, addRow, insert, moveTo, newVisual, nodeAt, pathOf, write } from './edit.js';
@@ -19,7 +19,7 @@
   let error = $state('');
   let view = $state();
 
-  // Édition : `draft` est le texte en cours, `path` la place de l'élément choisi.
+  // Editing: `draft` is the current text, `path` the place of the chosen element.
   let draft = $state(null);
   let path = $state.raw(null);
   let past = $state.raw([]);
@@ -67,7 +67,7 @@
     sourced = false;
   }
 
-  /** Applique une modification au document. Ce que `f` rend devient l'élément choisi ; `false` : rien n'a changé. */
+  /** Applies a change to the document. What `f` returns becomes the chosen element; `false`: nothing changed. */
   function change(f) {
     const { doc } = opened.model;
     const before = draft;
@@ -75,12 +75,12 @@
     if (result === false) return;
     const target = result === null ? null : result?.matches?.('panel, input, panel > *') ? result : selected;
     const next = write(doc, before);
-    // La hauteur se garde le temps que les panneaux se redessinent, pour ne pas perdre sa place.
+    // The height is kept while the panels redraw, so as not to lose one's place.
     held = area?.offsetHeight ?? 0;
     setTimeout(() => (held = 0), 1200);
     path = target && doc.contains(target) ? pathOf(target) : null;
     if (next === before) return;
-    // Une saisie modifiée repart de sa valeur par défaut, pas de celle déjà choisie.
+    // A modified input starts again from its default value, not from the one already chosen.
     if (target?.tagName === 'input') {
       const token = `form.${target.getAttribute('token')}`;
       onparams(new URLSearchParams([...params].filter(([k]) => k !== token && !k.startsWith(`${token}.`))));

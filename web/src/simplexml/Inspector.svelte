@@ -1,5 +1,5 @@
 <script>
-  // Réglages de l'élément choisi. Tout réglage absent d'ici reste accessible dans « XML ».
+  // Settings of the chosen element. Any setting absent from here remains accessible in "XML".
   import { tr, trn } from '../i18n.js';
   import { VISUALS, duplicate, insert, make, optionAt, place, remove, rename, setAttribute, setBody, setOption, setText, setVisual, step, sub, subs, textAt, tokensOf } from './edit.js';
   import Field from './Field.svelte';
@@ -7,7 +7,7 @@
   import SearchFields from './SearchFields.svelte';
   import { CLICK, INPUT_TYPES, OPTIONS, TYPES } from './options.js';
 
-  // `change(f)` applique f au document ; ce que f rend devient l'élément choisi.
+  // `change(f)` applies f to the document; what f returns becomes the chosen element.
   let { doc, node, change, select, add } = $props();
 
   let raw = $state(null);
@@ -24,7 +24,7 @@
   let options = $derived(OPTIONS[tag] ?? []);
   let others = $derived(node ? subs(node, 'option').map((o) => o.getAttribute('name')).filter((n) => n && n !== 'drilldown' && n !== 'charting.drilldown' && !options.some(([k]) => k === n)) : []);
 
-  // Changer d'élément ferme l'éditeur XML.
+  // Changing element closes the XML editor.
   $effect(() => { node; raw = null; rawError = ''; });
 
   const text = (name) => (v) => change(() => setText(node, name, v));

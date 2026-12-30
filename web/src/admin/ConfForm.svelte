@@ -1,9 +1,9 @@
 <script>
-  // Formulaire d'une stanza : champs décrits par le catalogue, familles de clés, puis toutes les autres.
+  // Form of a stanza: fields described by the catalogue, families of keys, then all the others.
   import { tr } from '../i18n.js';
   import { confChanges, confDraft, isSecret, shown, tagChanges, tagsOf } from './conf.js';
 
-  /** `old` nul : une nouvelle stanza. `onsave(name, values, app)` rend vrai si le serveur a accepté. */
+  /** `old` null: a new stanza. `onsave(name, values, app)` returns true if the server accepted. */
   let { def, server, old = null, lists = {}, apps = [], title, onsave, oncancel } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -23,7 +23,7 @@
   const add = (prefix) => draft.rows.push({ prefix, name: '', value: '', old: '' });
   const remove = (row) => (draft.rows = draft.rows.filter((r) => r !== row));
 
-  /** Choix d'une liste ; la valeur en place y reste, même inconnue. */
+  /** Choices of a list; the value in place stays in it, even unknown. */
   function choices(field) {
     const list = (field.from ? lists[field.from] ?? [] : field.options).map((o) => (Array.isArray(o) ? o : [o, o]));
     const now = draft.values[field.key];

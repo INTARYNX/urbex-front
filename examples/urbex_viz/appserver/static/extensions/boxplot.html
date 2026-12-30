@@ -1,12 +1,12 @@
 <!--
-  boxplot : une boîte à moustaches par catégorie (Q1, médiane, Q3, moustaches à 1,5 x IQR, valeurs extrêmes en points).
-  Champs :  le premier champ est la catégorie, le premier champ numérique suivant est la valeur (une ligne par observation).
-           Sans champ numérique, un message le signale ; les lignes sans valeur numérique sont ignorées.
-  Options : unit (écrit après les valeurs), points (none | outliers | all ; défaut outliers),
-            fill (1 : occuper la hauteur fixée par l'auteur), min, max (bornes de l'axe vertical),
-            set (nom d'un jeton confié : filtre au clic sur la catégorie),
-            color (1 à 8 : couleur des boîtes, défaut 1).
-  Clic :    la boîte envoie la première ligne de la catégorie (champ catégorie) ; un point envoie sa propre ligne (champ valeur).
+  boxplot : one box plot per category (Q1, median, Q3, whiskers at 1.5 x IQR, outliers as dots).
+  Fields :  the first field is the category, the next numeric field is the value (one row per observation).
+           Without a numeric field, a message says so; rows without a numeric value are ignored.
+  Options : unit (written after the values), points (none | outliers | all ; default outliers),
+            fill (1 : take the height set by the author), min, max (bounds of the vertical axis),
+            set (name of an entrusted token : filters on click on the category),
+            color (1 to 8 : colour of the boxes, default 1).
+  Click :   the box sends the first row of the category (category field) ; a dot sends its own row (value field).
 -->
 <link rel="stylesheet" href="commun.css?v=2">
 <style>

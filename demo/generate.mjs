@@ -1,11 +1,11 @@
-// Injecte des logs fictifs dans Splunk via HEC.
-//   node demo/generate.mjs            -> 7 jours d'historique
-//   node demo/generate.mjs --live     -> puis un flux continu
+// Injects fictitious logs into Splunk via HEC.
+//   node demo/generate.mjs            -> 7 days of history
+//   node demo/generate.mjs --live     -> then a continuous stream
 import { readFileSync } from 'node:fs';
 import { request as http } from 'node:http';
 import { request as https } from 'node:https';
 
-// Le fichier .env, sauf si le jeton est donné par l'environnement.
+// The .env file, unless the token is given by the environment.
 const env = process.env.SPLUNK_HEC_TOKEN ? process.env : Object.fromEntries(
   readFileSync(new URL('../.env', import.meta.url), 'utf8')
     .split(/\r?\n/).filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
@@ -61,7 +61,7 @@ function auth(t) {
 
 const make = (t) => ({ time: t / 1000, index: 'demo', ...weighted([[web, 65], [app, 28], [auth, 7]])(t) });
 
-// Splunk local par défaut ; SPLUNK_HEC_URL vise un autre serveur (urbex : https://127.0.0.1:8188).
+// Local Splunk by default; SPLUNK_HEC_URL targets another server (urbex: https://127.0.0.1:8188).
 const HEC = new URL('/services/collector/event', process.env.SPLUNK_HEC_URL ?? 'https://localhost:8088');
 
 function send(events) {
@@ -69,7 +69,7 @@ function send(events) {
   return new Promise((resolve, reject) => {
     const req = (HEC.protocol === 'http:' ? http : https)(HEC, {
       method: 'POST',
-      rejectUnauthorized: false, // certificat auto-signé du container local
+      rejectUnauthorized: false, // self-signed certificate of the local container
       headers: { Authorization: `Splunk ${env.SPLUNK_HEC_TOKEN}`, 'Content-Length': Buffer.byteLength(body) },
     }, (res) => {
       let text = '';
@@ -81,7 +81,7 @@ function send(events) {
   });
 }
 
-// Historique : 7 jours, plus dense le jour que la nuit.
+// History: 7 days, denser by day than by night.
 const now = Date.now();
 let batch = [];
 let total = 0;

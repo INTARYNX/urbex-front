@@ -50,7 +50,7 @@
     return multiple ? text.split(',').map((s) => s.trim()).filter(Boolean).map(known) : known(type === 'text' ? text : text.trim());
   }
 
-  /** Écrit les jetons : « x » avec ses préfixes, « form.x » tel quel. */
+  /** Writes the tokens: "x" with its prefixes, "form.x" as it is. */
   function write() {
     if (type === 'time') {
       const [a, b] = token ? [`${token}.`, `form.${token}.`] : ['', 'form.'];
@@ -84,7 +84,7 @@
     if (token) board.inputs[token] = receive;
   });
 
-  // Une autre partie du tableau a écrit « form.x ».
+  // Another part of the dashboard has written "form.x".
   function receive(v, name) {
     if (type === 'time') {
       const end = name.endsWith('.latest') ? 'latest' : 'earliest';
@@ -95,7 +95,7 @@
     if (def.submits) board.submit();
   }
 
-  // Une fois la liste chargée : première valeur, ou valeur donnée par son libellé.
+  // Once the list is loaded: first value, or value given by its label.
   let ready = false;
   $effect(() => {
     if (!def.search || !search.data) return;
@@ -112,7 +112,7 @@
   const toggle = (v, checked) => {
     const now = value ?? [];
     let next = checked ? [...now, v] : now.filter((x) => x !== v);
-    // « Tous » et un choix précis s'excluent.
+    // "All" and a precise choice exclude each other.
     if (checked && v === '*') next = ['*'];
     else if (checked) next = next.filter((x) => x !== '*');
     commit(next);

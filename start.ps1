@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Construit et (re)démarre Splunk et le front.
+  Builds and (re)starts Splunk and the front.
 .EXAMPLE
   .\start.ps1 -AcceptLicense
 .EXAMPLE
@@ -9,12 +9,12 @@
   .\start.ps1 -FrontOnly -Collect
 #>
 param(
-    # Vaut acceptation des Splunk General Terms : https://www.splunk.com/en_us/legal/splunk-general-terms.html
+    # Counts as acceptance of the Splunk General Terms: https://www.splunk.com/en_us/legal/splunk-general-terms.html
     [switch]$AcceptLicense,
     [switch]$FrontOnly,
-    # Collecte les logs des containers ; le collecteur reçoit le socket Podman, donc un contrôle complet de Podman.
+    # Collects the container logs; the collector receives the Podman socket, hence full control of Podman.
     [switch]$Collect,
-    # Limite la collecte aux containers dont le nom commence ainsi.
+    # Limits the collection to the containers whose name starts this way.
     [string]$Only,
     [string]$Tgz
 )

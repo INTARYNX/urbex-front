@@ -1,4 +1,4 @@
-// Lit un tableau de bord classique (Simple XML, version 1.x), anciennes balises comprises.
+// Reads a classic dashboard (Simple XML, version 1.x), old tags included.
 import { tr } from '../i18n.js';
 import { modernize } from './edit.js';
 
@@ -11,13 +11,13 @@ const textOf = (node, ...tags) => child(node, ...tags)?.textContent.trim();
 const yes = (v, fallback = false) => (v === undefined || v === null || v === '' ? fallback : /^(1|true|t|yes)$/i.test(v.trim()));
 const gates = (node) => ({ depends: node.getAttribute('depends') ?? '', rejects: node.getAttribute('rejects') ?? '' });
 
-/** « 30s », « 5m », « 1h » ou des secondes ; 0 si absent. */
+/** "30s", "5m", "1h" or seconds; 0 if absent. */
 function seconds(text) {
   const m = (text ?? '').trim().match(/^(\d+)\s*([smhd]?)/);
   return m ? Number(m[1]) * { '': 1, s: 1, m: 60, h: 3600, d: 86400 }[m[2]] : 0;
 }
 
-/** Actions d'un <change>, <drilldown>, <done>… Un <condition> annule ses voisines. */
+/** Actions of a <change>, <drilldown>, <done>… A <condition> cancels its neighbours. */
 export function parseActions(node) {
   const conditions = children(node, 'condition');
   if (conditions.length) {
@@ -53,7 +53,7 @@ function parseSearch(node) {
   };
 }
 
-/** Recherche d'un élément : <search>, ou les balises d'avant Splunk 6.2. */
+/** Search of an element: <search>, or the tags from before Splunk 6.2. */
 function searchOf(node, template) {
   const search = children(node, 'search').find((s) => s.getAttribute('type') !== 'annotation');
   if (search) return parseSearch(search);
@@ -117,7 +117,7 @@ function parseElement(node, template) {
     options: parseOptions(node),
     formats: children(node, 'format').map(parseFormat),
     fields: (textOf(node, 'fields') ?? '').replace(/^\[|\]$|"/g, '').split(',').map((f) => f.trim()).filter(Boolean),
-    // Un <drilldown> vide laisse l'action par défaut.
+    // An empty <drilldown> leaves the default action.
     drilldown: children(node, 'drilldown').flatMap((d) => {
       const rules = parseActions(d);
       const target = d.getAttribute('target');
@@ -140,11 +140,11 @@ function parseRow(row, template) {
         searches: children(node, 'search').map(parseSearch), items: content(node, true, template),
       });
     } else if (VISUALS.includes(node.tagName)) {
-      // Avant les <panel>, chaque élément de la ligne était un panneau.
+      // Before <panel>, each element of the row was a panel.
       panels.push({ id: '', title: '', ref: '', depends: '', rejects: '', searches: [], items: [parseElement(node, template)] });
     }
   }
-  // <row grouping="2,1"> réunit des éléments dans un même panneau.
+  // <row grouping="2,1"> joins elements in one panel.
   const grouping = row.getAttribute('grouping')?.split(',').map(Number);
   if (!grouping || grouping.some((n) => !(n > 0))) return panels;
   const out = [];
@@ -156,12 +156,12 @@ function parseRow(row, template) {
   return out;
 }
 
-/** Splunk numérote ce qui n'a pas d'`id`, et le CSS d'un tableau vise souvent ces noms. */
+/** Splunk numbers what has no `id`, and a dashboard's CSS often targets these names. */
 function number(inputs, rows) {
   const counts = {};
   const name = (o, kind) => {
     o.id ||= `${kind}${(counts[kind] = (counts[kind] ?? 0) + 1)}`;
-    // Un script retrouve ainsi la recherche d'un élément.
+    // A script thus finds the search of an element again.
     if (o.search && !o.search.id) o.search.auto = `${o.id}-search`;
   };
   for (const i of inputs) name(i, 'input');
@@ -176,7 +176,7 @@ function number(inputs, rows) {
 
 export class NotADashboard extends Error {}
 
-/** `edit` : récrit d'abord les anciennes balises, pour que chaque élément ait son <panel>. */
+/** `edit`: first rewrites the old tags, so that each element has its <panel>. */
 export function parse(xml, { edit = false } = {}) {
   const doc = new DOMParser().parseFromString(xml.replace(/^[\s\ufeff]+/, ''), 'text/xml');
   const error = doc.querySelector('parsererror');

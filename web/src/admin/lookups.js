@@ -1,8 +1,8 @@
-// Tables de correspondance : lecture d'un CSV, puis envoi par une recherche.
-// L'API de Splunk ne prend qu'un fichier déjà posé sur le serveur ; `outputlookup` écrit le même, sur Splunk comme sur urbex.
+// Lookup tables: reading of a CSV, then sending through a search.
+// Splunk's API only takes a file already placed on the server; `outputlookup` writes the same, on Splunk as on urbex.
 import { tr } from '../i18n.js';
 
-/** Texte d'un fichier : UTF-8, sinon l'encodage d'Excel sous Windows. */
+/** Text of a file: UTF-8, otherwise the encoding of Excel on Windows. */
 export function decode(bytes) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -11,7 +11,7 @@ export function decode(bytes) {
   }
 }
 
-/** Lignes d'un CSV ; les guillemets protègent séparateurs et retours à la ligne. */
+/** Rows of a CSV; quotes protect separators and line breaks. */
 function records(text, separator) {
   const out = [];
   let row = [], cell = '', quoted = false;
@@ -31,10 +31,10 @@ function records(text, separator) {
   return out;
 }
 
-/** Colonnes et lignes d'un fichier ; une erreur dit ce qui empêche de l'envoyer. */
+/** Columns and rows of a file; an error says what prevents sending it. */
 export function readCsv(text) {
   const clean = text.replace(/^\uFEFF/, '');
-  // Le séparateur est celui qui coupe le mieux l'en-tête : Excel écrit des `;` en français.
+  // The separator is the one that best cuts the header: Excel writes `;` in French.
   const [separator] = [',', ';', '\t'].map((s) => [s, records(clean.slice(0, 20000), s)[0]?.length ?? 0]).sort((a, b) => b[1] - a[1])[0];
   const [header, ...rows] = records(clean, separator);
   if (!header || !rows.length) throw new Error(tr('This file has no line after its header.'));
@@ -50,14 +50,14 @@ export function readCsv(text) {
   return { fields, rows };
 }
 
-/** Nom d'une table, tiré de celui du fichier. */
+/** Name of a table, drawn from that of the file. */
 export const tableName = (file) => `${file.replace(/\.\w+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_')}.csv`;
 
-// Séparateurs, guillemets, apostrophes inverses… : rien de ce que lirait le langage ne reste dans la valeur.
+// Separators, quotes, backticks…: nothing the language would read remains in the value.
 const safe = (v) => encodeURIComponent(v.toWellFormed?.() ?? v).replaceAll('!', '%21').replaceAll('%20', ' ');
 const SIZE = 4_000_000;
 
-/** Recherches qui écrivent la table, avec le nombre de lignes de chacune. Une grande table passe par `draft`, pour ne pas laisser de table à moitié écrite. */
+/** Searches that write the table, with the number of rows of each. A big table goes through `draft`, so as not to leave a half-written table. */
 export function writes(name, { fields, rows }, draft, size = SIZE) {
   const parts = [];
   let part = [], length = 0;
@@ -79,13 +79,13 @@ export function writes(name, { fields, rows }, draft, size = SIZE) {
   return out;
 }
 
-/** Table que l'envoi remplacera : celle de l'application, sinon une table partagée partout, où qu'elle soit. */
+/** Table the sending will replace: that of the application, otherwise a table shared everywhere, wherever it is. */
 export const replaced = (files, name, app) => {
   const same = files.filter((f) => f.name === name);
   return same.find((f) => f.acl.app === app) ?? same.find((f) => ['global', 'system'].includes(f.acl.sharing));
 };
 
-/** Texte CSV d'une table, lisible par Excel. */
+/** CSV text of a table, readable by Excel. */
 export function toCsv({ fields, rows }) {
   const cell = (v) => (/[",;\r\n]|^\s|\s$/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
   return `\uFEFF${[fields, ...rows.map((r) => fields.map((f) => String(r[f] ?? '')))].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;

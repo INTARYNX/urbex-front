@@ -1,5 +1,5 @@
 <script>
-  // Zone de texte en couleurs : le texte coloré est dessous, la vraie zone de saisie, transparente, dessus.
+  // Coloured text area: the coloured text is below, the real input box, transparent, above.
   import { tr } from '../i18n.js';
   import { onDestroy, tick } from 'svelte';
   import * as splunk from '../splunk.js';
@@ -14,10 +14,10 @@
   let found = $state.raw(null);
   let place = $state('');
   let known = {};
-  // Sans ces listes la saisie reste utilisable : l'échec est ignoré.
+  // Without these lists the input remains usable: the failure is ignored.
   splunk.metadata().then((m) => (known = m)).catch(() => {});
 
-  // Champs des données, par recherche d'essai. Elle part quand la frappe s'arrête, une seule à la fois.
+  // Fields of the data, by a trial search. It starts when typing stops, one at a time.
   const samples = new Map();
   let trial;
   let wait;
@@ -37,12 +37,12 @@
         const { rows } = await results(target.search, { earliest: target.earliest, latest: 'now' }, { signal: mine.controller.signal });
         samples.set(key, seenIn(rows));
       } catch {
-        // Recherche incomplète, lente ou refusée : la saisie continue sans ces champs.
+        // Incomplete, slow or refused search: typing goes on without these fields.
         if (trial === mine) samples.set(key, {});
       } finally { clearTimeout(limit); }
       if (trial !== mine) return;
       trial = undefined;
-      // Le curseur n'a pas bougé et la liste n'a pas été fermée : elle se complète.
+      // The cursor has not moved and the list has not been closed: it is completed.
       if (wanted && wanted.value === value && wanted.at === area.selectionStart && document.activeElement === area && !list.moved()) propose(wanted.asked);
     }, 500);
     return undefined;
@@ -60,7 +60,7 @@
     if (found) place = under(found.start);
   }
 
-  /** Style qui pose la liste sous ce caractère, ou au-dessus s'il est en bas. */
+  /** Style that places the list under this character, or above if it is at the bottom. */
   function under(offset) {
     const walk = document.createTreeWalker(back, NodeFilter.SHOW_TEXT);
     let node = walk.nextNode();
@@ -77,7 +77,7 @@
   function accept(item) {
     area.setSelectionRange(found.start, area.selectionStart);
     found = wanted = null;
-    // Seule écriture que Ctrl+Z sait défaire.
+    // The only writing Ctrl+Z can undo.
     if (!document.execCommand('insertText', false, item.insert)) {
       area.setRangeText(item.insert, area.selectionStart, area.selectionEnd, 'end');
       value = area.value;
@@ -103,7 +103,7 @@
 </script>
 
 <div class="up-source">
-  <!-- Le blanc final garde la dernière ligne vide, que <pre> oublierait. -->
+  <!-- The final blank keeps the last empty line, which <pre> would forget. -->
   <pre bind:this={back} aria-hidden="true">{#each parts as [kind, text]}{#if kind}<span class="up-{kind}">{text}</span>{:else}{text}{/if}{/each}{' '}</pre>
   <textarea bind:this={area} bind:value spellcheck="false" autocomplete="off" autocapitalize="off" aria-label={tr('Suite source')}
     oninput={() => propose()} {onkeydown} {onkeyup} {onscroll} onclick={() => { found = wanted = null; onmove(); }} onblur={() => (found = wanted = null)}></textarea>

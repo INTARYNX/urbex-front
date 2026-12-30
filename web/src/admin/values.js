@@ -1,17 +1,17 @@
-// Grandeurs des index, et champs d'un formulaire qui ont vraiment changé.
+// Index sizes, and fields of a form that have really changed.
 import { locale } from '../i18n.js';
 
-/** Carte ouverte depuis le bas d’une longue liste : l’amener à l’écran. */
+/** Card opened from the bottom of a long list: bring it on screen. */
 export const reveal = (node) => node.scrollIntoView({ block: 'nearest' });
 
 const CONTENTS = ['views', 'extensions', 'scheduled_searches', 'lookups', 'inputs', 'indexes', 'roles', 'programs', 'configuration'];
-/** Ce qu'une application apporte, sans les listes vides ; une longue liste est coupée. */
+/** What an application brings, without the empty lists; a long list is cut. */
 export const appContents = (app, max = 12) => CONTENTS.filter((k) => app[k]?.length).map((k) => [k, app[k].length > max ? [...app[k].slice(0, max), `… (${app[k].length})`] : app[k]]);
 
 const DAY = 86400;
 const UNITS = ['megabyte', 'gigabyte', 'terabyte'];
 
-/** Taille donnée en mégaoctets, comme le fait Splunk. */
+/** Size given in megabytes, as Splunk does. */
 export function fmtSize(mb) {
   let i = 0;
   let n = Number(mb) || 0;
@@ -19,7 +19,7 @@ export function fmtSize(mb) {
   return new Intl.NumberFormat(locale, { style: 'unit', unit: UNITS[i], maximumFractionDigits: n < 1 ? 2 : n < 10 ? 1 : 0 }).format(n);
 }
 
-/** Taille d'un fichier, en octets : au moins un kilooctet, comme un explorateur. */
+/** Size of a file, in bytes: at least one kilobyte, like a file explorer. */
 export const fmtBytes = (n) => (n < 1048576 ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 0 }).format(Math.ceil(n / 1024)) : fmtSize(n / 1048576));
 
 export const toDays = (seconds) => +(seconds / DAY).toFixed(2);
@@ -29,7 +29,7 @@ const STATES = ['hot', 'warm', 'cold', 'thawed'];
 const sum = (list, key) => list.reduce((n, b) => n + b[key], 0);
 const span = (list) => ({ start: Math.min(...list.map((b) => b.start)), end: Math.max(...list.map((b) => b.end)) });
 
-/** Lignes de `dbinspect` : buckets du plus récent au plus ancien, et total de chaque état présent. */
+/** Rows of `dbinspect`: buckets from the most recent to the oldest, and total of each state present. */
 export function bucketsByState(rows) {
   const list = rows
     .map((r) => ({ key: [r.splunk_server, r.path || r.bucketId].join(' '), id: r.id, state: r.state, start: Number(r.startEpoch), end: Number(r.endEpoch), events: Number(r.eventCount) || 0, mb: Number(r.sizeOnDiskMB) || 0, path: r.path, server: r.splunk_server }))
@@ -40,12 +40,12 @@ export function bucketsByState(rows) {
   return { list, states };
 }
 
-/** Limites à envoyer : celles que l'on a changées, un champ vide gardant la valeur en place. */
+/** Limits to send: those that were changed, an empty field keeping the value in place. */
 export function limits({ days, gb, home, cold }, old = {}) {
   const out = {};
   if (days && days !== toDays(old.frozenTimePeriodInSecs)) out.frozenTimePeriodInSecs = Math.max(1, Math.round(days * DAY));
   if (gb && gb !== toGb(old.maxTotalDataSizeMB)) out.maxTotalDataSizeMB = Math.max(1, Math.round(gb * 1024));
-  // Tailles par emplacement : un champ vide ou nul veut dire « sans limite ».
+  // Sizes per location: an empty or zero field means "no limit".
   for (const [size, key] of [[home, 'homePath.maxDataSizeMB'], [cold, COLD]]) {
     if ((size || 0) !== toGb(old[key] || 0)) out[key] = size ? Math.max(1, Math.round(size * 1024)) : 0;
   }
@@ -53,18 +53,18 @@ export function limits({ days, gb, home, cold }, old = {}) {
 }
 
 const COLD = 'coldPath.maxDataSizeMB';
-/** Vrai si ces limites peuvent retirer des événements déjà gardés. */
+/** True if these limits may remove events already kept. */
 export const tighter = (next, old) => next.frozenTimePeriodInSecs < old.frozenTimePeriodInSecs || next.maxTotalDataSizeMB < old.maxTotalDataSizeMB || (next[COLD] > 0 && !(old[COLD] > 0 && next[COLD] >= old[COLD]));
 
-/** Valeur d'un champ d'entrée : `default` et `$decideOnStartup` veulent dire « rien de choisi ». */
+/** Value of an input field: `default` and `$decideOnStartup` mean "nothing chosen". */
 const chosen = (v) => (['default', '$decideOnStartup'].includes(v) ? '' : v ?? '');
 
-/** Champs d'un formulaire d'entrée, lus dans l'objet du serveur ; `fields` : nom du paramètre → clé lue. */
+/** Fields of an input form, read from the server's object; `fields`: parameter name → key read. */
 export const inputDraft = (fields, old) => Object.fromEntries(Object.entries(fields).map(([param, name]) => [param, chosen(old[name])]));
 
-/** Recherche des événements qu'une entrée a apportés. */
+/** Search of the events an input brought. */
 export function inputSearch(kind, { name, source, index }) {
-  // La source d'un script est son chemin réel, sans les arguments ; ses `/` dépendent du système.
+  // The source of a script is its real path, without the arguments; its `/` depend on the system.
   if (kind === 'script' && !chosen(source)) {
     const program = name.match(/^(.*?\.(?:py|sh|bat|cmd|ps1|pl|js|exe))(?:\s|$)/i)?.[1] ?? name;
     const tail = program.replace(/^\$SPLUNK_HOME|^\./, '').split(/[\\/]+/).filter(Boolean).join('*');
@@ -72,7 +72,7 @@ export function inputSearch(kind, { name, source, index }) {
   }
   const from = chosen(source) || { monitor: name, http: `http:${name.replace(/^http:\/\//, '')}` }[kind] || `${kind.slice(0, 3)}:${name.split(':').pop()}`;
   const quote = (text) => `source="${text.replaceAll('...', '*').replaceAll('\\', '\\\\')}"`;
-  // Un dossier surveillé donne à chaque événement le nom de son fichier ; `...` vaut pour toute suite de dossiers.
+  // A monitored folder gives each event the name of its file; `...` stands for any sequence of folders.
   const slash = name.includes('\\') ? '\\' : '/';
   const where = kind === 'monitor' && !chosen(source) ? `(${quote(from)} OR ${quote(`${from.replace(/[\\/]$/, '')}${slash}*`)})` : quote(from);
   return `index=${chosen(index) || 'main'} ${where}`;
@@ -80,11 +80,11 @@ export function inputSearch(kind, { name, source, index }) {
 
 const key = (v) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v ?? '');
 
-/** Champs différents de l'objet d'origine ; une liste vidée s'envoie vide. */
+/** Fields that differ from the original object; an emptied list is sent empty. */
 export function changed(next, old = {}) {
   const differs = ([k, v]) => key(v) !== key(old[k] ?? (Array.isArray(v) ? [] : ''));
   return Object.fromEntries(Object.entries(next).filter(differs).map(([k, v]) => [k, Array.isArray(v) && !v.length ? '' : v]));
 }
 
-/** Motifs d'index à proposer : les deux jokers, les index du serveur, et ceux que le rôle cite déjà. */
+/** Index patterns to offer: the two wildcards, the indexes of the server, and those the role already cites. */
 export const patterns = (names, used) => [...new Set(['*', '_*', ...[...names, ...used].sort()])];

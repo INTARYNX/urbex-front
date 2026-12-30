@@ -1,19 +1,19 @@
-// Un module est une application qui a un menu, `data/ui/nav/default.xml` au format de Splunk : un onglet, ses pages, son accueil.
+// A module is an application that has a menu, `data/ui/nav/default.xml` in Splunk's format: a tab, its pages, its home.
 import { suiteHash } from './suite/page.js';
 
-/** Celles-ci sont déjà des onglets du front, ou de Splunk lui-même. */
+/** These are already tabs of the front, or of Splunk itself. */
 const BUILT_IN = ['search', 'launcher', 'system', 'user-prefs'];
 
 const pageHash = (app, v) => (v.suite ? suiteHash(app, v.name) : String(new URLSearchParams({ d: `${app}/${v.name}` })));
 
-/** Seules les adresses web : un menu vient d'une application, donc d'un inconnu. */
+/** Web addresses only: a menu comes from an application, hence from a stranger. */
 const webAddress = (href) => {
   try { return ['http:', 'https:'].includes(new URL(href).protocol) ? href : ''; } catch { return ''; }
 };
 
 /**
- * Lit un menu. `views` : les pages de l'application que le front sait montrer, `{ name, title, suite }` ; les autres sont omises.
- * Rend `{ home, items }`, chaque élément étant `{ label, hash }`, `{ label, href }` ou `{ label, items }` ; `null` sans aucune page.
+ * Reads a menu. `views`: the pages of the application the front can show, `{ name, title, suite }`; the others are left out.
+ * Returns `{ home, items }`, each item being `{ label, hash }`, `{ label, href }` or `{ label, items }`; `null` without any page.
  */
 export function readNav(xml, app, views) {
   const root = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
@@ -37,7 +37,7 @@ export function readNav(xml, app, views) {
         const view = byName.get(n.getAttribute('name'));
         if (view) out.push(add(view, /^(true|1)$/i.test(n.getAttribute('default') ?? '')));
       } else if (n.tagName === 'view' && n.hasAttribute('source')) {
-        // `unclassified` : celles que le menu ne nomme pas ailleurs.
+        // `unclassified`: those the menu does not name elsewhere.
         const word = (n.getAttribute('match') ?? '').toLowerCase();
         const rest = views.filter((v) => (n.getAttribute('source') === 'all' || !named.has(v.name)) && v.name.toLowerCase().includes(word));
         out.push(...rest.map((v) => add(v)));
@@ -57,13 +57,13 @@ export function readNav(xml, app, views) {
   return pages.length ? { home: home ?? pages[0], items } : null;
 }
 
-/** Un sous-menu dans un sous-menu se lit à plat : `[{ label, items }]`, sans niveau de plus. */
+/** A submenu in a submenu is read flat: `[{ label, items }]`, without one more level. */
 export const flat = (items, label = '') => {
   const own = items.filter((i) => !i.items);
   return [...(own.length ? [{ label, items: own }] : []), ...items.filter((i) => i.items).flatMap((i) => flat(i.items, i.label))];
 };
 
-/** Les modules à montrer, par ordre de libellé. `navs` et `apps` : entrées de l'API ; `views` : tableaux et Suites. */
+/** The modules to show, in label order. `navs` and `apps`: API entries; `views`: dashboards and Suites. */
 export function modulesOf(navs, apps, views) {
   const info = new Map(apps.map((e) => [e.name, e.content]));
   const out = [];
@@ -71,7 +71,7 @@ export function modulesOf(navs, apps, views) {
     const c = info.get(acl.app);
     const hidden = c && [c.disabled, c.visible === false, c.show_in_nav === false].some(Boolean);
     if (name !== 'default' || BUILT_IN.includes(acl.app) || hidden || out.some((m) => m.app === acl.app)) continue;
-    // La version personnelle d'une page passe devant celle de l'application.
+    // The personal version of a page comes before that of the application.
     const mine = views.filter((v) => v.app === acl.app).sort((a, b) => !!b.mine - !!a.mine);
     const nav = readNav(content['eai:data'], acl.app, mine.filter((v, i) => mine.findIndex((w) => w.name === v.name) === i));
     if (nav) out.push({ app: acl.app, label: c?.label || acl.app, ...nav });

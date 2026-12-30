@@ -1,5 +1,5 @@
 <script>
-  // Tables d'une connexion : colonnes, premières lignes, et de quoi en partir.
+  // Tables of a connection: columns, first rows, and something to start from.
   import { tr, trn } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import { fmt } from '../format.js';
@@ -23,7 +23,7 @@
     (t) => t.schema,
   )));
 
-  /** Rend le message d'une erreur, sauf si la lecture a été abandonnée. */
+  /** Returns the message of an error, unless the reading was abandoned. */
   const explain = (e, signal) => {
     if (signal.aborted) return '';
     if (e instanceof splunk.Unauthorized) onexpired(e.message);

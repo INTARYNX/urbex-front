@@ -5,7 +5,7 @@
   import Pages from './Pages.svelte';
   import Sparkline from './Sparkline.svelte';
 
-  /** `renderers` : dessins de cellules venus d'un script ; `onrender` : le tableau vient de changer. */
+  /** `renderers`: cell drawings come from a script; `onrender`: the table has just changed. */
   let { data, options, formats, only = [], total, onselect, href, renderers = [], onrender } = $props();
 
   let page = $state(0);
@@ -44,7 +44,7 @@
   function safe(f) {
     try { return f(); } catch { return null; }
   }
-  /** Le script reçoit une cellule vide, enveloppée comme jQuery le fait. */
+  /** The script receives an empty cell, wrapped as jQuery does it. */
   function draw(td, { by, cell }) {
     const cellOf = window.jQuery(td);
     by.setup(cellOf, cell);
@@ -62,7 +62,7 @@
   }
   const shown = (c, v) => (c.name === '_time' && v ? (Number.isNaN(Date.parse(v)) ? v : fmtTime(v)) : c.number ? numberText(v, c.number) : v);
 
-  // `href` : adresse d'une ligne, portée par une seule cellule et étendue à la ligne par le style.
+  // `href`: address of a row, carried by a single cell and extended to the row by the style.
   let linked = $derived(href && (columns.find((c) => c.name === href.field) ?? columns[0]));
 
   const drawn = (row, c, index) => {

@@ -73,107 +73,107 @@ Values are text, as in any extension: the visualization reads `Number(row.field)
 
 ### `urbex_viz.boxplot`
 
-une boîte à moustaches par catégorie (Q1, médiane, Q3, moustaches à 1,5 x IQR, valeurs extrêmes en points).
+one box plot per category (Q1, median, Q3, whiskers at 1.5 x IQR, outliers as dots).
 
-- **Champs** — le premier champ est la catégorie, le premier champ numérique suivant est la valeur (une ligne par observation). Sans champ numérique, un message le signale ; les lignes sans valeur numérique sont ignorées.
-- **Options** — unit (écrit après les valeurs), points (none | outliers | all ; défaut outliers), fill (1 : occuper la hauteur fixée par l'auteur), min, max (bornes de l'axe vertical), set (nom d'un jeton confié : filtre au clic sur la catégorie), color (1 à 8 : couleur des boîtes, défaut 1).
-- **Clic** — la boîte envoie la première ligne de la catégorie (champ catégorie) ; un point envoie sa propre ligne (champ valeur).
+- **Fields** — the first field is the category, the next numeric field is the value (one row per observation). Without a numeric field, a message says so; rows without a numeric value are ignored.
+- **Options** — unit (written after the values), points (none | outliers | all ; default outliers), fill (1 : take the height set by the author), min, max (bounds of the vertical axis), set (name of an entrusted token : filters on click on the category), color (1 to 8 : colour of the boxes, default 1).
+- **Click** — the box sends the first row of the category (category field) ; a dot sends its own row (value field).
 
 ### `urbex_viz.bullet`
 
-un graphique à puces (bullet graph) par ligne : valeur, cible et bornes qualitatives.
+one bullet graph per row : value, target and qualitative bounds.
 
-- **Champs** — libellé, valeur, puis éventuellement une cible (3e champ) et des bornes qualitatives (champs numériques suivants). Les lignes sans valeur numérique sont ignorées.
-- **Options** — unit (écrit après les valeurs), target (nombre ou nom de champ : la cible ; par défaut le 3e champ), ranges (bornes des bandes, ex. « 50,80 » ; par défaut 50 % et 80 % du maximum), inverse (1 : une valeur basse est bonne), max (maximum de l'échelle), color (1 à 8, défaut 1), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — la ligne, pour le champ du libellé.
+- **Fields** — label, value, then optionally a target (3rd field) and qualitative bounds (following numeric fields). Rows without a numeric value are ignored.
+- **Options** — unit (written after the values), target (number or field name : the target ; by default the 3rd field), ranges (bounds of the bands, e.g. "50,80" ; by default 50 % and 80 % of the maximum), inverse (1 : a low value is good), max (maximum of the scale), color (1 to 8, default 1), fill (1 : take the height set by the author).
+- **Click** — the row, for the label field.
 
 ### `urbex_viz.calendar`
 
-un calendrier de chaleur, une case par jour, colorée par la somme d'une mesure.
+a heat calendar, one cell per day, coloured by the sum of a measure.
 
-- **Champs** — une date (_time, ou le premier champ qui se lit comme une date) et une mesure (le premier champ numérique restant). Les lignes d'un même jour sont additionnées.
-- **Options** — unit (écrit après la valeur), color (1 à 8 : couleur de la série, défaut 1), min, max (bornes de la couleur), firstDay (1 = lundi par défaut, 0 = dimanche), values (0 | 1 : écrire la valeur dans la case quand la place le permet).
-- **Clic** — la première ligne du jour, pour le champ de la date.
+- **Fields** — a date (_time, or the first field that reads as a date) and a measure (the first remaining numeric field). The rows of a same day are added up.
+- **Options** — unit (written after the value), color (1 to 8 : colour of the series, default 1), min, max (bounds of the colour), firstDay (1 = Monday by default, 0 = Sunday), values (0 | 1 : write the value in the cell when there is room).
+- **Click** — the first row of the day, for the date field.
 
 ### `urbex_viz.choropleth`
 
-une carte du monde colorée par pays.
+a world map coloured by country.
 
-- **Champs** — le premier champ nomme le pays : nom anglais (celui de `iplocation`), nom français, code ISO 3166-1 alpha-2 ou numérique. La mesure est le premier champ numérique qui suit ; plusieurs lignes pour un même pays sont additionnées. Les pays viennent de world.js, un fichier de la même application.
-- **Options** — unit (écrit après la valeur), color (1 à 8 : couleur de la gamme), min, max (bornes de la gamme), projection (naturalEarth | equirect), values (0 | 1 : écrire la valeur sur les grands pays), antarctica (1 : montrer l'Antarctique, qui prend la moitié de la carte), set (nom d'un jeton confié : filtre au clic sur le pays), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — la ligne du pays.
+- **Fields** — the first field names the country : English name (that of `iplocation`), French name, ISO 3166-1 alpha-2 or numeric code. The measure is the first numeric field that follows ; several rows for a same country are added up. Countries come from world.js, a file of the same application.
+- **Options** — unit (written after the value), color (1 to 8 : colour of the range), min, max (bounds of the range), projection (naturalEarth | equirect), values (0 | 1 : write the value on the large countries), antarctica (1 : show Antarctica, which takes half of the map), set (name of an entrusted token : filters on click on the country), fill (1 : take the height set by the author).
+- **Click** — the row of the country.
 
 ### `urbex_viz.funnel`
 
-un entonnoir de conversion, une barre centrée par étape, dans l'ordre de la recherche.
+a conversion funnel, one centred bar per step, in the order of the search.
 
-- **Champs** — étape, valeur. Les lignes sans valeur numérique sont ignorées.
-- **Options** — unit (écrit après les valeurs), percent (0 | 1, défaut 1 : montrer la part de la première étape), set (nom d'un jeton confié : filtre au clic sur la catégorie), color (1 à 8 : couleur de la série, défaut 1).
-- **Clic** — la ligne de l'étape, pour le champ de l'étape.
+- **Fields** — step, value. Rows without a numeric value are ignored.
+- **Options** — unit (written after the values), percent (0 | 1, default 1 : show the share of the first step), set (name of an entrusted token : filters on click on the category), color (1 to 8 : colour of the series, default 1).
+- **Click** — the row of the step, for the step field.
 
 ### `urbex_viz.heatmap`
 
-une matrice de couleurs, une case par couple de deux champs.
+a colour matrix, one cell per pair of two fields.
 
-- **Champs** — les deux premiers champs nomment la ligne et la colonne ; la mesure est le premier champ numérique qui suit. Plusieurs lignes pour une même case sont additionnées.
-- **Options** — unit (écrit après la valeur), color (1 à 8 : couleur de la série), scale (linear | log), values (0 | 1 : écrire la valeur dans la case), min, max (bornes de la couleur), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — la ligne de la case.
+- **Fields** — the first two fields name the row and the column ; the measure is the first numeric field that follows. Several rows for a same cell are added up.
+- **Options** — unit (written after the value), color (1 to 8 : colour of the series), scale (linear | log), values (0 | 1 : write the value in the cell), min, max (bounds of the colour), fill (1 : take the height set by the author).
+- **Click** — the row of the cell.
 
 ### `urbex_viz.histogram`
 
-la distribution d'un champ numérique, en classes d'égale largeur.
+the distribution of a numeric field, in classes of equal width.
 
-- **Champs** — le premier champ qui contient des valeurs numériques. Sans champ numérique, un message le signale.
-- **Options** — bins (nombre de classes ; sinon Freedman-Diaconis, borné entre 5 et 60), unit (écrit après les valeurs), stats (0 | 1 : afficher n, moyenne et médiane, défaut 1), fill (1 : occuper la hauteur fixée par l'auteur), min, max (bornes de l'axe horizontal), color (1 à 8 : couleur des barres, défaut 1).
-- **Clic** — la barre envoie la première ligne de la classe (champ numérique).
+- **Fields** — the first field that holds numeric values. Without a numeric field, a message says so.
+- **Options** — bins (number of classes ; otherwise Freedman-Diaconis, bounded between 5 and 60), unit (written after the values), stats (0 | 1 : display n, mean and median, default 1), fill (1 : take the height set by the author), min, max (bounds of the horizontal axis), color (1 to 8 : colour of the bars, default 1).
+- **Click** — the bar sends the first row of the class (numeric field).
 
 ### `urbex_viz.pareto`
 
-un diagramme de Pareto : barres triées par valeur décroissante et courbe du cumul en pourcentage.
+a Pareto chart : bars sorted by decreasing value and curve of the cumulated percentage.
 
-- **Champs** — catégorie, valeur. Les valeurs nulles ou négatives sont ignorées.
-- **Options** — unit (écrit après les valeurs), limit (nombre maximal de barres, défaut 20 ; le reste est regroupé dans « Autres »), threshold (seuil en pourcentage, défaut 80), color (1 à 8, défaut 1), set (nom d'un jeton confié : filtre au clic sur la catégorie), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — la barre, pour le champ de la catégorie (la barre « Autres » envoie la première ligne du groupe).
+- **Fields** — category, value. Null or negative values are ignored.
+- **Options** — unit (written after the values), limit (maximum number of bars, default 20 ; the rest is grouped into "Others"), threshold (threshold in percent, default 80), color (1 to 8, default 1), set (name of an entrusted token : filters on click on the category), fill (1 : take the height set by the author).
+- **Click** — the bar, for the category field (the "Others" bar sends the first row of the group).
 
 ### `urbex_viz.sankey`
 
-un diagramme de flux, des nœuds en colonnes et des rubans dont la largeur suit la valeur.
+a flow diagram, nodes in columns and ribbons whose width follows the value.
 
-- **Champs** — source, cible, puis la valeur (premier champ numérique qui suit). Plusieurs lignes pour un même couple sont additionnées ; les valeurs nulles, négatives ou les boucles sur un nœud sont ignorées.
-- **Options** — unit (écrit après la valeur), color (1 à 8 : couleur de la première colonne), set (nom d'un jeton confié : filtre au clic sur le nœud), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — un ruban envoie sa ligne ; un nœud envoie la ligne de son plus grand ruban.
+- **Fields** — source, target, then the value (first numeric field that follows). Several rows for a same pair are added up ; null or negative values and loops on a node are ignored.
+- **Options** — unit (written after the value), color (1 to 8 : colour of the first column), set (name of an entrusted token : filters on click on the node), fill (1 : take the height set by the author).
+- **Click** — a ribbon sends its row ; a node sends the row of its largest ribbon.
 
 ### `urbex_viz.sparklines`
 
-un tableau de courbes, une ligne par entité avec sa tendance et ses valeurs clés.
+a table of curves, one row per entity with its trend and key values.
 
-- **Champs** — libellé, puis un champ à plusieurs valeurs (liste de nombres) pour la courbe ; les autres champs numériques s'écrivent à droite. Une valeur non numérique de la liste est ignorée.
-- **Options** — unit (écrit après les valeurs), color (1 à 8 : couleur de la courbe, défaut 1), stats (0 | 1 : afficher dernier, min et max, défaut 1), height (hauteur d'une ligne, défaut 22), min, max (bornes de la courbe), set (nom d'un jeton confié : filtre au clic sur le libellé), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — la ligne du tableau, pour le champ du libellé.
+- **Fields** — label, then a multivalue field (list of numbers) for the curve ; the other numeric fields are written on the right. A non-numeric value of the list is ignored.
+- **Options** — unit (written after the values), color (1 to 8 : colour of the curve, default 1), stats (0 | 1 : display last, min and max, default 1), height (height of a row, default 22), min, max (bounds of the curve), set (name of an entrusted token : filters on click on the label), fill (1 : take the height set by the author).
+- **Click** — the row of the table, for the label field.
 
 ### `urbex_viz.swimlane`
 
-des couloirs temporels, un couloir par entité, des segments colorés par état.
+time lanes, one lane per entity, segments coloured by state.
 
-- **Champs** — entité, début (_time ou une colonne de dates), puis fin (date) ou durée en secondes (champ duration, durée ou duree_s, ou valeurs numériques petites), puis éventuellement un état.
-- **Options** — unit (unité affichée des durées, défaut s), state (nom du champ d'état, défaut le champ suivant), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — le segment : la ligne du segment, pour le champ de l'entité.
+- **Fields** — entity, start (_time or a column of dates), then end (date) or duration in seconds (duration, durée or duree_s field, or small numeric values), then optionally a state.
+- **Options** — unit (displayed unit of the durations, default s), state (name of the state field, default the next field), fill (1 : take the height set by the author).
+- **Click** — the segment : the row of the segment, for the entity field.
 
 ### `urbex_viz.treemap`
 
-un treemap « squarifié » : la surface de chaque case est proportionnelle à sa valeur.
+a "squarified" treemap : the area of each cell is proportional to its value.
 
-- **Champs** — le premier champ nomme la case, le deuxième donne sa valeur, le troisième (facultatif) donne son groupe. Les valeurs nulles, non numériques ou négatives sont ignorées.
-- **Options** — unit (écrit après les valeurs), color (1 à 8 : couleur du premier groupe, ou de la série quand il n'y a pas de groupe ; 1 par défaut), set (nom d'un jeton confié : filtre au clic sur la case), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — la ligne de la case, pour le champ du nom.
+- **Fields** — the first field names the cell, the second gives its value, the third (optional) gives its group. Null, non-numeric or negative values are ignored.
+- **Options** — unit (written after the values), color (1 to 8 : colour of the first group, or of the series when there is no group ; 1 by default), set (name of an entrusted token : filters on click on the cell), fill (1 : take the height set by the author).
+- **Click** — the row of the cell, for the name field.
 
 ### `urbex_viz.waterfall`
 
-une cascade de variations cumulées, avec une barre de total depuis zéro.
+a cascade of cumulated variations, with a total bar from zero.
 
-- **Champs** — libellé, valeur (variation), puis éventuellement un champ qui marque une ligne de total ; sans valeur, cette ligne montre le cumul.
-- **Options** — unit (écrit après les valeurs), total (nom du champ marquant un total, ou last : la dernière ligne est le total), fill (1 : occuper la hauteur fixée par l'auteur).
-- **Clic** — la ligne de la cascade, pour le champ du libellé.
+- **Fields** — label, value (variation), then optionally a field that marks a total row ; without a value, this row shows the cumulated sum.
+- **Options** — unit (written after the values), total (name of the field marking a total, or last : the last row is the total), fill (1 : take the height set by the author).
+- **Click** — the row of the waterfall, for the label field.
 
 <!-- catalogue:fin -->
 

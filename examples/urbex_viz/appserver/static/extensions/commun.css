@@ -1,4 +1,4 @@
-/* Style commun aux visualisations de urbex_viz. */
+/* Style shared by the visualizations of urbex_viz. */
 html { background: var(--surface); }
 .wrap { overflow-x: auto; }
 svg { display: block; }

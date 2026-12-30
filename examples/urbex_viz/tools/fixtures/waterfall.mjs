@@ -1,4 +1,4 @@
-// Donnees d'essai de l'extension waterfall.
+// Test data of the waterfall extension.
 const mainRows = [
   { etape: 'Budget initial', variation: '120', est_total: '' },
   { etape: 'Ventes directes', variation: '45', est_total: '' },

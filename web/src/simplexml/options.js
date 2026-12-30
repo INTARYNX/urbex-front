@@ -1,4 +1,4 @@
-// Réglages proposés par le designer, par type d'affichage : [nom Simple XML, libellé, nature ou choix].
+// Settings offered by the designer, per display type: [Simple XML name, label, nature or choices].
 import { tr } from '../i18n.js';
 
 export const TYPES = { chart: tr('Chart'), table: tr('Table'), single: tr('Single value'), event: tr('Events'), map: tr('Map'), html: tr('Text (HTML)') };
@@ -61,7 +61,7 @@ export const OPTIONS = {
   map: [...SIZE],
 };
 
-/** Jetons fournis par un clic, selon l'affichage. */
+/** Tokens supplied by a click, depending on the display. */
 export const CLICK = {
   chart: ['click.name', 'click.value', 'click.name2', 'click.value2', 'row.<field>', 'earliest', 'latest'],
   table: ['click.name', 'click.value', 'click.name2', 'click.value2', 'row.<field>', 'earliest', 'latest'],

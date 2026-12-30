@@ -1,5 +1,5 @@
 <script>
-  // En édition : entoure un élément d'une étiquette qui le choisit, et le déplace si c'est un panneau.
+  // In editing: surrounds an element with a label that chooses it, and moves it if it is a panel.
   import { tr } from '../i18n.js';
 
   let { node, name, edit, live = false, children } = $props();
@@ -21,7 +21,7 @@
   }
 </script>
 
-<!-- L'étiquette porte l'action au clavier ; le clic sur la zone n'en est qu'un raccourci. -->
+<!-- The label carries the keyboard action; the click on the area is only a shortcut for it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class={['ed-part', { on: edit.selected === node, panel: isPanel }, side && `drop-${side}`]} onclick={pick}
   ondragover={isPanel ? over : undefined} ondragleave={() => (side = '')} ondrop={isPanel ? drop : undefined}>

@@ -1,5 +1,5 @@
 <script>
-  // Administration du serveur : chaque partie n'apparaît qu'à qui peut s'en servir.
+  // Server administration: each part only shows to who can use it.
   import { tr } from '../i18n.js';
   import { Unauthorized } from '../splunk.js';
   import Apps from './Apps.svelte';
@@ -20,7 +20,7 @@
   const shown = $derived(sections.some(([s]) => s === section) ? section : 'server');
   let error = $state('');
 
-  /** Vrai si l'action a réussi. */
+  /** True if the action succeeded. */
   async function guard(action) {
     try {
       await action();
@@ -34,7 +34,7 @@
   }
 
   let machine = $state.raw(null);
-  /** Pourquoi redémarrer ; vide : rien n'attend. */
+  /** Why restart; empty: nothing is waiting. */
   let waiting = $state('');
   let restarting = $state(false);
   const readNotice = async () => (waiting = (await restartNotice()) || waiting);
@@ -44,7 +44,7 @@
     if (can.config) await readNotice();
   });
 
-  /** urbex dit lui-même ce qui attend, et se tait si tout est revenu ; Splunk ne le dit pas pour un fichier .conf. */
+  /** urbex says itself what is waiting, and goes quiet if everything has come back; Splunk does not say it for a .conf file. */
   async function saved(needs) {
     const notice = await restartNotice();
     waiting = notice || (machine.urbex ? '' : needs ? tr('The server must be restarted for changes to take effect.') : waiting);
@@ -59,7 +59,7 @@
       for (let tries = 0; ; tries++) {
         await new Promise((r) => setTimeout(r, 2000));
         try {
-          // Une session perdue prouve aussi que le serveur est revenu.
+          // A lost session also proves that the server has come back.
           if ((await product()).started !== before) break;
         } catch (e) {
           if (e instanceof Unauthorized) throw new Unauthorized(tr('The server has restarted. Sign in again.'));

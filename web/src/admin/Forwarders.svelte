@@ -1,12 +1,12 @@
 <script>
-  // Forwarders : qui envoie, où le serveur reçoit, et comment raccorder une machine.
+  // Forwarders: who sends, where the server receives, and how to connect a machine.
   import { tr } from '../i18n.js';
   import { fmtTime } from '../format.js';
   import { collector, forwarders, indexes, inputs, removeInput, saveInput, switchInput } from './api.js';
   import { setup } from './forwarders.js';
   import { fmtSize } from './values.js';
 
-  /** `oninputs` ouvre les entrées, où se règle la collecte HTTP. */
+  /** `oninputs` opens the inputs, where the HTTP collector is set. */
   let { can, guard, onsearch, oninputs } = $props();
 
   const PORTS = 'tcp/cooked';
@@ -47,7 +47,7 @@
   const number = (i) => i.name.split(':').pop();
   const open = $derived(listening.filter((i) => !i.disabled));
   const token = $derived(known.find((t) => t.token === draft.token));
-  /** Un jeton limité à certains index ne laisse pas le forwarder se faire connaître. */
+  /** A token limited to some indexes does not let the forwarder make itself known. */
   const hidden = $derived(draft.kind === 'urbex' && [token?.indexes ?? []].flat().length > 0 && !token.indexes.includes('_internal'));
   const ssl = $derived(['1', 'true'].includes(String(http?.enableSSL)));
   const missing = $derived(draft.kind === 'splunk' ? (ports && !open.length ? tr('Open a receiving port first.') : '') : !tokens ? '' : !http || http.disabled ? tr('HTTP collection is closed: open it first.') : !known.length ? tr('Create a token first.') : '');

@@ -1,4 +1,4 @@
-// Surveille les déclenchements tant qu'un onglet du front est ouvert.
+// Watches the triggers as long as a tab of the front is open.
 import { tr } from './i18n.js';
 import * as splunk from './splunk.js';
 
@@ -23,7 +23,7 @@ async function check(onopen) {
   const seen = stored(SEEN);
   const notified = stored(NOTIFIED);
   unseen.count = fired.reduce((n, a) => n + a.times.filter((t) => t > seen).length, 0);
-  // Une seule notification par alerte et par passage, même après plusieurs déclenchements.
+  // A single notification per alert and per pass, even after several triggers.
   const fresh = fired.filter((a) => a.times[0] > notified);
   if (!fresh.length) return;
   localStorage.setItem(NOTIFIED, String(Math.max(...fresh.map((a) => a.times[0]))));
@@ -35,11 +35,11 @@ async function check(onopen) {
         window.focus();
         onopen();
       };
-    } catch { /* certains navigateurs mobiles exigent un service worker : le compteur reste */ }
+    } catch { /* some mobile browsers require a service worker: the counter remains */ }
   }
 }
 
-/** Retourne la fonction d'arrêt. */
+/** Returns the stop function. */
 export function watchAlerts({ onopen, onexpired }) {
   const run = () => check(onopen).catch((e) => e instanceof splunk.Unauthorized && onexpired(e.message));
   run();

@@ -2,10 +2,10 @@
   import { tr } from './i18n.js';
   import { fmtTime } from './format.js';
 
-  // `onselect(événement, champ, valeur)` : clic sur une valeur, ou sur un mot du texte brut (`_raw`).
+  // `onselect(event, field, value)`: click on a value, or on a word of the raw text (`_raw`).
   let { events, onselect } = $props();
 
-  // Mot sous le pointeur, coupé là où l'index coupe le texte.
+  // Word under the pointer, cut where the index cuts the text.
   function pick(event, ev) {
     if (!onselect) return;
     const at = document.caretPositionFromPoint?.(event.clientX, event.clientY) ?? document.caretRangeFromPoint?.(event.clientX, event.clientY);

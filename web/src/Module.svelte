@@ -1,8 +1,8 @@
 <script>
-  // Menu d'un module, au-dessus de ses pages.
+  // Menu of a module, above its pages.
   import { flat } from './module.js';
 
-  /** `current` : nom de la page ouverte. */
+  /** `current`: name of the open page. */
   let { module, current } = $props();
 
   const here = (item) => item.name === current && 'page';

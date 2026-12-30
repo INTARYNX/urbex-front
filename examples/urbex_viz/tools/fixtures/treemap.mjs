@@ -1,4 +1,4 @@
-// Données d'essai de l'extension treemap.
+// Test data of the treemap extension.
 const sites = ['Paris', 'Lyon', 'Marseille', 'Lille'];
 const services = ['web', 'api', 'batch', 'cache', 'mail', 'db', 'proxy'];
 const rows = [];
