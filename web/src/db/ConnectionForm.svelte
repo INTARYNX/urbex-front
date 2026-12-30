@@ -52,13 +52,15 @@
     <select bind:value={type}>
       <option value="postgres">PostgreSQL</option>
       <option value="generic_mssql">SQL Server</option>
+      <option value="oracle_service">{tr('Oracle (service name)')}</option>
+      <option value="oracle">{tr('Oracle (SID)')}</option>
       <option value="clickhouse">ClickHouse</option>
       {#if type === 'mssql'}<option value="mssql">SQL Server (jTDS)</option>{/if}
     </select>
   </label>
   <label class="wide">{tr('Host')} <input bind:value={host} required autocomplete="off" /></label>
   <label>{tr('Port')} <input type="number" min="1" max="65535" bind:value={port} placeholder={defaultPort(type, ssl)} /></label>
-  <label>{tr('Database')} <input bind:value={database} required autocomplete="off" /></label>
+  <label>{type === 'oracle' ? 'SID' : type === 'oracle_service' ? tr('Service name') : tr('Database')} <input bind:value={database} required autocomplete="off" /></label>
   <label>{tr('Account')}
     <select bind:value={identity}>
       {#each identities as i}<option value={i.name}>{i.name}{i.username ? ` (${i.username})` : ''}</option>{/each}

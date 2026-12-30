@@ -10,6 +10,8 @@ test('une table à clé entière se lit par nouvelles lignes', () => {
   const draft = draftRead(connection, table, [key, { name: 'n', quoted: '[n]', type: 'int' }]);
   assert.equal(draft.query, 'SELECT * FROM [dbo].[Lignes d’été] WHERE [Id] > ? ORDER BY [Id]');
   assert.deepEqual([draft.rising, draft.column, draft.name, draft.sourcetype], [true, 'Id', 'Lignes_d_e_te', 'stock:Lignes_d_e_te']);
+  assert.equal(draftRead(connection, table, [{ ...key, type: 'NUMBER(9)' }]).rising, true);
+  assert.equal(draftRead(connection, table, [{ ...key, type: 'NUMBER(9,2)' }]).rising, false);
   // Clé double, texte ou absente : rien ne garantit l'ordre des nouvelles lignes.
   for (const columns of [[key, { ...key, name: 'b' }], [{ ...key, type: 'uuid' }], []]) {
     const all = draftRead(connection, table, columns);
@@ -23,5 +25,6 @@ test('la recherche garde les guillemets de la table', () => {
 
 test('le port par défaut suit le type et le chiffrement', () => {
   assert.deepEqual(['postgres', 'generic_mssql', 'mssql', 'clickhouse'].map((t) => defaultPort(t, false)), [5432, 1433, 1433, 8123]);
-  assert.equal(defaultPort('clickhouse', true), 8443);
+  assert.deepEqual(['postgres', 'clickhouse', 'oracle', 'oracle_service'].map((t) => defaultPort(t, true)), [5432, 8443, 2484, 2484]);
+  assert.equal(defaultPort('oracle', false), 1521);
 });

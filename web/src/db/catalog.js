@@ -40,11 +40,26 @@ FROM system.tables WHERE database NOT IN ('system', 'information_schema', 'INFOR
 0 AS primary_key, ${backquoted('name')} AS quoted
 FROM system.columns WHERE concat(${backquoted('database')}, '.', ${backquoted('table')}) = '${escaped(table, "'")}' ORDER BY position`,
   },
+  oracle: {
+    tables: `SELECT owner AS "schema_name", table_name AS "table_name", kind AS "kind", '"' || owner || '"."' || table_name || '"' AS "full_name", num_rows AS "row_count"
+FROM (SELECT owner, table_name, 'table' AS kind, num_rows FROM all_tables WHERE nested = 'NO' AND secondary = 'N' AND dropped = 'NO' AND NVL(iot_type, 'IOT') = 'IOT'
+UNION ALL SELECT owner, view_name, 'view', NULL FROM all_views)
+WHERE owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y') ORDER BY owner, table_name`,
+    columns: (_, { schema, name }) => `SELECT c.column_name AS "column_name", c.data_type || CASE WHEN c.data_type = 'NUMBER' AND c.data_scale = 0 THEN '(' || NVL(c.data_precision, 38) || ')'
+WHEN c.data_type = 'NUMBER' AND c.data_precision IS NOT NULL THEN '(' || c.data_precision || ',' || c.data_scale || ')'
+WHEN c.data_type LIKE '%CHAR%' THEN '(' || c.char_length || ')' END AS "type_name", CASE c.nullable WHEN 'Y' THEN 1 ELSE 0 END AS "nullable",
+CASE WHEN EXISTS (SELECT 1 FROM all_constraints p JOIN all_cons_columns k ON k.owner = p.owner AND k.constraint_name = p.constraint_name
+WHERE p.constraint_type = 'P' AND p.owner = c.owner AND p.table_name = c.table_name AND k.column_name = c.column_name) THEN 1 ELSE 0 END AS "primary_key",
+'"' || c.column_name || '"' AS "quoted"
+FROM all_tab_columns c WHERE c.owner = ${text(schema)} AND c.table_name = ${text(name)} ORDER BY c.column_id`,
+  },
 };
+CATALOGS.oracle_service = CATALOGS.oracle;
 const catalog = (connection) => CATALOGS[connection.connection_type] ?? CATALOGS.mssql;
 
 /** Port qu'urbex prend quand la connexion n'en dit pas. */
-export const defaultPort = (type, ssl) => (type === 'postgres' ? 5432 : type === 'clickhouse' ? (ssl ? 8443 : 8123) : 1433);
+const PORTS = { postgres: [5432, 5432], clickhouse: [8123, 8443], oracle: [1521, 2484], oracle_service: [1521, 2484] };
+export const defaultPort = (type, ssl) => (PORTS[type] ?? [1433, 1433])[ssl ? 1 : 0];
 
 /** Une base en a parfois davantage : la liste le dit. */
 export const MOST_TABLES = 5000;
@@ -62,7 +77,7 @@ export const listTables = async (connection, signal) =>
   }));
 
 export const listColumns = async (connection, table, signal) =>
-  (await rows(connection, catalog(connection).columns(table.full), 2000, signal)).rows.map((r) => ({
+  (await rows(connection, catalog(connection).columns(table.full, table), 2000, signal)).rows.map((r) => ({
     name: r.column_name, type: r.type_name, quoted: r.quoted, nullable: r.nullable === '1', key: r.primary_key === '1',
   }));
 
@@ -74,7 +89,7 @@ export const tableSearch = (connection, table) => `${dbxquery(connection.name, `
 /** Formulaire d'une lecture planifiée : les nouvelles lignes si la clé est un seul nombre entier, sinon toutes. */
 export function draftRead(connection, table, columns) {
   const keys = columns.filter((c) => c.key);
-  const grows = keys.length === 1 && /^(big|small|tiny)?int(eger)?$/i.test(keys[0].type);
+  const grows = keys.length === 1 && /^((big|small|tiny)?int(eger)?|number(\(\d+\))?)$/i.test(keys[0].type);
   const plain = (t) => t.normalize('NFD').replace(/[^\w.-]+/g, '_').replace(/^[._]+|_+$/g, '');
   return {
     connection: connection.name,
