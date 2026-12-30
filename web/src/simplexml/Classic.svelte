@@ -10,7 +10,7 @@
   import { unwrap } from '../suite/view.js';
   import View from './View.svelte';
 
-  let { app, name, params, start = false, onparams, onback, onnavigate, onsuite, onsearch, onexpired } = $props();
+  let { app, name, params, start = false, module = false, onparams, onback, onnavigate, onsuite, onsearch, onexpired } = $props();
 
   let source = $state.raw(null);
   let sharing = $state(false);
@@ -145,9 +145,9 @@
 <svelte:window {onkeydown} onbeforeunload={(e) => dirty && e.preventDefault()} />
 
 <div class={['toolbar', { 'ed-bar': editing }]}>
-  <button onclick={() => (!dirty || confirm(tr('Leave without saving your changes?'))) && onback()}>← {tr('List')}</button>
+  {#if !module}<button onclick={() => (!dirty || confirm(tr('Leave without saving your changes?'))) && onback()}>← {tr('List')}</button>{/if}
   {#if !opened.model?.hideTitle || editing}{#key opened.model}<div class="sx-frame"><div class="dashboard-header"><h2 class="dashboard-title">{opened.model?.title || name}</h2></div></div>{/key}{/if}
-  <span class="muted">{app}</span>
+  {#if !module}<span class="muted">{app}</span>{/if}
   <span class="spacer"></span>
   {#if editing}
     {#if !sourced}

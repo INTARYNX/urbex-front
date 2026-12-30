@@ -1149,5 +1149,6 @@ export default {
   'Sourcetype of {file}': 'Sourcetype de {file}',
   'Adding {n} of {total}…': 'Ajout de {n} sur {total}…',
   'Add {n} files': { one: 'Ajouter {n} fichier', other: 'Ajouter {n} fichiers' },
+  'Open at sign-in': 'Ouvrir à la connexion',
   'Drop log, CSV or JSON files here to explore them.': 'Déposez ici des fichiers de logs, CSV ou JSON pour les explorer.',
 };

@@ -1,5 +1,6 @@
 // Client minimal de l'API REST Splunk (recherche v2).
 import { tr } from './i18n.js';
+import { modulesOf } from './module.js';
 import { setZone } from './zone.js';
 
 const KEY = 'splunk.sessionKey';
@@ -93,6 +94,10 @@ export async function saveZone(tz) {
   setZone(tz);
 }
 
+/** Application ouverte à la connexion ; `search` : la recherche. */
+export const defaultApp = async () => (await currentContext()).defaultApp ?? '';
+export const saveDefaultApp = async (app) => call(`/services/authentication/users/${encodeURIComponent(await currentUser())}`, { method: 'POST', params: { defaultApp: app } });
+
 const JOBS_PATH = '/services/search/v2/jobs';
 let user = '';
 
@@ -167,10 +172,24 @@ export async function createView(name, xml) {
 export const listAllViews = () => viewsWhere('eai:data!=*urbex-suite*');
 export const listSuites = () => viewsWhere('eai:data=*urbex-suite*');
 
+/** Applications à menu : onglet, pages et accueil de chacune. Un compte qui ne peut pas lister les applications voit leur nom de dossier. */
+export async function listModules() {
+  const every = { count: 0 };
+  const { entry: navs = [] } = await call('/servicesNS/-/-/data/ui/nav', { params: every });
+  if (!navs.length) return [];
+  const [apps, boards, suites] = await Promise.all([
+    call('/services/apps/local', { params: every }).then((r) => r.entry, (e) => { if (e instanceof Unauthorized) throw e; return []; }),
+    listAllViews(),
+    listSuites(),
+  ]);
+  // Les pages propres à Splunk Web et Dashboard Studio ne s'affichent pas ici.
+  return modulesOf(navs, apps, [...boards.filter((v) => v.drawable), ...suites.map((s) => ({ ...s, suite: true }))]);
+}
+
 async function viewsWhere(content) {
   const params = { count: 0, search: `isDashboard=1 isVisible=1 ${content}`, f: ['label', 'isDashboard', 'isVisible', 'rootNode', 'version'] };
   const { entry = [] } = await call('/servicesNS/-/-/data/ui/views', { params });
-  return entry.map((e) => ({ name: e.name, app: e.acl?.app ?? 'search', owner: e.acl?.owner, mine: e.acl?.sharing === 'user', writable: !!e.acl?.can_write && e.content.version !== '2', title: e.content.label || e.name }));
+  return entry.map((e) => ({ name: e.name, app: e.acl?.app ?? 'search', owner: e.acl?.owner, mine: e.acl?.sharing === 'user', writable: !!e.acl?.can_write && e.content.version !== '2', drawable: e.content.version !== '2' && e.content.rootNode !== 'view', title: e.content.label || e.name }));
 }
 
 // Une vue partagée se modifie dans l'espace « nobody » de son application, une privée dans celui de son compte.

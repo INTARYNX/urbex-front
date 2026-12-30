@@ -3,7 +3,7 @@
   import * as splunk from './splunk.js';
   import { chosenZone, zoneNames } from './zone.js';
 
-  let { languages, onexpired } = $props();
+  let { languages, modules = [], onexpired } = $props();
 
   const current = chosenZone();
   const zones = zoneNames(current);
@@ -12,6 +12,22 @@
   let zone = $state(current);
   let error = $state('');
   let box;
+  /** Application ouverte à la connexion ; lue à l'ouverture du menu. */
+  let home = $state('');
+
+  $effect(() => {
+    if (open && modules.length) splunk.defaultApp().then((app) => (home = modules.some((m) => m.app === app) ? app : 'search'), () => {});
+  });
+
+  async function changeHome() {
+    error = '';
+    try {
+      await splunk.saveDefaultApp(home);
+    } catch (e) {
+      if (e instanceof splunk.Unauthorized) onexpired(e.message);
+      else error = e.message;
+    }
+  }
 
   async function change() {
     error = '';
@@ -39,6 +55,14 @@
           {#each zones as z}<option value={z}>{z.replaceAll('_', ' ')}</option>{/each}
         </select>
       </label>
+      {#if modules.length}
+        <label>{tr('Open at sign-in')}
+          <select bind:value={home} onchange={changeHome}>
+            <option value="search">{tr('Search')}</option>
+            {#each modules as m (m.app)}<option value={m.app}>{m.label}</option>{/each}
+          </select>
+        </label>
+      {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     </div>
   {/if}

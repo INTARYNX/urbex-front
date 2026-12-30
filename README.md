@@ -81,6 +81,12 @@ La liste des jetons dit où chacun est posé et utilisé, et signale ceux que ri
 L'éditeur modifie le XML en place : ce qu'il ne sait pas régler est gardé, et reste accessible par « XML » (un élément) ou « Source » (le tableau). Il peut seulement changer l'écriture des guillemets et des entités, et récrit les balises d'avant Splunk 6.2 comme le fait Splunk.
 Enregistrer un tableau d'application le modifie pour l'utilisateur courant, selon les droits que donne Splunk.
 
+## Modules
+
+Une application Splunk qui a un menu (`data/ui/nav/default.xml`) devient un module : un onglet, ses pages, son accueil. C'est la façon d'ajouter un outil sans toucher au front : on le crée, ou on le demande à une IA, qui trouve les règles dans [AGENTS.md](AGENTS.md). Voir [Créer une application](docs/apps.md#en-faire-un-module--un-onglet-et-un-menu).
+
+Chacun choisit dans Réglages le module qui s'ouvre à la connexion.
+
 ## Administration
 
 L'onglet apparaît aux comptes qui peuvent gérer des index, des entrées, des tables de correspondance, des applications, la configuration, des comptes ou des rôles, sur urbex comme sur Splunk :

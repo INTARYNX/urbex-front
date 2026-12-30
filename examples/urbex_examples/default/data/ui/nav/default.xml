@@ -1,0 +1,7 @@
+<nav>
+  <view name="status" default="true"/>
+  <view name="hosts"/>
+  <collection label="More">
+    <a href="https://github.com/INTARYNX/urbex-front/blob/main/docs/apps.md">How to make a module</a>
+  </collection>
+</nav>

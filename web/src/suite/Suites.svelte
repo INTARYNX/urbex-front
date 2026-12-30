@@ -8,7 +8,7 @@
   import { wrap } from './view.js';
 
   // `hash` : « p=application/suite&page=nom&paramètre=valeur ».
-  let { hash, onexpired, onsearch } = $props();
+  let { hash, module = false, onexpired, onsearch } = $props();
 
   let params = $derived(new URLSearchParams(hash));
   let path = $derived(params.get('p') ?? '');
@@ -41,7 +41,7 @@
 </script>
 
 {#if opened}
-  {#key path}<Suite {...opened} {params} {onexpired} {onsearch} />{/key}
+  {#key path}<Suite {...opened} {module} {params} {onexpired} {onsearch} />{/key}
 {:else}
   <div class="toolbar"><h2>{tr('Suites')}</h2><button class="primary" onclick={createNew}>{tr('New')}</button></div>
   <p class="muted">{tr('A Suite is a set of linked pages: each search feeds a table or a chart, and a click opens another page.')}</p>
