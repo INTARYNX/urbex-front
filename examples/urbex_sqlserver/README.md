@@ -16,6 +16,13 @@ It needs **urbex**: the inputs store what cumulative counters gained between two
 The inputs run as soon as the app is installed. For a second server, copy the inputs under other
 names with another `connection`; every event carries the name of its `instance`.
 
+## Now
+
+The page `now` stores nothing: each refresh, every 5 s, asks SQL Server through `dbxquery` who is
+blocked and who is at work. Click a value of a row to draw the plan that session is running, with
+the rows it has read so far. Whoever opens the page needs the right to use the connection (roles
+`admin`, `db_connect_admin` and `db_connect_user` by default).
+
 ## What is collected
 
 | Source type | Every | Content |
