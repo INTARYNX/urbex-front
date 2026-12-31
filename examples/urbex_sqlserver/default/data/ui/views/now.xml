@@ -1,0 +1,23 @@
+<form version="1.1" theme="light">
+  <label>SQL Server: now</label>
+  <description>Read from SQL Server as you look, nothing stored. Click a session to see the plan it is running.</description>
+  <fieldset submitButton="false">
+    <input type="text" token="connection" searchWhenChanged="true"><label>Connection</label><default>mssql_monitor</default></input>
+  </fieldset>
+  <row>
+    <panel><table><title>Blocked right now</title>
+      <search><query><![CDATA[| dbxquery connection=$connection|s$ query="SELECT r.session_id, r.blocking_session_id AS blocked_by, r.wait_type, r.wait_time AS wait_ms, r.wait_resource, DB_NAME(r.database_id) AS db, LEFT(t.text, 2000) AS statement, s.status AS blocker_state, s.open_transaction_count AS blocker_open_tran, s.program_name AS blocker_program, LEFT(bt.text, 2000) AS blocker_last_batch FROM sys.dm_exec_requests r OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t LEFT JOIN sys.dm_exec_sessions s ON s.session_id = r.blocking_session_id LEFT JOIN sys.dm_exec_connections c ON c.session_id = r.blocking_session_id AND c.parent_connection_id IS NULL OUTER APPLY sys.dm_exec_sql_text(c.most_recent_sql_handle) bt WHERE r.blocking_session_id <> 0 AND r.blocking_session_id <> r.session_id ORDER BY r.wait_time DESC"]]></query><refresh>5s</refresh></search>
+      <option name="count">10</option>
+      <drilldown><set token="session">$row.session_id$</set></drilldown></table></panel>
+  </row>
+  <row>
+    <panel><table><title>Active sessions, and idle ones that block</title>
+      <search><query><![CDATA[| dbxquery connection=$connection|s$ query="SELECT s.session_id, NULLIF(r.blocking_session_id, 0) AS blocked_by, COALESCE(r.status, s.status) AS state, r.command, r.wait_type, r.wait_time AS wait_ms, r.total_elapsed_time AS running_ms, r.cpu_time AS cpu_ms, r.logical_reads, NULLIF(s.open_transaction_count, 0) AS open_tran, DB_NAME(COALESCE(r.database_id, s.database_id)) AS db, s.login_name AS login, s.host_name AS client, s.program_name AS program, LEFT(CASE WHEN r.statement_start_offset > 0 OR r.statement_end_offset > 0 THEN SUBSTRING(t.text, r.statement_start_offset / 2 + 1, (CASE r.statement_end_offset WHEN -1 THEN DATALENGTH(t.text) ELSE r.statement_end_offset END - r.statement_start_offset) / 2 + 1) ELSE t.text END, 2000) AS statement FROM sys.dm_exec_sessions s LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id LEFT JOIN sys.dm_exec_connections c ON c.session_id = s.session_id AND c.parent_connection_id IS NULL OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle, c.most_recent_sql_handle)) t WHERE s.is_user_process = 1 AND s.login_name <> SUSER_SNAME() AND (r.session_id IS NOT NULL OR EXISTS (SELECT 1 FROM sys.dm_exec_requests b WHERE b.blocking_session_id = s.session_id)) ORDER BY r.total_elapsed_time DESC"]]></query><refresh>5s</refresh></search>
+      <option name="count">15</option>
+      <drilldown><set token="session">$row.session_id$</set></drilldown></table></panel>
+  </row>
+  <row depends="$session$">
+    <panel><viz type="urbex_sqlserver.plan"><title>Plan running in session $session$</title>
+      <search><query><![CDATA[| dbxquery connection=$connection|s$ params=$session|s$ query="SELECT TOP 1 CONVERT(varchar(20), r.query_plan_hash, 1) AS plan_hash, COALESCE(CONVERT(nvarchar(max), live.query_plan), cached.query_plan) AS query_plan FROM sys.dm_exec_requests r OUTER APPLY sys.dm_exec_query_statistics_xml(r.session_id) live OUTER APPLY sys.dm_exec_text_query_plan(r.plan_handle, r.statement_start_offset, r.statement_end_offset) cached WHERE r.session_id = CONVERT(int, ?)"]]></query></search></viz></panel>
+  </row>
+</form>
