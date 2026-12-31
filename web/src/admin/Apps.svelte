@@ -1,4 +1,5 @@
 <script>
+  import { typed } from '../dialog.js';
   // Applications: their archive is examined before being installed. Splunk only receives them through its own screen.
   import { tr, trn } from '../i18n.js';
   import { allowedApps } from '../simplexml/scripts/access.js';
@@ -71,10 +72,10 @@
   const toggle = (app) => change(app, () => switchApp(app), app.disabled ? tr('“{name}” is turned on.', { name: app.label }) : tr('“{name}” is turned off.', { name: app.label }));
 
   async function drop(app) {
-    const typed = prompt(tr('This deletes the app “{label}”, with the dashboards and settings saved in it. Type {name} to confirm.', { label: app.label, name: app.name }));
-    if (typed === null) return;
+    const answer = await typed(tr('This deletes the app “{label}”, with the dashboards and settings saved in it. Type {name} to confirm.', { label: app.label, name: app.name }));
+    if (answer === null) return;
     const remove = async () => {
-      if (typed.trim() !== app.name) throw new Error(tr('The name does not match: nothing was deleted.'));
+      if (answer.trim() !== app.name) throw new Error(tr('The name does not match: nothing was deleted.'));
       await removeApp(app);
     };
     await change(app, remove, tr('“{name}” is removed.', { name: app.label }));

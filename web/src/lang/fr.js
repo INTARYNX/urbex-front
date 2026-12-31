@@ -16,6 +16,7 @@ export default {
   'Refresh': 'Actualiser',
   'Save': 'Enregistrer',
   'Cancel': 'Annuler',
+  'OK': 'OK',
   'Close': 'Fermer',
   'Delete': 'Supprimer',
   'Create': 'Créer',

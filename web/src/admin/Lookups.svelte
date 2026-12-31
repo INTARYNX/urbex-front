@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // Lookup tables: send a CSV, replace it, take it back, delete it.
   import { tr, trn } from '../i18n.js';
   import { fmt, fmtTime } from '../format.js';
@@ -70,7 +71,7 @@
     await guard(action);
     busy = false;
   }
-  const drop = (f) => confirm(tr('Delete the table “{name}”? The searches that use it will fail.', { name: f.name })) && act(async () => {
+  const drop = async (f) => await confirmed(tr('Delete the table “{name}”? The searches that use it will fail.', { name: f.name })) && act(async () => {
     await removeLookup(f);
     await load();
   });

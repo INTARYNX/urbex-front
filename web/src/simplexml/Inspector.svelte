@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // Settings of the chosen element. Any setting absent from here remains accessible in "XML".
   import { tr, trn } from '../i18n.js';
   import { VISUALS, duplicate, insert, make, optionAt, place, remove, rename, setAttribute, setBody, setOption, setText, setVisual, step, sub, subs, textAt, tokensOf } from './edit.js';
@@ -184,8 +185,8 @@
   <details><summary>{tr('Visibility')}</summary>{@render visibility(node)}</details>
 {:else}
   {@render moves()}
-  <Field label={tr('Display')} empty="" kind={VISUALS.includes(tag) ? TYPES : { [tag]: tag, ...TYPES }} value={tag} onset={(v) => {
-    if (tag !== 'html' && v !== 'html' || confirm(tr('The content of this element will be replaced. Continue?'))) change(() => setVisual(node, v));
+  <Field label={tr('Display')} empty="" kind={VISUALS.includes(tag) ? TYPES : { [tag]: tag, ...TYPES }} value={tag} onset={async (v) => {
+    if (tag !== 'html' && v !== 'html' || await confirmed(tr('The content of this element will be replaced. Continue?'))) change(() => setVisual(node, v));
   }} />
   {#if tag === 'html'}
     <Field label="HTML" kind="area" tokens={known} value={node.innerHTML.trim()} onset={(v) => {

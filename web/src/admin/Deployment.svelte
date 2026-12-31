@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // Deployment: which applications the forwarders fetch, and where they stand.
   import { tr } from '../i18n.js';
   import { fmtTime } from '../format.js';
@@ -60,7 +61,7 @@
     const name = old?.name ?? draft.name.trim();
     const { set, remove } = appChanges(draft, old, all.apps);
     const gone = remove.length && members(old);
-    if (gone && !confirm(tr('{apps} will be removed from the machines of this class. Continue?', { apps: remove.join(', ') }))) return;
+    if (gone && !await confirmed(tr('{apps} will be removed from the machines of this class. Continue?', { apps: remove.join(', ') }))) return;
     const ok = await change(async () => {
       const values = classValues(draft, old, all.apps);
       if (!old || Object.keys(values).length) await saveClass(old?.name, old ? values : { name, ...values });
@@ -73,7 +74,7 @@
     else if (!old && edited.name) edited = all.classes.find((c) => c.name === name) ?? {};
   }
 
-  const drop = (c) => confirm(tr('Delete “{name}”? Its machines remove the apps it gave them.', { name: c.name })) && change(() => removeClass(c.name), tr('“{name}” is removed.', { name: c.name }));
+  const drop = async (c) => await confirmed(tr('Delete “{name}”? Its machines remove the apps it gave them.', { name: c.name })) && change(() => removeClass(c.name), tr('“{name}” is removed.', { name: c.name }));
 
   async function upload(file) {
     if (!file) return;
@@ -82,7 +83,7 @@
       try {
         await sendDeploymentApp(file, false);
       } catch (e) {
-        if (!known(e) || !confirm(tr('This app is already here. Replace it? The files of its local folder are kept.'))) throw e;
+        if (!known(e) || !await confirmed(tr('This app is already here. Replace it? The files of its local folder are kept.'))) throw e;
         await sendDeploymentApp(file, true);
       }
     };

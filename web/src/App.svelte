@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from './dialog.js';
   import { LANGUAGES, lang, setLanguage, tr, trn } from './i18n.js';
   import * as splunk from './splunk.js';
   import Search from './Search.svelte';
@@ -152,12 +153,14 @@
   }
 
   // Browser back and forward, and links between pages of a Suite.
-  function route() {
+  async function route() {
     const hash = location.hash.slice(1);
     const next = new URLSearchParams(hash);
     // A dashboard being edited holds back the closing of the tab: going back too.
-    if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true })) && !confirm(tr('Leave without saving your changes?'))) {
-      return void history.pushState(null, '', `#${shownHash}`);
+    if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true })) && !(await confirmed(tr('Leave without saving your changes?')))) {
+      // Another move closed the question: it has its own answer.
+      if (location.hash.slice(1) === hash) history.pushState(null, '', `#${shownHash}`);
+      return;
     }
     if (next.has('p')) {
       suiteAddress = hash;

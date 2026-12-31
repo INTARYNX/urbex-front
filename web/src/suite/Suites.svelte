@@ -1,4 +1,5 @@
 <script>
+  import { typed } from '../dialog.js';
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
   import { slug } from '../simplexml/edit.js';
@@ -29,8 +30,8 @@
     if (!opened) guard(async () => (suites = await splunk.listSuites()));
   });
 
-  function createNew() {
-    const title = prompt(tr('Suite name'))?.replace(/["$]/g, '').trim();
+  async function createNew() {
+    const title = (await typed(tr('Suite name')))?.replace(/["$]/g, '').trim();
     if (!title) return;
     guard(async () => {
       const name = slug(title);

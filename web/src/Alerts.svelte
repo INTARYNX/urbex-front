@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from './dialog.js';
   import { tr, trn } from './i18n.js';
   import * as splunk from './splunk.js';
   import { fmt, fmtTime } from './format.js';
@@ -44,8 +45,8 @@
     await refresh();
   });
 
-  function remove(a) {
-    if (!confirm(tr('Delete the alert “{name}”?', { name: a.name }))) return;
+  async function remove(a) {
+    if (!await confirmed(tr('Delete the alert “{name}”?', { name: a.name }))) return;
     guard(async () => {
       await splunk.deleteAlert(a.name);
       await refresh();

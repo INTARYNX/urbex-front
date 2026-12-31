@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   import { tr } from '../i18n.js';
   import { zoneNames } from '../zone.js';
   import { removeUser, roles, saveUser, users } from './api.js';
@@ -41,7 +42,7 @@
     busy = false;
   }
 
-  const drop = (name) => confirm(tr('Delete the user “{name}”?', { name })) && guard(async () => {
+  const drop = async (name) => await confirmed(tr('Delete the user “{name}”?', { name })) && guard(async () => {
     await removeUser(name);
     await load();
   });

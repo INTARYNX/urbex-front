@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // Stanzas of one kind: list, creation, setting, disabling and removal.
   import { tr } from '../i18n.js';
   import ConfForm from './ConfForm.svelte';
@@ -41,7 +42,7 @@
     await action();
     await onchange();
   });
-  const drop = (e) => confirm(tr('Delete “{name}”?', { name: label(e) })) && act(() => removeStanza(def.file, e));
+  const drop = async (e) => await confirmed(tr('Delete “{name}”?', { name: label(e) })) && act(() => removeStanza(def.file, e));
   async function toggle(e, box) {
     if (!(await act(() => editStanza(def.file, e, { disabled: e.content.disabled ? 0 : 1 })))) box.checked = !e.content.disabled;
   }

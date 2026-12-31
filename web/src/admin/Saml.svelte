@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // SAML identity provider: import of its metadata, then roles of its groups.
   import { tr } from '../i18n.js';
   import { createStanza, dropSamlGroup, readMetadata, roles, samlGroups, saveSamlGroup } from './api.js';
@@ -58,7 +59,7 @@
     if (done) edited = null;
     busy = false;
   }
-  const drop = (group) => confirm(tr('Delete “{name}”?', { name: group.name })) && guard(async () => {
+  const drop = async (group) => await confirmed(tr('Delete “{name}”?', { name: group.name })) && guard(async () => {
     await dropSamlGroup(group.name, server);
     await load();
   });

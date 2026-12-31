@@ -398,6 +398,11 @@ label.button input { position: absolute; width: 1px; height: 1px; opacity: 0; pa
 .up-write { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .up-write label { display: grid; gap: 4px; flex: 1 1 200px; min-width: 0; }
 .up-write :is(input, select) { width: 100%; min-width: 0; }
+.ask { width: min(440px, calc(100vw - 32px)); background: var(--surface); color: inherit; border: 1px solid var(--axis); border-radius: 10px; padding: 16px; }
+.ask::backdrop { background: rgb(0 0 0 / 0.4); }
+.ask label { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.ask input { width: 100%; }
+.ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .up-confirm { width: min(640px, calc(100vw - 32px)); background: var(--surface); color: inherit; border: 1px solid var(--axis); border-radius: 10px; padding: 16px; }
 .up-confirm::backdrop { background: rgb(0 0 0 / 0.4); }
 .up-confirm h3 { margin: 0; overflow-wrap: anywhere; }

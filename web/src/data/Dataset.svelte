@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // A dataset: its sets on the left, and the content or the explorer of the chosen one.
   import { tr } from '../i18n.js';
   import { fmt } from '../format.js';
@@ -67,11 +68,11 @@
   async function drop() {
     const parts = sets.filter((s) => s.path.startsWith(`${set.path}.`)).length;
     if (sets.length === parts + 1) {
-      if (!confirm(tr('Delete the dataset “{name}”? The searches and dashboards that use it will fail.', { name: entry.title }))) return;
+      if (!await confirmed(tr('Delete the dataset “{name}”? The searches and dashboards that use it will fail.', { name: entry.title }))) return;
       busy = true;
       if (await guard(() => remove(entry))) location.hash = 'data=';
       busy = false;
-    } else if (confirm(parts ? tr('Remove “{name}” and its subsets?', { name: set.title }) : tr('Remove “{name}”?', { name: set.title }))) {
+    } else if (await confirmed(parts ? tr('Remove “{name}” and its subsets?', { name: set.title }) : tr('Remove “{name}”?', { name: set.title }))) {
       const next = set.parent || sets.find((s) => !s.depth && s.name !== name).name;
       if (await save((m) => removeDataset(m, name))) onhash(address(next));
     }
