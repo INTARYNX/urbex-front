@@ -6,6 +6,7 @@ How full the database is, how fast it grows, who is at work, and who signs in to
 
 1. In the pluggable database to watch, create a read-only account with `setup/oracle.sql`.
 2. In urbex, Databases tab, create the connection `oracle_monitor` (type Oracle service name).
+   Set the time zone of the connection to UTC, so that dates fall in the right place.
    Over a network you do not trust, go through an SSH tunnel.
 3. Install the app and restart urbex, which creates the index `oracle`.
 
