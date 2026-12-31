@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // What the server reads, runs or receives: files, ports, scripts and HTTP collector tokens.
   import { tr } from '../i18n.js';
   import { fmt } from '../format.js';
@@ -73,8 +74,8 @@
     await action();
     await load();
   });
-  const drop = (kind, i) => confirm(tr('Delete the input “{name}”? The events already received stay.', { name: label(kind, i) })) && act(() => removeInput(kind.id, i));
-  const close = () => confirm(tr('Close HTTP collection? Every token stops working.')) && act(() => saveCollector({ disabled: 1 }));
+  const drop = async (kind, i) => await confirmed(tr('Delete the input “{name}”? The events already received stay.', { name: label(kind, i) })) && act(() => removeInput(kind.id, i));
+  const close = async () => await confirmed(tr('Close HTTP collection? Every token stops working.')) && act(() => saveCollector({ disabled: 1 }));
 
   async function open(event) {
     event.preventDefault();

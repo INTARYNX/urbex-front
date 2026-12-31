@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   import { tr } from '../i18n.js';
   import { capabilities, indexes, removeRole, roles, saveRole } from './api.js';
   import { changed, patterns } from './values.js';
@@ -54,7 +55,7 @@
     busy = false;
   }
 
-  const drop = (name) => confirm(tr('Delete the role “{name}”?', { name })) && guard(async () => {
+  const drop = async (name) => await confirmed(tr('Delete the role “{name}”?', { name })) && guard(async () => {
     await removeRole(name);
     await load();
   });

@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // External databases of urbex: connections, accounts and scheduled reads.
   import { tr, trn } from '../i18n.js';
   import * as splunk from '../splunk.js';
@@ -100,8 +101,8 @@
     if (file === 'db_connections' && paused(item)) test(item.name);
   });
 
-  function drop(file, name, question) {
-    if (!confirm(question)) return;
+  async function drop(file, name, question) {
+    if (!(await confirmed(question))) return;
     guard(async () => {
       await remove(file, name);
       await load();

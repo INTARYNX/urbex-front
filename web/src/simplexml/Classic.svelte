@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // Opens a classic dashboard of the server: reading, visual editing, source.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
@@ -61,8 +62,8 @@
     path = null;
     sourced = !opened.model;
   }
-  function leave() {
-    if (dirty && !confirm(tr('Leave without saving your changes?'))) return;
+  async function leave() {
+    if (dirty && !(await confirmed(tr('Leave without saving your changes?')))) return;
     draft = null;
     sourced = false;
   }
@@ -123,7 +124,7 @@
     draft = null;
     sourced = false;
   });
-  const remove = () => confirm(tr('Permanently delete “{name}”?', { name: opened.model?.title || name })) && guard(async () => {
+  const remove = async () => await confirmed(tr('Permanently delete “{name}”?', { name: opened.model?.title || name })) && guard(async () => {
     await splunk.removeView(source);
     onback();
   });
@@ -145,7 +146,7 @@
 <svelte:window {onkeydown} onbeforeunload={(e) => dirty && e.preventDefault()} />
 
 <div class={['toolbar', { 'ed-bar': editing }]}>
-  {#if !module}<button onclick={() => (!dirty || confirm(tr('Leave without saving your changes?'))) && onback()}>← {tr('List')}</button>{/if}
+  {#if !module}<button onclick={async () => (!dirty || await confirmed(tr('Leave without saving your changes?'))) && onback()}>← {tr('List')}</button>{/if}
   {#if !opened.model?.hideTitle || editing}{#key opened.model}<div class="sx-frame"><div class="dashboard-header"><h2 class="dashboard-title">{opened.model?.title || name}</h2></div></div>{/key}{/if}
   {#if !module}<span class="muted">{app}</span>{/if}
   <span class="spacer"></span>

@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // An open Suite: its current page, or its text to modify.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
@@ -50,8 +51,8 @@
     if (address !== String(params) && (!next || opened.suite.pages.some((p) => p.name === next))) location.hash = address;
     else draft = null;
   });
-  const cancel = () => (!dirty || confirm(tr('Leave without saving your changes?'))) && (draft = null);
-  const remove = () => confirm(tr('Permanently delete “{name}”?', { name: opened.suite?.title || name })) && guard(async () => {
+  const cancel = async () => (!dirty || await confirmed(tr('Leave without saving your changes?'))) && (draft = null);
+  const remove = async () => await confirmed(tr('Permanently delete “{name}”?', { name: opened.suite?.title || name })) && guard(async () => {
     await splunk.removeView(view);
     draft = null;
     location.hash = 'p=';

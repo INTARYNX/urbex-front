@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   import { tr } from '../i18n.js';
   // Displays an already read Simple XML dashboard.
   import { onMount, tick, untrack } from 'svelte';
@@ -81,7 +82,7 @@
     untrack(() => board.scripts?.pull());
   });
   async function allow() {
-    if (!confirm(tr('The scripts of “{app}” will run for everyone, with the rights of whoever opens the dashboard: they can read and change all that this person can. Allow them?', { app: held.wanted.join(', ') }))) return;
+    if (!await confirmed(tr('The scripts of “{app}” will run for everyone, with the rights of whoever opens the dashboard: they can read and change all that this person can. Allow them?', { app: held.wanted.join(', ') }))) return;
     try {
       for (const a of held.wanted) await allowApp(a);
       await runScripts();

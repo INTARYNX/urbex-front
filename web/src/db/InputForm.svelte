@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // A scheduled read: the query, its pace and the index where its rows go.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
@@ -40,7 +41,7 @@
 
   async function submit(event) {
     event.preventDefault();
-    if (restarts(form, old) && !confirm(tr('The rows will be read again from “{start}”: those already read will be in the index twice. Continue?', { start: form.start }))) return;
+    if (restarts(form, old) && !await confirmed(tr('The rows will be read again from “{start}”: those already read will be in the index twice. Continue?', { start: form.start }))) return;
     busy = true;
     await guard(async () => {
       await save('db_inputs', old?.name, toConf(form, old));

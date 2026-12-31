@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // Forwarders: who sends, where the server receives, and how to connect a machine.
   import { tr } from '../i18n.js';
   import { fmtTime } from '../format.js';
@@ -63,7 +64,7 @@
     await act(() => saveInput(PORTS, {}, { name: port }));
     busy = false;
   }
-  const drop = (i) => confirm(tr('Close port {port}? The forwarders that use it stop sending.', { port: number(i) })) && act(() => removeInput(PORTS, i));
+  const drop = async (i) => await confirmed(tr('Close port {port}? The forwarders that use it stop sending.', { port: number(i) })) && act(() => removeInput(PORTS, i));
   async function copy(name) {
     await navigator.clipboard.writeText(files[name]);
     copied = name;

@@ -1,4 +1,5 @@
 <script>
+  import { confirmed, typed } from '../dialog.js';
   // Content of a set: its definition, its fields as the events fill them, and the latest events.
   import { tr, trn } from '../i18n.js';
   import { fmt, fmtPercent } from '../format.js';
@@ -96,8 +97,8 @@
     if (ok) calc = test = null;
   }
   const open = (values) => { calc = { old: '', kind: 'Eval', name: '', type: 'string', input: '_raw', expression: '', ...values }; test = null; };
-  const rename = (f) => {
-    const title = prompt(tr('Displayed name of “{name}”', { name: f.name }), f.title)?.trim();
+  const rename = async (f) => {
+    const title = (await typed(tr('Displayed name of “{name}”', { name: f.name }), f.title))?.trim();
     if (title) save((x) => m.editField(x, set.name, f.name, { displayName: title }));
   };
   const turn = (enabled, since) => guard(async () => (entry = await accelerate(entry, enabled, since)));
@@ -162,7 +163,7 @@
                 {#if writable && f.own}
                   {#if ['Eval', 'Rex'].includes(f.calc?.calculationType)}<button disabled={busy} onclick={() => open({ old: f.name, kind: f.calc.calculationType, name: f.name, type: f.type, input: f.calc.inputField, expression: f.calc.expression })}>{tr('Edit')}</button>{/if}
                   <button disabled={busy} onclick={() => rename(f)}>{tr('Rename')}</button>
-                  <button disabled={busy} onclick={() => confirm(tr('Remove the field “{name}”?', { name: f.title })) && save((x) => m.removeField(x, set.name, f.name))}>{tr('Remove')}</button>
+                  <button disabled={busy} onclick={async () => await confirmed(tr('Remove the field “{name}”?', { name: f.title })) && save((x) => m.removeField(x, set.name, f.name))}>{tr('Remove')}</button>
                 {/if}
               </td>
             </tr>

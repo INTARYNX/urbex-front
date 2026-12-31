@@ -1,4 +1,5 @@
 <script>
+  import { typed } from './dialog.js';
   import { tr } from './i18n.js';
   import * as splunk from './splunk.js';
   import Classic from './simplexml/Classic.svelte';
@@ -76,8 +77,8 @@
     window.open(`${location.pathname}#${hash}`, '_blank');
   }
 
-  function createNew() {
-    const title = prompt(tr('Dashboard name'))?.trim();
+  async function createNew() {
+    const title = (await typed(tr('Dashboard name')))?.trim();
     if (!title) return;
     guard(async () => {
       const name = slug(title);

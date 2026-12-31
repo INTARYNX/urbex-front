@@ -1,4 +1,5 @@
 <script>
+  import { confirmed, typed } from '../dialog.js';
   import { tr } from '../i18n.js';
   import { fmt, fmtTime } from '../format.js';
   import Buckets from './Buckets.svelte';
@@ -32,8 +33,8 @@
   async function submit(event) {
     event.preventDefault();
     const values = { ...limits(draft, edited), ...changed({ coldToFrozenDir: draft.archive.trim() }, edited) };
-    if (values.coldToFrozenDir === '' && !edited.coldToFrozenScript && !confirm(tr('Without an archive folder, the oldest events of “{name}” will be deleted instead of kept. Continue?', { name: edited.name }))) return;
-    if (edited.totalEventCount > 0 && tighter(values, edited) && !confirm(tr('A lower limit removes the oldest events from “{name}”, usually within minutes. Continue?', { name: edited.name }))) return;
+    if (values.coldToFrozenDir === '' && !edited.coldToFrozenScript && !await confirmed(tr('Without an archive folder, the oldest events of “{name}” will be deleted instead of kept. Continue?', { name: edited.name }))) return;
+    if (edited.totalEventCount > 0 && tighter(values, edited) && !await confirmed(tr('A lower limit removes the oldest events from “{name}”, usually within minutes. Continue?', { name: edited.name }))) return;
     busy = true;
     const done = await guard(async () => {
       if (!edited.name) await createIndex({ name: draft.name.trim(), datatype: draft.datatype, ...values });
@@ -44,11 +45,11 @@
     busy = false;
   }
 
-  function drop(index) {
-    const typed = prompt(tr('This deletes “{name}” and its {n} events for good. Type the name of the index to confirm.', { name: index.name, n: fmt(index.totalEventCount ?? 0) }));
-    if (typed === null) return;
+  async function drop(index) {
+    const answer = await typed(tr('This deletes “{name}” and its {n} events for good. Type the name of the index to confirm.', { name: index.name, n: fmt(index.totalEventCount ?? 0) }));
+    if (answer === null) return;
     guard(async () => {
-      if (typed.trim() !== index.name) throw new Error(tr('The name does not match: nothing was deleted.'));
+      if (answer.trim() !== index.name) throw new Error(tr('The name does not match: nothing was deleted.'));
       await removeIndex(index);
       await load();
     });

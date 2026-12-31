@@ -1,4 +1,5 @@
 <script>
+  import { confirmed } from '../dialog.js';
   // Server administration: each part only shows to who can use it.
   import { tr } from '../i18n.js';
   import { Unauthorized } from '../splunk.js';
@@ -51,7 +52,7 @@
   }
 
   async function relaunch() {
-    if (!confirm(tr('Restart the server? Searches in progress stop, and you will sign in again.'))) return;
+    if (!await confirmed(tr('Restart the server? Searches in progress stop, and you will sign in again.'))) return;
     restarting = true;
     await guard(async () => {
       const before = (await product()).started;
