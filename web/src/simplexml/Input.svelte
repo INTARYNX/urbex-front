@@ -12,6 +12,10 @@
   const multiple = ['multiselect', 'checkbox'].includes(type);
   const search = createSearch(board, def.search);
 
+  // A period chosen by hand follows from one page of the app to the next, unlike Splunk, where
+  // each page starts again from its default. An address that gives one wins.
+  const chosen = `period ${board.app}/${token ?? ''}`;
+
   const wrap = (v) => (multiple ? [v] : v);
 
   let value = $state.raw(initial());
@@ -37,6 +41,8 @@
     if (type === 'time') {
       const [e, l] = [url.get(token ? `${key}.earliest` : 'earliest'), url.get(token ? `${key}.latest` : 'latest')];
       if (e !== null || l !== null) return { earliest: e ?? '', latest: l ?? 'now' };
+      const last = sessionStorage.getItem(chosen);
+      if (last) return JSON.parse(last);
       const d = def.initial ?? def.default;
       if (!d) return { earliest: '-24h@h', latest: 'now' };
       if (d.preset !== undefined) return namedRange(d.preset);
@@ -73,6 +79,7 @@
 
   function commit(next) {
     value = next;
+    if (type === 'time') sessionStorage.setItem(chosen, JSON.stringify(next));
     write();
     changed();
     if (def.submits) board.submit();
