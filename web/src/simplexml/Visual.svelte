@@ -142,7 +142,7 @@
           </div>
         {:else if type === 'chart' || type === 'single'}{@render draw(search.data, clickable ? select : undefined, height)}
         {:else if type === 'event' || type === 'list'}<div class="events scroll"><EventList events={search.data.rows} onselect={clickable ? pickEvent : undefined} /></div>
-        {:else if type === 'map' && options['mapping.type'] !== 'choropleth'}<MapView data={search.data} {height} onselect={clickable ? select : undefined} />
+        {:else if type === 'map' && (options['mapping.type'] !== 'choropleth' || search.data.fields.includes('geom'))}<MapView data={search.data} {height} onselect={clickable ? select : undefined} />
         {:else}
           {#snippet table()}
           {#if custom || type === 'map'}<p class="muted">{tr('The “{name}” display is not supported: here is its data.', { name: def.viz || 'choropleth' })}</p>{/if}
