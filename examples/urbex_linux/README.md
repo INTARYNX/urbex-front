@@ -16,6 +16,10 @@ scripts of `bin/`, which only read: `certificates.sh` (Let's Encrypt certificate
 `units.sh` (failed systemd units, every 5 minutes) and `backups.sh` (age of the newest file
 of each folder under `/opt/backup`, `/var/backups` and `/opt/*_backup`, every hour). urbex needs the right to read these.
 
+The two maps place addresses with `iplocation`, which needs a database that urbex does not ship:
+the free [DB-IP country file](https://db-ip.com/db/lite.php) (CC BY 4.0) is enough. Name it in
+`etc/system/local/limits.conf`, stanza `[iplocation]`, key `db_path`.
+
 One alert comes with it: a backup older than 26 hours.
 
 ## Known limits

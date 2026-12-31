@@ -82,6 +82,7 @@ export default {
   'n/a': 'n. d.',
   'No point to place: “latitude” and “longitude” columns are needed.': 'Aucun point à placer : il faut des colonnes « latitude » et « longitude ».',
   'Map of {n} points': { one: 'Carte de {n} point', other: 'Carte de {n} points' },
+  'Map of {n} countries': { one: 'Carte de {n} pays', other: 'Carte de {n} pays' },
   'Previous page': 'Page précédente',
   'Next page': 'Page suivante',
   '{from}–{to} of {total}': '{from}–{to} sur {total}',
