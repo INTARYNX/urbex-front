@@ -115,7 +115,7 @@
     {#if title || (search.query && type !== 'html')}
       <div class="sx-title panel-head">
         {#if title}<h3 class="dashboard-element-title">{board.text(title)}</h3>{/if}
-        {#if search.query && ['done', 'error', 'blocked'].includes(search.status)}
+        {#if search.query && (['done', 'error', 'blocked'].includes(search.status) || search.quiet)}
           <button class="link" title={tr('Open in search')} aria-label={tr('Open in search')} onclick={() => onsearch({ query: search.query, earliest: search.earliest || '0', latest: search.latest || 'now' })}>⌕</button>
         {/if}
       </div>
@@ -134,7 +134,7 @@
     {:else if search.status === 'error'}
       <p class="error" role="alert">{search.error}</p>
     {:else}
-      {#if search.status === 'running'}<progress aria-label={tr('Loading')} value={search.progress || undefined}></progress>{/if}
+      {#if search.status === 'running' && !search.quiet}<progress aria-label={tr('Loading')} value={search.progress || undefined}></progress>{/if}
       {#if search.data}
         {#if parts}
           <div class="sx-trellis" style:--size="{size}px">
