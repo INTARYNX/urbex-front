@@ -1,0 +1,7 @@
+<form version="1.1" theme="light">
+<label>Oracle: activity</label>
+<description>Who is at work, and who signs in to APEX.</description>
+<fieldset submitButton="false"><input type="time" token="period" searchWhenChanged="true"><label>Period</label><default><earliest>-7d</earliest><latest>now</latest></default></input></fieldset>
+<row><panel><chart><title>Sessions at work, by what they wait for</title><search><query>index=oracle sourcetype=oracle:session state=ACTIVE wait!=Idle | stats sum(n) as n by _time wait | timechart max(n) by wait</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>1m</refresh></search><option name="charting.chart">column</option><option name="charting.axisTitleX.visibility">collapsed</option></chart></panel></row>
+<row><panel><table><title>APEX sign-ins</title><search><query>index=oracle sourcetype=oracle:apex_signin | stats count dc(src) as addresses latest(_time) as last by workspace application result | sort - count | eval last=strftime(last, "%F %H:%M")</query><earliest>$period.earliest$</earliest><latest>$period.latest$</latest><refresh>1m</refresh></search><option name="count">10</option></table></panel></row>
+</form>
