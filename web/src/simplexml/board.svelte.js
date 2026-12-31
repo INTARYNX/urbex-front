@@ -33,6 +33,10 @@ export class Board {
   allowed = $state(false);
   risky = $state([]);
   tick = $state(0);
+  // Automatic refresh: `every` is the reader's choice in seconds (0: none, null: as
+  // written in the dashboard). `still` while the dashboard is being edited.
+  every = $state(null);
+  still = $state(false);
   notice = $state('');
   // <style> of panels read apart (`<panel ref>`).
   styles = $state.raw([]);
@@ -180,11 +184,13 @@ export class Board {
  */
 export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
   let saved = $state.raw(null);
-  const state = $state({ status: 'idle', progress: 0, missing: [], error: '', messages: [], sid: '', post: '', total: 0 });
+  const state = $state({ status: 'idle', quiet: false, progress: 0, missing: [], error: '', messages: [], sid: '', post: '', total: 0 });
   let data = $state.raw(null);
   let job = $state.raw(null);
   let again = $state(0);
   let first = true;
+  // What the displayed result answers, to tell a re-read from a new question.
+  let answered = '';
 
   const parent = $derived(def?.base ? board.searches.get(def.base) : null);
   // Text: the search only starts again if its final form changes.
@@ -201,7 +207,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     const latest = changed.latest_time ?? def.latest ?? source.latest ?? '$latest$';
     return JSON.stringify({ query, earliest: fill(earliest), latest: fill(latest), missing, closed: !board.shown(def) });
   });
-  const base = $derived(parent ? JSON.stringify([parent.status, parent.sid, parent.post, parent.error, parent.missing, parent.progress]) : '');
+  const base = $derived(parent ? JSON.stringify([parent.status, parent.sid, parent.post, parent.error, parent.missing, parent.progress, parent.quiet]) : '');
 
   $effect(() => {
     if (!def?.ref) return;
@@ -238,7 +244,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
         return void Object.assign(state, { status: 'waiting', missing });
       }
       if (def.base && !parent) return void Object.assign(state, { status: 'error', error: tr('The base search “{name}” does not exist.', { name: def.base }) });
-      if (up && up[0] !== 'done') return void Object.assign(state, { status: up[0], error: up[3], missing: [], progress: up[5] });
+      if (up && up[0] !== 'done') return void Object.assign(state, { status: up[0], quiet: up[6], error: up[3], missing: [], progress: up[5] });
       if (!p.query && !parent) return;
       const controller = new AbortController();
       if (parent) follow(p, up, controller.signal).catch((e) => fail(e, controller.signal));
@@ -249,14 +255,16 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
 
   async function launch(p, signal) {
     const spl = splunk.normalize(p.query);
-    Object.assign(state, { status: 'running', progress: 0, missing: [], error: '', query: p.query, earliest: p.earliest, latest: p.latest });
+    const key = JSON.stringify([spl, p.earliest, p.latest, def.sampleRatio]);
+    // Reading the same thing again changes nothing on screen until the answer differs.
+    const quiet = key === answered && (state.status === 'done' || state.quiet);
+    Object.assign(state, { status: 'running', quiet, progress: 0, missing: [], error: '', query: p.query, earliest: p.earliest, latest: p.latest });
     board.scripts?.search(def, 'start', result);
     if (RISKY.test(spl) && !board.allowed) {
       const command = spl.match(RISKY)[1];
       if (!board.risky.includes(command)) board.risky.push(command);
       return void Object.assign(state, { status: 'blocked', error: command });
     }
-    const key = JSON.stringify([spl, p.earliest, p.latest, def.sampleRatio]);
     const known = first && board.finished?.get(key);
     first = false;
     if (known) {
@@ -270,6 +278,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
       });
       board.finished?.set(key, { sid, post: '', job, spl });
       await finish({ sid, post: '', job, spl }, signal);
+      answered = key;
     } finally {
       release();
     }
@@ -277,7 +286,7 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
 
   async function follow(p, up, signal) {
     const post = [up[2], p.query.replace(/^\|/, '')].map((s) => s.trim()).filter(Boolean).join(' | ');
-    Object.assign(state, { status: 'running', missing: [], error: '', query: [parent.query, p.query.replace(/^\|?/, '|')].join(' '), earliest: parent.earliest, latest: parent.latest });
+    Object.assign(state, { status: 'running', quiet: parent.quiet, missing: [], error: '', query: [parent.query, p.query.replace(/^\|?/, '|')].join(' '), earliest: parent.earliest, latest: parent.latest });
     board.scripts?.search(def, 'start', result);
     await finish({ sid: up[1], post, job: parent.job }, signal);
   }
@@ -291,9 +300,11 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
     ]);
     if (signal.aborted) return;
     job = found;
-    data = extra ? { ...next, rows: extra } : next;
+    const read = extra ? { ...next, rows: extra } : next;
+    // The same rows again: nothing is drawn again.
+    if (JSON.stringify(read) !== JSON.stringify(data)) data = read;
     const total = post ? next.rows.length : Number((extra ? found?.eventCount : found?.resultCount) ?? next.rows.length);
-    Object.assign(state, { status: 'done', sid, post, total, messages: (found?.messages ?? []).filter((m) => /WARN|ERROR|FATAL/.test(m.type)) });
+    Object.assign(state, { status: 'done', quiet: false, sid, post, total, messages: (found?.messages ?? []).filter((m) => /WARN|ERROR|FATAL/.test(m.type)) });
     board.scripts?.search(def, 'done', result);
     const context = { 'job.sid': sid };
     for (const [k, v] of Object.entries(found ?? {})) if (typeof v !== 'object') context[`job.${k}`] = v;
@@ -307,14 +318,20 @@ export function createSearch(board, def, { events = 0, rows = ROWS } = {}) {
   });
 
   $effect(() => {
-    if (!def?.refresh || state.status !== 'done') return;
-    const timer = setTimeout(() => again++, def.refresh * 1000);
+    if (!def || board.still || state.status !== 'done') return;
+    const chosen = board.every;
+    // The reader's choice never repeats a search that writes, and leaves the others
+    // to the search they are built on.
+    if (chosen && !def.refresh && (def.base || RISKY.test(untrack(() => state.query)))) return;
+    const seconds = chosen ?? def.refresh;
+    if (!seconds) return;
+    const timer = setTimeout(() => again++, seconds * 1000);
     return () => clearTimeout(timer);
   });
 
   const result = {
     get job() { return job; },
-    get status() { return state.status; }, get progress() { return state.progress; }, get missing() { return state.missing; },
+    get status() { return state.status; }, get quiet() { return state.status === 'running' && state.quiet; }, get progress() { return state.progress; }, get missing() { return state.missing; },
     get error() { return state.error; }, get messages() { return state.messages; }, get sid() { return state.sid; }, get post() { return state.post; },
     get query() { return state.query; }, get earliest() { return state.earliest; }, get latest() { return state.latest; },
     // Bounds of the search in seconds, like `$earliest$` and `$latest$` of a click.

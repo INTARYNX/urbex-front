@@ -11,7 +11,7 @@
   import { allowApp, allowedApps, canAllow, findScripts } from './scripts/access.js';
   import { inlineStyles, loadStyles, scoped } from './style.js';
 
-  let { model, app, name, user, params, onparams, onnavigate, onsearch, onexpired, edit, finished } = $props();
+  let { model, app, name, user, params, onparams, onnavigate, onsearch, onexpired, edit, finished, every = null } = $props();
 
   const board = untrack(() => new Board({ model, app, name, user, params, onexpired, finished, navigate: go }));
   untrack(() => model.searches.forEach((s) => createSearch(board, s, { rows: 0 })));
@@ -36,8 +36,13 @@
     untrack(() => onparams(out));
   });
 
+  $effect.pre(() => {
+    board.still = !!edit;
+    board.every = every;
+  });
+
   $effect(() => {
-    if (!model.refresh) return;
+    if (!model.refresh || edit || every !== null) return;
     const timer = setInterval(() => !document.hidden && board.tick++, model.refresh * 1000);
     return () => clearInterval(timer);
   });

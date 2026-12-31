@@ -1,5 +1,6 @@
 <script>
   import { confirmed } from '../dialog.js';
+  import { untrack } from 'svelte';
   // Opens a classic dashboard of the server: reading, visual editing, source.
   import { tr } from '../i18n.js';
   import * as splunk from '../splunk.js';
@@ -129,6 +130,15 @@
     onback();
   });
 
+  // Automatic refresh chosen by the reader, kept in this browser for each dashboard.
+  const kept = untrack(() => `urbex-refresh:${app}/${name}`);
+  let every = $state(localStorage.getItem(kept) ?? '');
+  const CHOICES = [[5, '5 s'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min']];
+  function choose(value) {
+    every = value;
+    if (value) localStorage.setItem(kept, value);
+    else localStorage.removeItem(kept);
+  }
   function refresh() {
     finished.clear();
     view.refresh();
@@ -160,7 +170,12 @@
     <button onclick={leave}>{tr('Cancel')}</button>
     <button class="primary" onclick={save} disabled={saving || !dirty}>{saving ? tr('Saving…') : tr('Save')}</button>
   {:else}
-    {#if opened.model}<button onclick={refresh}>{tr('Refresh')}</button>{/if}
+    {#if opened.model}<button onclick={refresh}>{tr('Refresh')}</button>
+      <select aria-label={tr('Automatic refresh')} title={tr('Automatic refresh')} value={every} onchange={(e) => choose(e.currentTarget.value)}>
+        <option value="">{tr('Auto: as designed')}</option>
+        <option value="0">{tr('Auto: off')}</option>
+        {#each CHOICES as [seconds, label]}<option value={String(seconds)}>{label}</option>{/each}
+      </select>{/if}
     {#if source?.acl.can_change_perms}<button aria-pressed={sharing} onclick={() => (sharing = !sharing)}>{tr('Share')}</button>{/if}
     {#if source?.acl.can_write}<button onclick={begin}>{tr('Edit')}</button>{/if}
   {/if}
@@ -170,7 +185,7 @@
 
 {#snippet board()}
   {#key opened.model}
-    <View bind:this={view} model={opened.model} {app} {name} {user} {params} {finished} edit={editing ? edit : undefined} {onparams} {onnavigate} {onsearch} {onexpired} />
+    <View bind:this={view} every={every === '' ? null : Number(every)} model={opened.model} {app} {name} {user} {params} {finished} edit={editing ? edit : undefined} {onparams} {onnavigate} {onsearch} {onexpired} />
   {/key}
 {/snippet}
 
